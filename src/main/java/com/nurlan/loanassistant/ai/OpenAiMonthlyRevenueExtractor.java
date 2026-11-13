@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
 import com.openai.core.JsonValue;
+import com.openai.core.LogLevel;
 import com.openai.core.RequestOptions;
 import com.openai.core.Timeout;
 import com.openai.errors.OpenAIIoException;
@@ -106,7 +107,8 @@ public final class OpenAiMonthlyRevenueExtractor implements MonthlyRevenueExtrac
         OpenAIClient client = null;
         try {
             client = OpenAIOkHttpClient.builder().apiKey(apiKey).baseUrl(baseUrl)
-                .okHttpClient(transport).maxRetries(0).build();
+                // Override the SDK environment default for both production and loopback tests.
+                .logLevel(LogLevel.OFF).okHttpClient(transport).maxRetries(0).build();
             while (sends < 2) {
                 Duration remaining = operationTimeout.minusNanos(System.nanoTime() - started);
                 if (remaining.isNegative() || remaining.isZero()) throw failure(TIMEOUT_CONNECTION, started, sends);

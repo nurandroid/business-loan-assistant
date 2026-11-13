@@ -113,7 +113,10 @@ transport bounds, not a promise of provider-side cancellation or exactly-once bi
 ## Secrets and local tests
 
 Set OPENAI_API_KEY privately in the invoking process only. Never paste it in chat,
-commit it, place it on the command line or enable HTTP body/header/debug logging.
+commit it or place it on the command line. The shared SDK construction explicitly
+sets `logLevel(LogLevel.OFF)` in production and loopback tests. This overrides
+the SDK environment default, including `OPENAI_LOG=debug`, rather than relying
+on the operator to leave debug disabled. Do not add separate HTTP logging interceptors.
 `.env.example` contains an empty value; ordinary application configuration never
 reads it. The script uses the process environment and does not source `.env`.
 No key is required for normal application startup or verify.
@@ -123,6 +126,36 @@ environment variables. Redirects and environment proxies are disabled. A
 package-private test seam accepts only http://127.0.0.1:PORT/v1 and always supplies
 a fixed fictional key. It never accepts a caller's real credential. Test traffic
 therefore cannot accidentally forward OPENAI_API_KEY to an arbitrary URL.
+
+### Logging regression (TASK-007-FIX-1)
+
+The independent review of 63990e78b7f85658201f5d2b79f3ecb84d6681ab identified
+that SDK 4.101.0 reads OPENAI_LOG by default even without fromEnv(). Explicit
+LogLevel.OFF is set at the common SDK builder, so both adapter entry paths get
+this protection. Model, extraction, retry and timeout settings are unchanged.
+
+OpenAiLoggingProcessTest launches a fresh Java process with OPENAI_LOG=debug
+and verifies the SDK's LogLevel.fromEnv() really returns DEBUG there. The child
+environment is cleared, retaining only basic Windows OS/temp paths if present;
+only a fictional OPENAI_API_KEY is then set. No real parent credential, Java
+injection option, SDK URL setting or proxy variable is inherited. The probe can
+only use the loopback adapter, which also supplies its fixed fictional key.
+
+The parent stub receives source text with a unique marker and returns HTTP 401
+with a different marker in error.message. The test separately captures child
+stdout/stderr and requires both markers and the fictional key to be absent from
+each stream. It also checks exactly one HTTP request with the expected source
+and fictional Authorization, safe AUTHENTICATION_PERMISSION classification,
+sends=1, no exposed cause, and no stderr output. Child execution has a bounded
+15s test deadline and is forcibly terminated during cleanup if necessary.
+
+Before the fix this regression failed because a sensitive fixture appeared in
+stderr. With the explicit OFF setting it passes, without any paid API call.
+Reproduce only the local regression with:
+
+~~~powershell
+.\mvnw.cmd -B '-Dtest=OpenAiLoggingProcessTest' test
+~~~
 
 ## Manual real-model smoke procedure (user-run result recorded below)
 

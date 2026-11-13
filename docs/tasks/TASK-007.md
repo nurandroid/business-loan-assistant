@@ -181,4 +181,58 @@ That change applies only to the current PowerShell process; no global execution
 policy disabling is recommended. The key must never be recorded in documentation
 or chat. No repeat paid call is required for this documentation change.
 
+## TASK-007-FIX-1 — Disable environment-enabled SDK HTTP logging
+
+- Review target/base: 63990e78b7f85658201f5d2b79f3ecb84d6681ab; continued on
+  task/007-openai-client with an initially clean tree. Correction date: 2026-11-13.
+- The independent reviewer identified one mandatory P2: OPENAI_LOG=debug could
+  enable SDK request/response logging despite safe application exceptions.
+- Explicit `logLevel(LogLevel.OFF)` is now set when constructing the real SDK
+  client, in the shared path for production and loopback test adapters. This
+  overrides the SDK's environment-derived default; it is enforced in code.
+- Model, instruction/schema, extraction mechanics, retries and timeouts did not
+  change. The user's earlier real smoke remains a user-reported result and was
+  not repeated. No paid API call, merge, push or history rewriting was performed.
+
+Changed files:
+- src/main/java/com/nurlan/loanassistant/ai/OpenAiMonthlyRevenueExtractor.java
+- src/test/java/com/nurlan/loanassistant/ai/OpenAiLoggingProcessTest.java
+- docs/ai/integration.md
+- docs/tasks/TASK-007.md
+
+### Reproduction and validation
+
+OpenAiLoggingProcessTest starts a separate JVM with OPENAI_LOG=debug. The probe
+calls the SDK's actual LogLevel.fromEnv() and requires DEBUG, proving the fresh
+process reads the variable. Before launch the child environment is cleared;
+only OS/temp paths (if present), OPENAI_LOG and a fixed fictional OPENAI_API_KEY
+are supplied. No real parent key or Java/proxy/SDK environment setting is forwarded.
+The child uses only the loopback adapter and its fixed fictional key.
+
+The parent loopback server receives user text containing a unique source marker
+and returns HTTP 401 with a distinct error.message marker. The test verifies one
+request, exact source and fictional Authorization. Separate stdout/stderr checks
+require both markers and the fictional key to be absent. The only stdout is
+`ERROR=AUTHENTICATION_PERMISSION;SENDS=1;CAUSE=false`; stderr is blank. The child
+must exit successfully within a bounded deadline and is forcibly cleaned up if needed.
+
+Before adding LogLevel.OFF, the regression failed because a sensitive fixture
+appeared in stderr. After the correction, the same regression passes as part of
+Java 21 clean verify: **34 tests, zero failures/errors/skips, BUILD SUCCESS**.
+The existing PostgreSQL, HTTP, migration, timeout, retry and smoke-gating tests
+remain green. `git diff --check` passes. Generated logs are ignored:
+`target-task007-fix1-before.log` and `target-task007-fix1-verify.log`.
+
+~~~powershell
+.\mvnw.cmd -B '-Dtest=OpenAiLoggingProcessTest' test
+.\mvnw.cmd -B clean verify
+git diff --check
+~~~
+
+OpenAPI files, response exporters and response schemas were not changed; the
+separate OpenAPI validation was therefore not repeated for this logging fix.
+The new correction commit is reported separately for independent repeat review;
+reviewer/architect acceptance is not implied by passing checks.
+
+TASK-007-FIX-1-END.
 TASK-007-END.
