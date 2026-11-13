@@ -28,7 +28,7 @@ def construct_decimal(loader, node):
 ExactSafeLoader.add_constructor("tag:yaml.org,2002:float", construct_decimal)
 ExactSafeLoader.add_implicit_resolver(
     "tag:yaml.org,2002:float",
-    re.compile(r"^[-+]?(?:[0-9][0-9_]*)?[eE][-+]?[0-9]+$"),
+    re.compile(r"^[-+]?(?:[0-9]+(?:_[0-9]+)*(?:\.[0-9]+(?:_[0-9]+)*|\.)?|\.[0-9]+(?:_[0-9]+)*)[eE][-+]?[0-9]+$"),
     list("-+0123456789"),
 )
 

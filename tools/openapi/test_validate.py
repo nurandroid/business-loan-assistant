@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 
+import yaml
 from jsonschema.exceptions import ValidationError
 from validate import load_spec, validate_sample, validate_spec
 
@@ -47,6 +48,13 @@ class ValidatorRegressionTest(unittest.TestCase):
                 command.extend(["--responses", str(capture)])
             return subprocess.run(command, capture_output=True, text=True, timeout=30)
 
+    def run_yaml_cli(self, yaml_text):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "openapi.yaml"
+            path.write_text(yaml_text, encoding="utf-8")
+            return subprocess.run([sys.executable, self.script, "--spec", str(path)],
+                                  capture_output=True, text=True, timeout=30)
+
     def assert_invalid_schema(self, mutate):
         spec = copy.deepcopy(self.spec)
         mutate(spec)
@@ -66,6 +74,8 @@ class ValidatorRegressionTest(unittest.TestCase):
              Decimal("0.12345678901234567890123456789")),
             ("openapi.yaml", "multipleOf: 0.000001\n", Decimal("0.000001")),
             ("openapi.yaml", "multipleOf: 1e-06\n", Decimal("0.000001")),
+            ("openapi.yaml", "multipleOf: +1e-06\n", Decimal("0.000001")),
+            ("openapi.yaml", "multipleOf: -1e-06\n", Decimal("-0.000001")),
             ("openapi.yaml", "multipleOf: 0.12345678901234567890123456789\n",
              Decimal("0.12345678901234567890123456789")),
         )
@@ -93,6 +103,22 @@ class ValidatorRegressionTest(unittest.TestCase):
             "estimatedUsd"]["multipleOf"] = "1e-06"
         with self.assertRaisesRegex(ValueError, "Invalid Schema Object"):
             validate_spec(string_spec)
+
+    def test_exponent_like_yaml_strings_are_not_numbers_in_cli(self):
+        self.assertEqual(yaml.safe_load("1e-06"), "1e-06")
+        source = Path("docs/api/openapi.yaml").read_text(encoding="utf-8")
+        original_title = "  title: Business Loan Assistant Application Draft API"
+        self.assertIn(original_title, source)
+        for value in ("+e1", "-e1", "e1"):
+            with self.subTest(title=value):
+                valid = source.replace(original_title, "  title: " + value, 1)
+                result = self.run_yaml_cli(valid)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+                invalid = source.replace("multipleOf: 0.000001", "multipleOf: " + value, 1)
+                result = self.run_yaml_cli(invalid)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("Invalid Schema Object", result.stderr)
 
     def test_invalid_component_request_type_fails_cli(self):
         self.assert_invalid_schema(lambda spec: spec["components"]["schemas"]["CreateApplicationRequest"]
