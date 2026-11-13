@@ -1,0 +1,45 @@
+package com.nurlan.loanassistant.application;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+
+@Component
+public class ApplicationRequestValidator {
+    public CreateApplicationRequest normalize(CreateApplicationRequest input) {
+        List<ApiError.FieldError> errors = new ArrayList<>();
+        String name = text(input.businessName(), "businessName", 200, errors);
+        String industry = text(input.industry(), "industry", 200, errors);
+        String purpose = text(input.loanPurpose(), "loanPurpose", 1000, errors);
+        String description = text(input.businessDescription(), "businessDescription", 10000, errors);
+        range(input.businessAgeMonths(), "businessAgeMonths", 0, Integer.MAX_VALUE, errors);
+        range(input.termMonths(), "termMonths", 6, 36, errors);
+        BigDecimal amount = input.requestedAmount();
+        if (amount == null) errors.add(new ApiError.FieldError("requestedAmount", "is required"));
+        else if (amount.compareTo(new BigDecimal("300000")) < 0
+                || amount.compareTo(new BigDecimal("5000000")) > 0
+                || amount.stripTrailingZeros().scale() > 2) {
+            errors.add(new ApiError.FieldError("requestedAmount", "must be between 300000 and 5000000 RUB with kopeck precision"));
+        }
+        if (!errors.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST,
+                new ApiError("VALIDATION_FAILED", "Request validation failed", List.copyOf(errors)));
+        return new CreateApplicationRequest(name, industry, input.businessAgeMonths(),
+                amount.setScale(2), input.termMonths(), purpose, description);
+    }
+
+    private String text(String value, String field, int limit, List<ApiError.FieldError> errors) {
+        String normalized = value == null ? null : value.strip();
+        if (normalized == null || normalized.isEmpty())
+            errors.add(new ApiError.FieldError(field, "must not be blank"));
+        else if (normalized.length() > limit)
+            errors.add(new ApiError.FieldError(field, "must contain at most " + limit + " UTF-16 code units"));
+        return normalized;
+    }
+
+    private void range(Integer value, String field, int min, int max, List<ApiError.FieldError> errors) {
+        if (value == null || value < min || value > max)
+            errors.add(new ApiError.FieldError(field, "must be between " + min + " and " + max));
+    }
+}

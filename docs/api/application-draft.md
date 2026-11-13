@@ -1,6 +1,6 @@
 # Application Draft API Contract
 
-Status: specification for a future implementation. These endpoints are not implemented by this document.
+Status: implemented by TASK-004. See [verification](verification.md) for automated and Compose checks.
 
 ## Scope
 

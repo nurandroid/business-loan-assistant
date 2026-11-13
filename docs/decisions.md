@@ -48,3 +48,10 @@ See [TASK-002](tasks/TASK-002.md) for the documentation task and its review reco
 ## Open technical choices
 
 The concrete OpenAI model and Java SDK remain candidates until integration is evaluated. This is an open implementation decision; neither is part of the TASK-001 foundation. See [project status](project-status.md).
+
+## Initial draft persistence (TASK-004)
+
+- **Use explicit JDBC in the existing Spring service.** One small repository owns SQL and maps immutable response DTOs; no additional service or persistence framework.
+- **Claim UUID keys in the creation transaction.** PostgreSQL uniqueness, a deferred FK, INSERT ON CONFLICT, a transaction-local 10 ms lock timeout and READ COMMITTED distinguish active work from completed replay. Rollback removes both records; no committed PROCESSING state or recovery worker.
+- **Use the immutable saved draft as the completed operation result.** It retains ID and UTC time; Location and 201 are fixed by contract. Compare all seven normalized fields, with money at scale 2, without hashes or JVM coordination.
+- **Validate OpenAPI 3.1 fully in isolated tooling.** Pin openapi-spec-validator 0.7.2 and check actual response schemas with jsonschema 4.23.0. Separate HTTP behavioral tests cover normalization, duplicate keys, idempotency and atomicity.

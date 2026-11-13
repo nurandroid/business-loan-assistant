@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Business Loan Assistant Application Draft API
   version: 1.0.0
-  description: Specification for future implementation; not a running service description.
+  description: Initial draft creation and reading, implemented by TASK-004.
 servers:
   - url: http://localhost:8080
 paths:
