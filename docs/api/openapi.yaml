@@ -1,0 +1,319 @@
+openapi: 3.1.0
+info:
+  title: Business Loan Assistant Application Draft API
+  version: 1.0.0
+  description: Specification for future implementation; not a running service description.
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/applications:
+    post:
+      summary: Create an application draft
+      description: Creates a draft only. Does not start a dialogue or AI analysis.
+      operationId: createApplicationDraft
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateApplicationRequest'
+            example:
+              businessName: North Star Bakery
+              industry: Food production
+              businessAgeMonths: 0
+              requestedAmount: 300000.00
+              termMonths: 6
+              loanPurpose: Purchase of initial equipment
+              businessDescription: A new bakery preparing to begin operations. Financial details will be clarified later.
+      responses:
+        '201':
+          description: Draft created or same completed idempotent action replayed
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+                example: /api/applications/6f6a7890-1234-4abc-8def-0123456789ab
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDraft'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Idempotency key conflict or operation in progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                conflict:
+                  value:
+                    code: IDEMPOTENCY_KEY_CONFLICT
+                    message: Idempotency key was already used for different data
+                    fieldErrors: []
+                inProgress:
+                  value:
+                    code: OPERATION_IN_PROGRESS
+                    message: Operation is in progress
+                    fieldErrors: []
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/applications/{id}:
+    get:
+      summary: Read an application draft
+      operationId: getApplicationDraft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID; malformed values return INVALID_REQUEST.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Saved application representation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDraft'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Valid UUID does not identify an application
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: APPLICATION_NOT_FOUND
+                message: Application was not found
+                fieldErrors: []
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUID unique for application creation within this application instance; retained in PostgreSQL without automatic expiry.
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    CreateApplicationRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        All seven properties are required and null is forbidden. Duplicate JSON
+        property names are rejected during parsing; JSON Schema's
+        additionalProperties does not detect duplicate names. String blankness
+        and post-strip length are checked by the server as documented on each
+        string property.
+      required:
+        - businessName
+        - industry
+        - businessAgeMonths
+        - requestedAmount
+        - termMonths
+        - loanPurpose
+        - businessDescription
+      properties:
+        businessName:
+          $ref: '#/components/schemas/BusinessName'
+        industry:
+          $ref: '#/components/schemas/Industry'
+        businessAgeMonths:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          format: int32
+        requestedAmount:
+          type: number
+          minimum: 300000
+          maximum: 5000000
+          multipleOf: 0.01
+          description: >-
+            RUB. Parse directly as BigDecimal and require
+            stripTrailingZeros().scale() <= 2 without rounding. Numeric value
+            must be a multiple of one kopeck; trailing zero count is not limited.
+        termMonths:
+          type: integer
+          minimum: 6
+          maximum: 36
+        loanPurpose:
+          type: string
+          description: >-
+            Server applies Java String.strip() (Character.isWhitespace edge
+            trimming), then checks non-emptiness and String.length() <= 1000
+            UTF-16 code units. Ordinary JSON Schema cannot fully express these
+            post-normalization checks. Interior content is preserved.
+        businessDescription:
+          type: string
+          description: >-
+            Server applies Java String.strip() (Character.isWhitespace edge
+            trimming), then checks non-emptiness and String.length() <= 10000
+            UTF-16 code units. Ordinary JSON Schema cannot fully express these
+            post-normalization checks. Interior content is preserved; financial
+            indicators are not required.
+    ApplicationDraft:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - dataVersion
+        - lifecycleStatus
+        - aiStatus
+        - aiVerdict
+        - currency
+        - businessName
+        - industry
+        - businessAgeMonths
+        - requestedAmount
+        - termMonths
+        - loanPurpose
+        - businessDescription
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        dataVersion:
+          type: integer
+          const: 1
+          description: Business-data version, not a persistence lock version.
+        lifecycleStatus:
+          type: string
+          const: DRAFT
+        aiStatus:
+          type: string
+          const: IDLE
+        aiVerdict:
+          type: [string, 'null']
+          const: null
+        currency:
+          type: string
+          const: RUB
+        businessName:
+          $ref: '#/components/schemas/BusinessName'
+        industry:
+          $ref: '#/components/schemas/Industry'
+        businessAgeMonths:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          format: int32
+        requestedAmount:
+          type: number
+          minimum: 300000
+          maximum: 5000000
+          multipleOf: 0.01
+          description: RUB; numeric value parsed as BigDecimal and not rounded.
+        termMonths:
+          type: integer
+          minimum: 6
+          maximum: 36
+        loanPurpose:
+          type: string
+          description: Normalized by Java String.strip(); server requires non-empty and String.length() <= 1000 UTF-16 code units.
+        businessDescription:
+          type: string
+          description: Normalized by Java String.strip(); server requires non-empty and String.length() <= 10000 UTF-16 code units.
+        createdAt:
+          type: string
+          format: date-time
+          description: UTC RFC 3339 timestamp.
+    BusinessName:
+      type: string
+      description: >-
+        Server applies Java String.strip() (Character.isWhitespace edge
+        trimming), then checks non-emptiness and String.length() <= 200 UTF-16
+        code units. Ordinary JSON Schema cannot fully express these
+        post-normalization checks. Interior content is preserved.
+    Industry:
+      type: string
+      description: >-
+        Server applies Java String.strip() (Character.isWhitespace edge
+        trimming), then checks non-emptiness and String.length() <= 200 UTF-16
+        code units. Ordinary JSON Schema cannot fully express these
+        post-normalization checks. Interior content is preserved.
+    FieldError:
+      type: object
+      additionalProperties: false
+      required: [field, message]
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    ApiError:
+      type: object
+      additionalProperties: false
+      required: [code, message, fieldErrors]
+      properties:
+        code:
+          type: string
+          enum:
+            - INVALID_REQUEST
+            - VALIDATION_FAILED
+            - APPLICATION_NOT_FOUND
+            - IDEMPOTENCY_KEY_CONFLICT
+            - OPERATION_IN_PROGRESS
+            - UNSUPPORTED_MEDIA_TYPE
+            - INTERNAL_ERROR
+        message:
+          type: string
+          description: Human-readable text; wording is not a stable machine contract.
+        fieldErrors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+  responses:
+    BadRequest:
+      description: INVALID_REQUEST or VALIDATION_FAILED
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          examples:
+            invalidRequest:
+              value:
+                code: INVALID_REQUEST
+                message: Request is invalid
+                fieldErrors: []
+            validationFailed:
+              value:
+                code: VALIDATION_FAILED
+                message: Request validation failed
+                fieldErrors:
+                  - field: requestedAmount
+                    message: must be between 300000 and 5000000 RUB
+                  - field: termMonths
+                    message: must be between 6 and 36
+    UnsupportedMediaType:
+      description: Request media type is not supported
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            code: UNSUPPORTED_MEDIA_TYPE
+            message: Content type is not supported
+            fieldErrors: []
+    InternalError:
+      description: Unexpected internal failure; no stack trace, SQL, or secrets are returned
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            code: INTERNAL_ERROR
+            message: Internal error
+            fieldErrors: []

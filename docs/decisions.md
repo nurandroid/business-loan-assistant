@@ -26,6 +26,15 @@ This document records the agreed decisions and why they were chosen. Product beh
 - **Retain local PostgreSQL data in a named volume.** Ordinary restarts should preserve data; documented backup and upgrade steps are required before project completion.
 - **Test deterministic mechanics automatically and model behavior manually.** CI covers core application logic without paid APIs. Defined AI scenarios are documented and rerun after changes to model, instructions, or schema.
 
+## Initial application API contract (TASK-003)
+
+- **The first API operation creates a draft only.** `POST /api/applications` stores version 1 with lifecycle `DRAFT`, AI status `IDLE`, and no verdict. It does not launch dialogue or analysis and does not put the application in the manager's completed queue.
+- **Creation is safely repeatable through a required UUID key.** Keys are unique for create operations within one application instance, stored in PostgreSQL without automatic expiry, and atomically associated with one completed application. Equivalent normalized retries replay the same `201`; changed data conflicts; a concurrent unfinished operation returns `OPERATION_IN_PROGRESS`. Invalid requests reserve no key, and completed operations remain recognizable after restart.
+- **Trim only string edges before validation and storage.** Java `String.strip()` removes edge characters recognized by `Character.isWhitespace`; it does not promise to remove every visually whitespace-like character. Interior text is preserved. After trimming, non-emptiness and limits are checked with Java `String.length()` in UTF-16 code units, so a supplementary character counts as two. These server checks are described in OpenAPI descriptions rather than input `minLength`/`maxLength`, which would not express post-normalization limits correctly.
+- **Validate money by numeric value, with no rounding.** Parse JSON numbers directly as `BigDecimal`, require the inclusive RUB bounds and `stripTrailingZeros().scale() <= 2` (equivalently, a multiple of 0.01). Trailing zero notation does not change validity or idempotency equivalence: `300000`, `300000.00`, and `300000.000` represent the same amount; `300000.001` is invalid. No intermediate `double` or silent rounding is allowed.
+- **Java validates fields but does not make business rejection decisions during draft creation.** Age zero is accepted, and missing financial indicators in the narrative are not validation failures. Java does not reject based on business age or loan-purpose meaning.
+- **Local demonstration access is not authentication.** A role switch is explicitly not treated as an access-control boundary.
+
 ## Development and acceptance workflow
 
 - **The architect defines requirements, contracts, and task order.** This keeps each implementation task bounded and aligned with the agreed system design.

@@ -26,6 +26,12 @@ The agreed product is a local educational application with a simple web interfac
 
 The planned workflow stores application versions, the conversation, extracted facts with evidence, a user-confirmed summary, analysis reports, and manager actions. It keeps lifecycle status, AI-processing status, AI verdict, and manager decision separate. Java owns input validation, persistence, state transitions, round limits, model calls, response validation, and exact calculations. The LLM extracts and evaluates facts, identifies gaps and contradictions, asks follow-up questions, and writes the preliminary verdict and explanation. Reports refer to an immutable confirmed version; edits and new analysis preserve prior history.
 
+## Specified initial application API (TASK-003)
+
+The future API contract defines `POST /api/applications` to create an initial draft and `GET /api/applications/{id}` to read it. Creation stores a RUB application with business-data version 1, lifecycle status `DRAFT`, AI status `IDLE`, and no verdict. It does not start dialogue or AI analysis, and the draft is not in the manager's completed-application queue. The contract specifies UUID idempotency keys, replay and conflict behavior, validation, error responses, and database uniqueness/atomicity guarantees. The OpenAPI document is a specification artifact only: TASK-003 does not implement or expose these endpoints. See [Application Draft API](api/application-draft.md) and [OpenAPI specification](api/openapi.yaml).
+
+Authentication remains absent in the local demonstration; a demonstrative role switch is not access control. Database schema, persistence implementation, locking mechanism, and future version progression remain for later implementation tasks.
+
 See [requirements](requirements.md) for behavior and [decisions](decisions.md) for rationale. The planned shape does not imply that these domain components exist yet.
 
 ## Scope boundary of TASK-001

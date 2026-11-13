@@ -76,5 +76,8 @@ TASK-001 creates only the application and database foundation, migration, health
 - [Architecture](docs/architecture.md) — implemented foundation and planned system shape.
 - [Decisions](docs/decisions.md) — key decisions and their rationale.
 - [Project status](docs/project-status.md) — implemented work, verification, limits, and next steps.
+- [Application draft API behavior](docs/api/application-draft.md) — specified future create/read draft contract.
+- [OpenAPI specification](docs/api/openapi.yaml) — OpenAPI 3.1.0 contract; endpoints are not implemented yet.
 - [TASK-001](docs/tasks/TASK-001.md) — technical foundation task.
 - [TASK-002](docs/tasks/TASK-002.md) — documentation baseline task.
+- [TASK-003](docs/tasks/TASK-003.md) — application draft API contract task.

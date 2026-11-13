@@ -13,6 +13,10 @@ TASK-001 established the technical foundation only:
 
 There are no business loan entities, loan workflow, role switch, web interface, conversation, model prompts, or OpenAI integration yet. The API model and Java SDK have not been selected. The current application does not require an OpenAI key.
 
+## Specified, not implemented
+
+TASK-003 documents the initial draft API in [behavior](api/application-draft.md) and [OpenAPI 3.1.0](api/openapi.yaml): create and read a draft, request validation, idempotency, error format, and future verification cases. The OpenAPI file is a contract for later implementation, not a connected Swagger UI or a claim that endpoints exist. No Java code, schema migration, endpoint, or API test was added by TASK-003.
+
 ## Verification record
 
 The TASK-001 executor and independent reviewer reported that local Java 21 build, PostgreSQL integration test, Compose startup, health, and data persistence were checked. The user provided a screenshot showing both GitHub Actions Verify runs for `main` and the TASK-001 branch green at commit `950cf84afa8d0abb7409c74888b5c5254b2994ba`. That CI result is user-provided evidence, not a check performed as part of TASK-002.
@@ -30,7 +34,7 @@ TASK-002 is documentation-only. Its checks are limited to repository/commit prec
 
 ## Recommended next work
 
-1. Have the architect review these requirements and issue the next implementation task with explicit contracts.
+1. Have the architect independently review the TASK-003 commit and issue the next implementation task against the approved contract.
 2. Verify a candidate OpenAI model/SDK integration and structured JSON Schema response behavior before fixing the technical choice.
 3. Implement the domain model, immutable application versions, lifecycle and AI states, and persistence/migrations.
 4. Add the bounded clarification and confirmation flow, then analysis and manager review.
