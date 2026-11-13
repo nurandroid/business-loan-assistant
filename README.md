@@ -70,4 +70,11 @@ The same ./mvnw -B verify command runs in GitHub Actions.
 
 TASK-001 creates only the application and database foundation, migration, health endpoint, automated verification, and documentation. Business loan entities, application workflows, user interface, and LLM integration are intentionally outside this task.
 
-See docs/architecture.md for the foundation boundaries and docs/tasks/TASK-001.md for acceptance criteria.
+## Project documentation
+
+- [Requirements](docs/requirements.md) — agreed product scope and behavior.
+- [Architecture](docs/architecture.md) — implemented foundation and planned system shape.
+- [Decisions](docs/decisions.md) — key decisions and their rationale.
+- [Project status](docs/project-status.md) — implemented work, verification, limits, and next steps.
+- [TASK-001](docs/tasks/TASK-001.md) — technical foundation task.
+- [TASK-002](docs/tasks/TASK-002.md) — documentation baseline task.

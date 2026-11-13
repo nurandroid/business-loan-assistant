@@ -1,4 +1,6 @@
-# Technical Foundation
+# Architecture
+
+## Implemented foundation (TASK-001)
 
 ## Runtime shape
 
@@ -18,6 +20,14 @@ Only GET /actuator/health is exposed through HTTP. Spring Boot's database health
 
 The integration test starts an actual PostgreSQL 17.12 container through Testcontainers. It verifies Spring context startup, migration execution, and the expected metadata row. GitHub Actions runs the same ./mvnw -B verify command.
 
-## Scope boundary
+## Planned application shape
+
+The agreed product is a local educational application with a simple web interface, a REST API, one Spring Boot project, PostgreSQL, Docker Compose, and GitHub Actions. A real OpenAI integration with schema-constrained JSON responses is required; an explicitly labeled prepared-response mode is also planned. These are requirements, not implemented components. The model and SDK remain open pending an integration check.
+
+The planned workflow stores application versions, the conversation, extracted facts with evidence, a user-confirmed summary, analysis reports, and manager actions. It keeps lifecycle status, AI-processing status, AI verdict, and manager decision separate. Java owns input validation, persistence, state transitions, round limits, model calls, response validation, and exact calculations. The LLM extracts and evaluates facts, identifies gaps and contradictions, asks follow-up questions, and writes the preliminary verdict and explanation. Reports refer to an immutable confirmed version; edits and new analysis preserve prior history.
+
+See [requirements](requirements.md) for behavior and [decisions](decisions.md) for rationale. The planned shape does not imply that these domain components exist yet.
+
+## Scope boundary of TASK-001
 
 This task does not add business loan entities, CRUD endpoints, application states, conversations, model prompts, OpenAI libraries, a user interface, registration, a message broker, or additional services. The application must start and tests must run without an OPENAI_API_KEY.
