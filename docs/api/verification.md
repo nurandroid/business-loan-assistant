@@ -69,7 +69,7 @@ model checking. Compose verifies persistence across real process restarts.
 
 ## Automated validator regressions
 
-The normal CI invocation includes `--self-test`. It runs seven unittest cases
+The normal CI invocation includes `--self-test`. It runs eight unittest cases
 from `tools/openapi/test_validate.py`, with actual CLI subprocesses and temporary
 copies of the specification and captures. A valid original must exit 0; invalid
 component request types, nested component schemas, inline request schemas and
@@ -121,3 +121,52 @@ Remove-Item Env:APP_PORT
 Never use `--volumes` for this check. The named volume
 `bla-task004_postgres-data` is retained. Keep the original key for replay.
 Actual local results are recorded in [TASK-004](../tasks/TASK-004.md).
+
+## TASK-006 versioning verification
+
+The same Java 21 clean verify and OpenAPI commands above now cover PUT and
+historical GET. Actual bodies remain raw strings; Python parses decimals without
+an intermediate float. The validator distinguishes historical paths from current
+GET and requires success/error samples for PUT and historical GET. Its eighth
+regression makes the history response schema deliberately incompatible and
+proves that history captures select that operation, while current GET still passes.
+
+The HTTP suite exercises:
+- Current/history reads and immutable version content with original createdAt.
+- Normalized no-op, stale no-op, and reusable keys after stale rejection.
+- expectedDataVersion 0, -1, 1, 2147483647 and 2147483648, plus null/missing/types.
+  Out-of-range values fail before completed-key replay; in-range stale values conflict.
+- POST after one/multiple edits, PUT after later edits, and no-op replay after edits.
+- Expected-version and content idempotency conflicts and cross-application/POST scopes.
+- Strict parsing, post-strip UTF-16 validation, invalid Unicode and exact amounts.
+- Missing application/version and malformed UUID/version/header/media types.
+- Same-key in-progress behavior and different-key expected-version races.
+  Latches hold the first transaction; pg_stat_activity confirms the second row-lock
+  wait before release. Content changes make the waiter stale; a no-op permits it.
+- A held external PostgreSQL row lock proves the three-second wait is bounded,
+  reservation rolls back and the same key can subsequently succeed.
+- Repository spies fail after current replacement, snapshot insertion and operation
+  completion. All partial records roll back and same-key retries succeed. Creation
+  also rolls back after snapshot insertion. No production failure switch exists.
+
+DraftVersionMigrationIntegrationTest creates a database using Flyway target 2,
+inserts an application with exact kopecks, Unicode/newline text and a microsecond
+timestamp plus its creation key, then starts the real application to apply V3.
+SQL compares every original column to the backfilled snapshot. HTTP POST, PUT,
+POST replay and historical GET prove preservation after editing. A direct attempted
+snapshot UPDATE is rejected by PostgreSQL.
+
+Run the isolated restart scenario from the repository root in PowerShell:
+
+~~~powershell
+./tools/verify-task006-compose.ps1
+~~~
+
+It chooses a fresh Compose project (and therefore volume) and a free loopback
+port, builds the application, creates version 1 and a no-op, edits to versions 2
+and 3, and reads current/history. It restarts both services with the same volume,
+then compares raw POST/PUT/no-op responses with their original operation results
+and confirms current GET remains version 3. It runs down without --volumes and
+restores APP_PORT. No existing project is selected. Generated keys, bodies,
+responses and retained-volume name are in target/task006-compose-report.json;
+the executor's run is recorded in TASK-006.md.

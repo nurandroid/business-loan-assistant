@@ -1,6 +1,6 @@
 # Application Draft Versioning Contract
 
-Status: planned by TASK-005; neither endpoint in this document is implemented.
+Status: TASK-005 contract implemented by TASK-006.
 The existing POST and GET remain implemented by TASK-004. Shared field
 normalization and error details are defined in the [initial draft contract](application-draft.md).
 
@@ -21,7 +21,7 @@ current-process state. There is no version-list endpoint, report, or AI attempt.
 
 ## Replace the current draft
 
-`PUT /api/applications/{id}` is planned and is not yet served. It requires one
+`PUT /api/applications/{id}` is implemented. It requires one
 UUID `Idempotency-Key` and `application/json`. The body is a full replacement:
 all seven required non-null input fields from POST plus required
 `expectedDataVersion`, a required JSON integer from 1 through 2,147,483,647
@@ -30,8 +30,8 @@ inclusive. A syntactically valid integer value outside this range, including
 `fieldErrors` entry for `expectedDataVersion`. An int32 overflow for this field
 is a range validation failure, not `INVALID_REQUEST`. Malformed JSON and a
 wrong JSON type for this field remain `400 INVALID_REQUEST`. Partial updates,
-unknown or duplicate JSON properties, and nulls are rejected. The future
-implementation must parse the JSON numeric value separately from checking its
+unknown or duplicate JSON properties, and nulls are rejected. The implementation
+parses the JSON numeric value separately from checking its
 range; binding directly to Java `Integer` before range validation must not
 turn an out-of-range integer into `INVALID_REQUEST`. The other seven fields
 retain exactly the TASK-004 behavior and rules, unchanged.
@@ -84,13 +84,13 @@ Unexpected failures use the existing safe `500 INTERNAL_ERROR` shape.
 
 ## Read one immutable version
 
-`GET /api/applications/{id}/versions/{dataVersion}` is planned and is not yet
-served. A valid positive int32 version returns `200` with that snapshot in the
+`GET /api/applications/{id}/versions/{dataVersion}` is implemented.
+A valid positive int32 version returns `200` with that snapshot in the
 existing application representation. Malformed UUID or version syntax returns
 `400 INVALID_REQUEST`. A missing application returns `404 APPLICATION_NOT_FOUND`;
 an existing application without that version returns `404
-APPLICATION_VERSION_NOT_FOUND`. `GET /api/applications/{id}` continues to return
-the current, latest snapshot after versioning is implemented.
+APPLICATION_VERSION_NOT_FOUND`. `GET /api/applications/{id}` returns
+the current, latest snapshot.
 
 ## Durability and migration requirements
 
@@ -101,16 +101,16 @@ replays return their saved response rather than recomputing it from current
 data. Lock waits must be bounded; this contract does not select SQL, lock
 ordering, timeout values, or a concurrency algorithm.
 
-A future migration must give every existing TASK-004 application a historical
+V3 gives every existing TASK-004 application a historical
 version-1 snapshot containing exactly its stored seven fields and original
 `createdAt`, without data loss. It must preserve existing creation-key records
 and ensure every completed POST retry continues to return its original version-1
 fields and `dataVersion: 1`, even after later edits. Existing migrations are
-immutable; this document defines no SQL migration.
+immutable; see V3__draft_versioning.sql for the SQL migration.
 
-## Future verification plan
+## Verification coverage
 
-The implementation task must verify:
+TASK-006 automated tests verify:
 
 - Create version 1, edit to version 2, and read both current and historical versions.
 - Normalized no-op does not add a version; a stale expected version conflicts even for a no-op.
@@ -136,5 +136,6 @@ The implementation task must verify:
 - Same-key/different-body conflict; rollback/failure leaves no partial version or stuck key; outcomes survive restart.
 - Upgrade a database containing TASK-004 applications and confirm lossless version-1 snapshots and unchanged POST replay behavior.
 
-The current GET and POST remain implemented by TASK-004. Only the new PUT and
-specific-version GET are planned here.
+The current GET and POST retain TASK-004 semantics with durable version-1 POST replay.
+
+See [architecture](../architecture.md) for storage/lock details and [verification](verification.md) for executable checks.

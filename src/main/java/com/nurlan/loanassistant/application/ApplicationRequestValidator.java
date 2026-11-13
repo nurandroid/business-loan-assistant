@@ -29,6 +29,20 @@ public class ApplicationRequestValidator {
                 amount.setScale(2), input.termMonths(), purpose, description);
     }
 
+    public UpdateApplicationRequest normalize(UpdateApplicationRequest input) {
+        List<ApiError.FieldError> errors = new ArrayList<>();
+        CreateApplicationRequest fields = null;
+        try { fields = normalize(input.fields()); }
+        catch (ApiException ex) { errors.addAll(ex.error().fieldErrors()); }
+        var version = input.expectedDataVersion();
+        if (version == null || version.signum() <= 0
+                || version.compareTo(java.math.BigInteger.valueOf(Integer.MAX_VALUE)) > 0)
+            errors.add(new ApiError.FieldError("expectedDataVersion", "must be between 1 and 2147483647"));
+        if (!errors.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST,
+                new ApiError("VALIDATION_FAILED", "Request validation failed", List.copyOf(errors)));
+        return new UpdateApplicationRequest(fields, version);
+    }
+
     private String text(String value, String field, int limit, List<ApiError.FieldError> errors) {
         String normalized = value == null ? null : value.strip();
         if (normalized == null || normalized.isEmpty())

@@ -88,5 +88,18 @@ class ValidatorRegressionTest(unittest.TestCase):
         self.assertIn("multipleOf", result.stderr)
 
 
+    def test_historical_response_uses_historical_operation_schema(self):
+        samples = json.loads(Path("target/http-contract-samples.json").read_text(encoding="utf-8"))
+        historical = next(sample for sample in samples if "/versions/" in sample["path"] and sample["status"] == 200)
+        spec = copy.deepcopy(self.spec)
+        # A deliberately restrictive history schema must be applied only to history.
+        spec["paths"]["/api/applications/{id}/versions/{dataVersion}"]["get"]["responses"]["200"]["content"][
+            "application/json"]["schema"] = {"type": "object", "required": ["historyOnlyMarker"]}
+        with self.assertRaises(ValidationError):
+            validate_sample(spec, historical)
+        current = next(sample for sample in samples if sample["method"] == "get"
+                       and "/versions/" not in sample["path"] and sample["status"] == 200)
+        validate_sample(spec, current)
+
 if __name__ == "__main__":
     unittest.main()

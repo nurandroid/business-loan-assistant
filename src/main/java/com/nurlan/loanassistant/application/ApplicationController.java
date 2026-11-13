@@ -33,6 +33,24 @@ public class ApplicationController {
     @GetMapping(value = "/{id}", produces = "application/json")
     public ApplicationDraft get(@PathVariable String id) { return service.get(uuid(id)); }
 
+    @PutMapping(value = "/{id}", consumes = "application/json", produces = "application/json")
+    public ApplicationDraft update(@PathVariable String id, @RequestHeader HttpHeaders headers,
+            @RequestBody UpdateApplicationRequest request) {
+        List<String> keys = headers.get("Idempotency-Key");
+        if (keys == null || keys.size() != 1) throw invalidUuid();
+        return service.update(uuid(id), uuid(keys.getFirst()), validator.normalize(request));
+    }
+
+    @GetMapping(value = "/{id}/versions/{dataVersion}", produces = "application/json")
+    public ApplicationDraft version(@PathVariable String id, @PathVariable String dataVersion) {
+        if (!dataVersion.matches("[0-9]+")) throw invalidUuid();
+        int version;
+        try { version = Integer.parseInt(dataVersion); }
+        catch (NumberFormatException ex) { throw invalidUuid(); }
+        if (version < 1) throw invalidUuid();
+        return service.version(uuid(id), version);
+    }
+
     private UUID uuid(String value) {
         if (value == null || !value.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))
             throw invalidUuid();

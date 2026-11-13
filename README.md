@@ -1,6 +1,6 @@
 # Business Loan Assistant
 
-A local Spring Boot application that creates and reads fictional business loan application drafts.
+A local Spring Boot application that creates, edits and reads fictional business loan application drafts with immutable version history.
 
 ## Requirements
 
@@ -75,7 +75,7 @@ In PowerShell use `-v "${PWD}:/workspace:ro"`. See [API verification](docs/api/v
 
 ## Project scope
 
-TASK-004 implements draft creation and current-draft reading on the TASK-001 foundation. TASK-005 documents planned editing and historical-version reading; those endpoints are not implemented. The system does not start dialogue, AI analysis or a credit decision. Confirmation, manager actions, authorization, UI and OpenAI integration remain future work.
+TASK-006 implements the accepted TASK-005 editing and historical-version contract on the TASK-004 draft API. The system does not start dialogue, AI analysis or a credit decision. Confirmation, manager actions, authorization, UI and OpenAI integration remain future work.
 
 ## Create and read a draft
 
@@ -94,9 +94,34 @@ The response is `201 Created` with `Location: /api/applications/{id}`. Read the 
 curl -i http://localhost:8080/api/applications/REPLACE_WITH_RETURNED_UUID
 ~~~
 
-Reading returns 200. Equivalent same-key POSTs replay the saved draft and 201, including after restart. Changed data returns `409 IDEMPOTENCY_KEY_CONFLICT`; unfinished same-key work returns `409 OPERATION_IN_PROGRESS`. Invalid input occupies no key.
+Reading returns 200. Equivalent same-key POSTs replay the original version-1 snapshot and 201, including after edits and restart. Changed data returns `409 IDEMPOTENCY_KEY_CONFLICT`; unfinished same-key work returns `409 OPERATION_IN_PROGRESS`. Invalid input occupies no key.
 
 All seven fields are required and non-null. Strings are stripped before blankness and UTF-16 length checks. Amounts are 300,000–5,000,000 RUB in exact kopecks, term 6–36 months, and age a non-negative int32. Unknown/duplicate properties and wrong types are rejected. See the [contract](docs/api/application-draft.md) for all rules and errors.
+
+## Edit and read history
+
+PUT fully replaces the same seven fields and adds required integer
+`expectedDataVersion`. Use a UUID key for each operation and retain it for retries:
+
+~~~bash
+curl -i -X PUT http://localhost:8080/api/applications/REPLACE_WITH_RETURNED_UUID \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: 6f6a7890-1234-4abc-8def-0123456789ac' \
+  -d '{"expectedDataVersion":1,"businessName":"North Star Bakery","industry":"Food production","businessAgeMonths":0,"requestedAmount":300000.01,"termMonths":6,"loanPurpose":"Additional equipment","businessDescription":"A new bakery. Financial details later."}'
+curl -i http://localhost:8080/api/applications/REPLACE_WITH_RETURNED_UUID/versions/1
+~~~
+
+A content change returns 200 with version 2; normalized equal fields are a
+no-op. Current GET returns the latest version. Historical GET returns that
+version's immutable fields and the original creation time. A new operation
+with a stale expected version returns `DATA_VERSION_CONFLICT`, even for a
+no-op. A completed PUT retry returns its saved response after later edits.
+PUT keys are scoped to one application and separate from POST keys.
+
+Flyway V3 copies existing V2 drafts into version-1 history and preserves their
+creation keys. V1/V2 remain unchanged. See the [versioning contract](docs/api/application-versioning.md)
+and [verification](docs/api/verification.md) for validation, concurrency and
+the isolated restart check.
 
 ## Project documentation
 
@@ -105,11 +130,11 @@ All seven fields are required and non-null. Strings are stripped before blanknes
 - [Decisions](docs/decisions.md) — key decisions and their rationale.
 - [Project status](docs/project-status.md) — implemented work, verification, limits, and next steps.
 - [Application draft API behavior](docs/api/application-draft.md) — implemented create/read draft contract.
-- [Application draft versioning](docs/api/application-versioning.md) — planned edit and historical-version contract.
-- [OpenAPI specification](docs/api/openapi.yaml) — implemented TASK-004 and planned TASK-005 OpenAPI 3.1.0 contract.
+- [Application draft versioning](docs/api/application-versioning.md) — implemented edit and historical-version contract.
+- [OpenAPI specification](docs/api/openapi.yaml) — implemented OpenAPI 3.1.0 contract.
 - [TASK-001](docs/tasks/TASK-001.md) — technical foundation task.
 - [TASK-002](docs/tasks/TASK-002.md) — documentation baseline task.
 - [TASK-003](docs/tasks/TASK-003.md) — application draft API contract task.
-
 - [TASK-004](docs/tasks/TASK-004.md) — application draft API implementation and verification.
-- [TASK-005](docs/tasks/TASK-005.md) — planned draft versioning contract and verification plan.
+- [TASK-005](docs/tasks/TASK-005.md) — draft versioning contract and verification plan.
+- [TASK-006](docs/tasks/TASK-006.md) — draft versioning implementation and verification.

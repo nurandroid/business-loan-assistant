@@ -320,4 +320,206 @@ class ApplicationDraftHttpIntegrationTest {
             assertThat(post(request().toString(), key).statusCode()).isEqualTo(201);
         }
     }
+
+    private HttpResponse<String> put(String path, ObjectNode fields, long version, String key) throws Exception {
+        return send("PUT", path, fields.deepCopy().put("expectedDataVersion", version).toString(),
+                "application/json", key);
+    }
+
+    @Test
+    void versionHistoryAndDurableOperationResults() throws Exception {
+        String key = UUID.randomUUID().toString();
+        var first = post(request().toString(), key);
+        String path = first.headers().firstValue("location").orElseThrow();
+        var noop = put(path, request().put("businessName", "  North Star Bakery "), 1, key);
+        assertThat(noop.body()).isEqualTo(first.body());
+        String changeKey = UUID.randomUUID().toString();
+        ObjectNode changed = request().put("loanPurpose", "More equipment")
+                .put("requestedAmount", new java.math.BigDecimal("300000.01"));
+        var second = put(path, changed, 1, changeKey);
+        assertThat(second.statusCode()).isEqualTo(200);
+        assertThat(body(second).path("dataVersion").asInt()).isEqualTo(2);
+        assertThat(body(second).path("createdAt")).isEqualTo(body(first).path("createdAt"));
+        assertThat(send("GET", path, null, null).body()).isEqualTo(second.body());
+        assertThat(send("GET", path + "/versions/1", null, null).body()).isEqualTo(first.body());
+        assertThat(send("GET", path + "/versions/2", null, null).body()).isEqualTo(second.body());
+        assertThat(post(request().toString(), key).body()).isEqualTo(first.body());
+        assertThat(put(path, request(), 1, key).body()).isEqualTo(noop.body());
+        error(put(path, changed, 1, key), 409, "IDEMPOTENCY_KEY_CONFLICT");
+        error(put(path, changed, 2, changeKey), 409, "IDEMPOTENCY_KEY_CONFLICT");
+        error(put(path, changed, 1, UUID.randomUUID().toString()), 409, "DATA_VERSION_CONFLICT");
+        var third = put(path, request().put("businessName", "Third"), 2, UUID.randomUUID().toString());
+        assertThat(body(third).path("dataVersion").asInt()).isEqualTo(3);
+        assertThat(put(path, changed, 1, changeKey).body()).isEqualTo(second.body());
+        assertThat(put(path, request(), 1, key).body()).isEqualTo(first.body());
+        assertThat(post(request().toString(), key).body()).isEqualTo(first.body());
+        String other = create(request()).headers().firstValue("location").orElseThrow();
+        assertThat(put(other, changed, 1, key).statusCode()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM application_versions WHERE id = ?",
+                Integer.class, UUID.fromString(path.substring(path.lastIndexOf('/') + 1)))).isEqualTo(3);
+    }
+
+    @Test
+    void updateValidationAndMissingResources() throws Exception {
+        String path = create(request()).headers().firstValue("location").orElseThrow();
+        String key = UUID.randomUUID().toString();
+        assertThat(put(path, request(), 1, key).statusCode()).isEqualTo(200);
+        for (long invalid : List.of(0L, -1L, 2147483648L)) {
+            var response = put(path, request(), invalid, key);
+            error(response, 400, "VALIDATION_FAILED");
+            assertThat(body(response).path("fieldErrors").findValuesAsText("field")).contains("expectedDataVersion");
+        }
+        error(put(path, request(), Integer.MAX_VALUE, UUID.randomUUID().toString()), 409, "DATA_VERSION_CONFLICT");
+        for (Object value : List.of("1", true, 1.5)) {
+            ObjectNode invalid = request();
+            invalid.set("expectedDataVersion", JSON.valueToTree(value));
+            error(send("PUT", path, invalid.toString(), "application/json", key), 400, "INVALID_REQUEST");
+        }
+        for (String body : List.of(request().toString(), request().putNull("expectedDataVersion").toString()))
+            error(send("PUT", path, body, "application/json", key), 400, "VALIDATION_FAILED");
+        for (String field : List.of("businessName", "industry", "loanPurpose", "businessDescription")) {
+            error(put(path, request().put(field, "  "), 1, key), 400, "VALIDATION_FAILED");
+            int limit = switch (field) { case "loanPurpose" -> 1000; case "businessDescription" -> 10000; default -> 200; };
+            error(put(path, request().put(field, "x".repeat(limit - 1) + "😀"), 1, key), 400, "VALIDATION_FAILED");
+            for (String escaped : List.of("A\\u0000B", "A\\uD800B", "A\\uDC00B")) {
+                String invalid = request().put(field, "WIRE").put("expectedDataVersion", 1).toString().replace("WIRE", escaped);
+                error(send("PUT", path, invalid, "application/json", key), 400, "VALIDATION_FAILED");
+            }
+        }
+        for (String amount : List.of("300000.001", "300000.000000000001", "299999.99", "5000000.01")) {
+            String invalid = request().put("expectedDataVersion", 1).toString().replace("300000", amount);
+            error(send("PUT", path, invalid, "application/json", key), 400, "VALIDATION_FAILED");
+        }
+        String valid = request().put("expectedDataVersion", 1).toString();
+        for (String invalid : List.of("{", "null", "[]", valid + " {}", valid.replace("{", "{\"expectedDataVersion\":1,"),
+                request().put("extra", 1).put("expectedDataVersion", 1).toString(),
+                request().put("termMonths", "6").put("expectedDataVersion", 1).toString())) {
+            error(send("PUT", path, invalid, "application/json", key), 400, "INVALID_REQUEST");
+        }
+        error(send("PUT", path, valid, "application/json"), 400, "INVALID_REQUEST");
+        error(send("PUT", path, valid, "application/json", key, key), 400, "INVALID_REQUEST");
+        error(send("PUT", path, valid, "text/plain", key), 415, "UNSUPPORTED_MEDIA_TYPE");
+        error(put("/api/applications/bad", request(), 1, key), 400, "INVALID_REQUEST");
+        error(put("/api/applications/" + UUID.randomUUID(), request(), 1, key), 404, "APPLICATION_NOT_FOUND");
+        for (String invalid : List.of("0", "-1", "2147483648", "1.5", "bad"))
+            error(send("GET", path + "/versions/" + invalid, null, null), 400, "INVALID_REQUEST");
+        error(send("GET", "/api/applications/bad/versions/1", null, null), 400, "INVALID_REQUEST");
+        error(send("GET", "/api/applications/" + UUID.randomUUID() + "/versions/1", null, null), 404, "APPLICATION_NOT_FOUND");
+        error(send("GET", path + "/versions/2", null, null), 404, "APPLICATION_VERSION_NOT_FOUND");
+    }
+
+    @Test
+    void concurrentEditsCoordinateThroughPostgres() throws Exception {
+        for (boolean noop : List.of(false, true)) {
+            String path = create(request()).headers().firstValue("location").orElseThrow();
+            String key = UUID.randomUUID().toString();
+            CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+            java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+            doAnswer(invocation -> {
+                var locked = invocation.callRealMethod();
+                if (calls.getAndIncrement() == 0) {
+                    entered.countDown();
+                    if (!release.await(15, TimeUnit.SECONDS)) throw new IllegalStateException("Timed out");
+                }
+                return locked;
+            }).when(repository).lock(any());
+
+            try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+                Future<HttpResponse<String>> first = executor.submit(() ->
+                        put(path, noop ? request() : request().put("industry", "First"), 1, key));
+                try {
+                    assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
+                    error(put(path, request(), 1, key), 409, "OPERATION_IN_PROGRESS");
+                    // Observe the second transaction's real row lock wait via pg_stat_activity.
+                    Future<HttpResponse<String>> second = executor.submit(() ->
+                            put(path, request().put("industry", "Second"), 1, UUID.randomUUID().toString()));
+                    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+                    boolean waiting = false;
+                    while (System.nanoTime() < deadline) {
+                        waiting = Boolean.TRUE.equals(jdbc.queryForObject("""
+                                SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+                                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                                AND query LIKE 'SELECT * FROM application_drafts%FOR UPDATE%')
+                                """, Boolean.class));
+                        if (waiting) break;
+                        Thread.onSpinWait();
+                    }
+                    assertThat(waiting).isTrue();
+                    release.countDown();
+                    var result = second.get(10, TimeUnit.SECONDS);
+                    if (noop) {
+                        assertThat(result.statusCode()).isEqualTo(200);
+                        assertThat(body(result).path("dataVersion").asInt()).isEqualTo(2);
+                    } else error(result, 409, "DATA_VERSION_CONFLICT");
+                } finally { release.countDown(); }
+                assertThat(first.get(10, TimeUnit.SECONDS).statusCode()).isEqualTo(200);
+            } finally { reset(repository); }
+        }
+    }
+
+    @Test
+    void editRollbackAtEveryWriteAllowsRetry() throws Exception {
+        for (String failure : List.of("replace", "snapshot", "complete")) {
+            String path = create(request()).headers().firstValue("location").orElseThrow();
+            String key = UUID.randomUUID().toString();
+            int snapshots = count("application_versions"), keys = count("application_edit_keys");
+            org.mockito.stubbing.Answer<Object> fail = invocation -> {
+                invocation.callRealMethod();
+                throw new IllegalStateException("Test storage failure");
+            };
+            switch (failure) {
+                case "replace" -> doAnswer(fail).when(repository).replace(any(), any(), anyInt());
+                case "snapshot" -> doAnswer(fail).when(repository).snapshot(any());
+                default -> doAnswer(fail).when(repository).completeEdit(any(), any(), anyInt());
+            }
+            try {
+                error(put(path, request().put("industry", "Changed"), 1, key), 500, "INTERNAL_ERROR");
+                assertThat(count("application_versions")).isEqualTo(snapshots);
+                assertThat(count("application_edit_keys")).isEqualTo(keys);
+                assertThat(body(send("GET", path, null, null)).path("dataVersion").asInt()).isEqualTo(1);
+            } finally { reset(repository); }
+            assertThat(put(path, request().put("industry", "Changed"), 1, key).statusCode()).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void boundedRowWaitRollsBackReservationAndAllowsRetry() throws Exception {
+        String path = create(request()).headers().firstValue("location").orElseThrow();
+        UUID id = UUID.fromString(path.substring(path.lastIndexOf('/') + 1));
+        String key = UUID.randomUUID().toString();
+        int keys = count("application_edit_keys");
+        try (var connection = java.sql.DriverManager.getConnection(POSTGRES.getJdbcUrl(),
+                POSTGRES.getUsername(), POSTGRES.getPassword())) {
+            connection.setAutoCommit(false);
+            try (var statement = connection.prepareStatement("SELECT * FROM application_drafts WHERE id = ? FOR UPDATE")) {
+                statement.setObject(1, id); statement.executeQuery().close();
+            }
+            long started = System.nanoTime();
+            error(put(path, request().put("industry", "Changed"), 1, key), 409, "OPERATION_IN_PROGRESS");
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(10));
+            assertThat(count("application_edit_keys")).isEqualTo(keys);
+            connection.rollback();
+        }
+        assertThat(put(path, request().put("industry", "Changed"), 1, key).statusCode()).isEqualTo(200);
+        String staleKey = UUID.randomUUID().toString();
+        error(put(path, request().put("industry", "Changed"), 1, staleKey), 409, "DATA_VERSION_CONFLICT");
+        assertThat(put(path, request().put("industry", "Changed"), 2, staleKey).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void creationSnapshotFailureRollsBackAllWrites() throws Exception {
+        String key = UUID.randomUUID().toString();
+        int drafts = count("application_drafts"), versions = count("application_versions"), keys = count("application_creation_keys");
+        doAnswer(invocation -> {
+            invocation.callRealMethod();
+            throw new IllegalStateException("Test failure after snapshot");
+        }).when(repository).snapshot(any());
+        try {
+            error(post(request().toString(), key), 500, "INTERNAL_ERROR");
+            assertThat(count("application_drafts")).isEqualTo(drafts);
+            assertThat(count("application_versions")).isEqualTo(versions);
+            assertThat(count("application_creation_keys")).isEqualTo(keys);
+        } finally { reset(repository); }
+        assertThat(post(request().toString(), key).statusCode()).isEqualTo(201);
+    }
 }

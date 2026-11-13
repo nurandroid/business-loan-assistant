@@ -3,49 +3,51 @@
 ## Implemented
 
 TASK-001 established Java 21, Spring Boot 3.5.16, PostgreSQL 17.12, Maven Wrapper,
-Docker/Compose, private persistent database storage, environment configuration,
-Flyway V1, health, Testcontainers, and GitHub Actions.
+Docker/Compose, private persistent storage, Flyway V1, health and CI.
 TASK-002 documented the product; TASK-003 specified the initial API.
+TASK-004 implemented draft POST/current GET, strict normalized input, exact money,
+durable creation idempotency, V2, and real HTTP/PostgreSQL/OpenAPI verification.
+TASK-005 specified editing and immutable historical versions.
 
-TASK-004 implements the approved draft API:
-- POST /api/applications and GET /api/applications/{id}.
-- Strict JSON, normalization, required fields, bounds, and exact money.
-- DRAFT / IDLE, version 1, RUB and no verdict.
-- PostgreSQL draft and transactional durable UUID idempotency, Flyway V2.
-- Common safe errors, real HTTP/PostgreSQL tests, controlled concurrency/rollback.
-- Full OpenAPI 3.1 and actual response-schema validation in Docker and CI.
+TASK-006 implements that accepted contract:
+- PUT /api/applications/{id} and GET /api/applications/{id}/versions/{dataVersion}.
+- Sequential immutable snapshots; current GET follows the latest version.
+- Expected-version checks, no-op behavior, DRAFT/IDLE-only edits.
+- Durable POST and PUT result replay after subsequent changes and restart.
+- PostgreSQL scoped edit keys, bounded row locks and atomic snapshot/current/result writes.
+- V3 backfills populated V2 databases; V1 and V2 remain byte-for-byte unchanged.
+- Real HTTP/PostgreSQL, deterministic concurrency, rollback and migration tests.
+- Extended raw-response OpenAPI checking and isolated Compose restart verification.
 
-No editing, subsequent history, clarification, confirmation, analysis, manager
-actions, authorization, role switch, UI or OpenAI integration exists. TASK-005
-documents planned draft editing and immutable version reads; its endpoints are
-not implemented.
-The model and SDK remain unselected; no OpenAI key is required.
+No clarification, confirmation, analysis, manager actions, authorization, role
+switch, UI or OpenAI integration exists. The model and SDK remain unselected;
+no OpenAI key is required.
 
-## Verification record
+## Verification and acceptance
 
-Historical TASK-001 executor/reviewer evidence covered Java 21, PostgreSQL,
-Compose health and persistence. User-supplied green CI evidence targeted
-950cf84afa8d0abb7409c74888b5c5254b2994ba; this was not a TASK-002 CI run.
-TASK-002 was documentation-only. TASK-003 checked YAML and references without
-full automatic OpenAPI validation.
+On 2026-11-13, Java 21 clean verify passed 17 tests with no failures/errors/skips.
+The OpenAPI check passed all 30 Schema Objects, 252 freshly captured responses,
+and 8 validator regressions, including lossless Decimal and historical-path selection.
+A populated V2 database was migrated and served over HTTP; snapshots, exact
+money/text/time, keys and original POST replay after editing were preserved.
 
-TASK-004 adds full specification and actual HTTP response-schema validation,
-Java 21 clean verify, and an isolated Compose restart scenario.
-See [TASK-004](tasks/TASK-004.md) for concrete local outcomes and commands.
-The CI workflow is updated but was not published or run remotely in this task.
-Independent review must target the executor's final commit.
+TASK-006's isolated Compose restart outcome and exact commands are recorded in
+[TASK-006](tasks/TASK-006.md). Generated evidence remains under target/.
+No user volumes were removed. CI uses the same commands; it has not been
+published or run remotely for TASK-006.
+
+The executor's commit awaits independent review and architect acceptance.
+No merge or publication is included in executor work.
 
 ## Constraints and next work
 
-TASK-005 defines the planned edit/version contract. Its implementation requires
-independent review and architect acceptance. Later work includes confirmed
-immutable versions, bounded clarification, analysis, manager
-workflow, UI, reliability/cost limits, and a validated OpenAI model/SDK choice.
+Later work includes confirmed immutable versions, bounded clarification,
+analysis, manager workflow, UI, reliability/cost controls and a validated
+OpenAI model/SDK choice. Positive int32 dataVersion cannot advance past its maximum.
 
 The target API budget is $5–10; adequacy is not guaranteed. Define call, input
 and spending limits and manual AI scenarios. Add backup/upgrade instructions
 before project completion. Exactly-once API billing cannot be guaranteed after
 ambiguous outcomes. This is a fictional educational aid, not final lending.
 
-See [requirements](requirements.md), [architecture](architecture.md), and
-[decisions](decisions.md).
+See requirements.md, architecture.md and decisions.md.

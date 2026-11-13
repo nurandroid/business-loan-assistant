@@ -107,7 +107,9 @@ def validate_spec(spec):
 
 def validate_sample(spec, sample):
     path = sample["path"]
-    if path.startswith("/api/applications/"):
+    if "/versions/" in path:
+        path = "/api/applications/{id}/versions/{dataVersion}"
+    elif path.startswith("/api/applications/"):
         path = "/api/applications/{id}"
     operation = spec["paths"][path][sample["method"]]
     response = operation["responses"][str(sample["status"])]
@@ -149,10 +151,18 @@ def main():
     samples = json.loads(args.responses.read_text(encoding="utf-8"))
     assert samples, "No captured HTTP responses"
     counts = Counter()
+    operations = Counter()
     for sample in samples:
         validate_sample(spec, sample)
         counts[sample["status"]] += 1
+        operations[(sample["method"], "/versions/" in sample["path"], sample["status"])] += 1
     assert {200, 201, 400, 404, 409, 415, 500} <= counts.keys(), counts
+    for method, history, statuses in (
+            ("post", False, {201, 400, 409, 415, 500}),
+            ("put", False, {200, 400, 404, 409, 415, 500}),
+            ("get", True, {200, 400, 404})):
+        for status in statuses:
+            assert operations[(method, history, status)], (method, history, status)
     print(f"Actual HTTP response schemas/format/Location: VALID ({len(samples)} responses; {dict(sorted(counts.items()))})")
 
 

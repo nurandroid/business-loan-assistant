@@ -3,8 +3,7 @@ info:
   title: Business Loan Assistant Application Draft API
   version: 1.0.0
   description: >-
-    POST and current-draft GET are implemented by TASK-004. PUT draft editing
-    and historical-version GET are planned by TASK-005 and are not implemented.
+    POST, PUT, current-draft GET and historical-version GET are implemented.
 servers:
   - url: http://localhost:8080
 paths:
@@ -72,7 +71,7 @@ paths:
     put:
       summary: Replace an application draft
       description: >-
-        Planned by TASK-005; not implemented yet. Replaces all seven input
+        Implemented by TASK-006. Replaces all seven input
         fields. Processing order: (1) parse JSON and validate structure and
         types; (2) normalize and validate all fields, including the
         expectedDataVersion 1..2147483647 range; (3) recognize the key and
@@ -161,7 +160,7 @@ paths:
   /api/applications/{id}/versions/{dataVersion}:
     get:
       summary: Read a specific application draft version
-      description: Planned by TASK-005; not implemented yet. Returns an immutable historical snapshot.
+      description: Returns an immutable historical snapshot.
       operationId: getApplicationDraftVersion
       parameters:
         - name: id

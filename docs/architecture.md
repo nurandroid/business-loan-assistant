@@ -1,82 +1,88 @@
 # Architecture
 
-## Runtime and database ownership
+## Runtime and persistence
 
 One Java 21 / Spring Boot 3.5.16 application runs with PostgreSQL 17.12.
 Compose publishes the application on loopback and keeps PostgreSQL private.
-A named volume retains data. Datasource settings come from environment variables.
+Datasource settings come from environment variables; a named volume retains data.
+Flyway owns the JDBC tables. Hibernate retains ddl-auto=validate for its mappings.
 
-Flyway V1 creates `project_metadata`; V2 adds `application_drafts` and
-`application_creation_keys`. V1 is unchanged. Hibernate retains
-`ddl-auto=validate`; the draft repository uses parameterized JDBC SQL.
-Flyway and PostgreSQL constraints own these tables; Hibernate does not validate
-JDBC-only table mappings.
+V1 creates project metadata. V2 creates application_drafts and creation keys.
+V3 relaxes the version-1 restriction, backfills application_versions without
+transforming fields, and adds edit keys. V1 and V2 are unchanged.
 
-## Implemented request path (TASK-004)
+application_drafts is the current representation: stable UUID, original
+createdAt, latest fields and dataVersion. application_versions stores complete
+immutable representations keyed by (id, data_version); an UPDATE/DELETE trigger
+rejects snapshot mutation. A deferred composite FK requires the current version
+to exist at commit. The snapshot FK back to the application is immediate.
 
-Strict Jackson parsing produces a `CreateApplicationRequest` DTO. It rejects
-unknown/duplicate properties, wrong types, non-int32 integers, and trailing
-tokens. Decimal tree mode parses amounts directly as BigDecimal without double.
+Creation keys retain their existing application association and gain a fixed
+result_version of 1. Edit keys use (application_id, idempotency_key), store the
+request's expected version and reference the completed result snapshot.
+Comparing its seven fields plus expected version recognizes exact normalized
+PUT retries. A no-op references the existing snapshot. No response is rebuilt
+from mutable current data. Fixed status/Location come from the HTTP contract.
 
-`ApplicationController` checks a single canonical UUID key, then invokes
-`ApplicationRequestValidator`. Strings are stripped before blankness and UTF-16
-length checks. Requiredness, numeric bounds and kopeck precision are validated;
-money is canonicalized to scale 2 without rounding. All validation precedes
-the transaction, so invalid requests cannot reserve keys.
+## Request path
 
-`ApplicationService` coordinates creation and replay. `ApplicationRepository`
-uses JDBC on the transaction-bound connection and maps persisted response DTOs.
-GET validates its UUID and reads the saved representation.
-`ApiExceptionHandler` returns safe contract errors. No operation invokes AI.
+Strict Jackson parsing rejects unknown/duplicate properties, wrong types and
+trailing tokens. The PUT deserializer removes expectedDataVersion as BigInteger
+and delegates the seven business fields to the unchanged TASK-004 deserializer.
+The shared validator strips strings, checks UTF-16 length and lossless PostgreSQL
+storage, and validates exact BigDecimal bounds/kopecks without double or rounding.
+PUT range-checks expectedDataVersion before any key lookup, including int32 overflow.
 
-## Transaction and idempotency
+The controller checks UUID/header/path syntax and invokes the transactional service.
+Current GET reads application_drafts. Historical GET checks application existence,
+then reads the requested snapshot with its own fields and original createdAt.
+ApiExceptionHandler returns the existing safe error envelope. No operation invokes AI.
 
-The public service create method is one READ COMMITTED transaction. It attempts
-`INSERT ... ON CONFLICT DO NOTHING` into the UUID-keyed creation table,
-referencing a new application UUID. A deferred foreign key requires the draft
-to exist at commit. The draft is inserted and read back before the service
-returns; Spring commits before the controller emits 201 and Location.
+## Transactions and bounded concurrency
 
-Only the reservation INSERT uses transaction-local `lock_timeout = '10ms'`.
-A same-key uncommitted insert blocks on PostgreSQL uniqueness and reaches
-SQLSTATE 55P03, translated to `409 OPERATION_IN_PROGRESS`. Spring rolls back
-that transaction. Successful reservation SQL is followed by resetting the
-timeout to zero. This bounds lock waiting, not total HTTP latency.
+Creation keeps the TASK-004 READ COMMITTED mechanism: reserve the creation UUID
+key with INSERT ON CONFLICT, insert the draft and snapshot, then commit.
+A deferred creation-key FK requires its version-1 result. Existing keys load
+version 1 and compare normalized fields. POST therefore replays its original
+201 and Location even after edits.
 
-For a committed key, the INSERT does nothing. The next READ COMMITTED statement
-loads the original draft and compares all seven normalized fields, including
-money at scale 2. Equal data replays its ID, timestamp, representation, Location
-and 201; different data conflicts. This immutable saved draft is the durable
-operation result. Keys do not expire.
+PUT is also one READ COMMITTED transaction:
 
-Unique UUID keys and the deferred FK coordinate across processes and restarts.
-Rollback removes both records, even after either write. No committed PROCESSING
-state, JVM lock, hash collision or recovery worker is needed.
-The only stored states are DRAFT / IDLE, version 1, RUB, and null verdict.
+1. Reserve the scoped key with INSERT ON CONFLICT. A conflicting committed key
+   loads its result and compares normalized fields and expected version.
+2. A new operation locks the current application with SELECT FOR UPDATE.
+3. Check DRAFT/IDLE and expected version against the locked current row.
+4. For a content change, update current fields and append the next snapshot.
+   A no-op leaves both unchanged.
+5. Store the result-version reference and commit before emitting HTTP 200.
 
-## Verification and future scope
+Key reservation uses transaction-local lock_timeout=10ms; a blocked unique-key
+insert yields 409 OPERATION_IN_PROGRESS and rollback. It is reset after reservation.
+The application lock and subsequent edit SQL use lock_timeout=3s. If another
+operation commits within this bound, READ COMMITTED locks its updated row:
+a content change makes the waiting expected version stale; a no-op leaves it
+usable. A row-lock timeout also returns OPERATION_IN_PROGRESS and rolls back
+the reservation. These bound database lock waits, not total HTTP latency.
 
-The original PostgreSQL foundation test remains intact. New real-HTTP tests use
-PostgreSQL Testcontainers, latches for overlap, and a test-only repository spy
-for rollback. JUnit captures actual responses; isolated Docker tooling checks
-full OpenAPI 3.1 validity and response schemas, formats, exact decimals and
-Location. GitHub Actions runs both checks. See [verification](api/verification.md).
+All coordination is PostgreSQL uniqueness, row locks and transactions, across
+processes and restarts. Rollback removes reservations, snapshots and mutations.
+There is no committed PROCESSING state, JVM lock, hash or recovery worker.
+Positive int32 versions cannot advance past 2147483647; a content change there
+returns DATA_VERSION_CONFLICT while a no-op remains possible.
 
-Only the health Actuator endpoint is exposed. There is no editing, subsequent
-version history, clarification, confirmation, analysis, manager action,
-authorization, UI or OpenAI integration. No OpenAI key is required.
-Those workflows remain planned in [requirements](requirements.md) and
-[decisions](decisions.md).
+## Verification and scope
 
-## Planned draft versioning (TASK-005)
+Real HTTP/PostgreSQL tests preserve the TASK-004 regressions and cover history,
+saved operation replay, version validation, scoped keys, rollback at writes,
+and bounded waits. Latches and observed PostgreSQL lock waits control concurrent
+tests without sleep-based races. A separate test migrates a populated V2 database,
+starts the real HTTP server on V3, edits it and verifies original POST/history reads.
 
-TASK-005 specifies but does not implement `PUT /api/applications/{id}` and
-`GET /api/applications/{id}/versions/{dataVersion}`. The stable application ID
-owns sequential immutable snapshots of the seven input fields. Creation is
-version 1; content edits advance the version, normalized no-ops do not, and
-`createdAt` remains unchanged. PUT uses expected-version concurrency and
-durable, operation-scoped idempotency. Its mutation, snapshot and saved result
-must be atomic. A future migration backfills version 1 from existing TASK-004
-drafts and preserves creation-key replay. See
-[versioning contract](api/application-versioning.md); existing migration files
-remain unchanged.
+The existing isolated OpenAPI tool checks actual raw HTTP responses, including
+PUT and historical paths, with lossless Decimal parsing and negative regressions.
+CI runs Java 21 clean verify followed by the validator. An isolated Compose
+scenario checks replay after real process restart with its volume retained.
+
+Only draft create/edit/read/history and health exist. Clarification, confirmation,
+analysis, manager actions, authorization, UI and OpenAI integration remain future
+work in requirements.md and decisions.md.

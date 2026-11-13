@@ -41,7 +41,7 @@ This document records the agreed decisions and why they were chosen. Product beh
 - **An executor implements one bounded task on its own branch and performs the required checks.** The executor reports the resulting commit and evidence; work is not implicitly merged or published.
 - **An independent reviewer reviews a specific commit SHA, its actual diff, and the checks needed for that change.** The reviewer does not modify code. If code or documentation changes after review, the review conclusion must target the new commit.
 - **One review cycle consists of review, executor corrections, and repeat review.** Allow up to three cycles. If substantial issues remain after the third cycle, return them to the architect for direction. The limit never means automatic acceptance.
-- **The architect evaluates the final reports.** The user has granted standing authorization to merge the verified task commit into `main` and publish `main` plus the task branch to the existing private repository after successful independent review and architect acceptance. The executor must not merge or publish before both conditions are met. Separate agreement remains required for material deviations, data deletion, history rewriting, additional cost, or a change in repository visibility. This TASK-005 is not accepted and must not be merged or published by its executor.
+- **The architect evaluates the final reports.** The user has granted standing authorization to merge the verified task commit into `main` and publish `main` plus the task branch to the existing private repository after successful independent review and architect acceptance. The executor must not merge or publish before both conditions are met. Separate agreement remains required for material deviations, data deletion, history rewriting, additional cost, or a change in repository visibility.
 
 See [TASK-002](tasks/TASK-002.md) for the documentation task and its review record.
 
@@ -63,6 +63,23 @@ The concrete OpenAI model and Java SDK remain candidates until integration is ev
 - **Replay completed PUT results before checking the expected version.** A matching retry returns its originally saved response after later edits. Same-key changed normalized content (including expected version) conflicts; a new stale operation conflicts without reserving the key. No-op requests still check the expected version.
 - **Scope edit idempotency to one application and one PUT operation.** POST keys and keys for another application remain independent. Current draft, appended snapshot and completed operation result are atomic and durable; concurrency waits are bounded. SQL locking details are deferred to implementation.
 - **Backfill existing TASK-004 drafts as version 1 without changing POST replay.** The original creation result remains its immutable version-1 response. Existing migrations are not edited; migration SQL belongs to the implementation task.
-- **Plan, do not claim, PUT `/api/applications/{id}` and GET `/api/applications/{id}/versions/{dataVersion}`.** There is no version list or AI/report history endpoint in this contract.
+- **TASK-005 specifies PUT `/api/applications/{id}` and GET `/api/applications/{id}/versions/{dataVersion}`.** Implementation follows in TASK-006 below. There is no version list or AI/report history endpoint in this contract.
 
 See [versioning contract](api/application-versioning.md) and [TASK-005](tasks/TASK-005.md).
+
+## Draft versioning implementation (TASK-006)
+
+- **Separate current rows from append-only response snapshots.** V3 backfills the
+  exact V2 representation. A database trigger rejects historical UPDATE/DELETE;
+  deferred FKs require current and saved operation results to reference snapshots.
+  This supersedes TASK-004's use of the then-immutable current draft as POST result.
+- **Retain creation-key coordination and scope edit keys per application.** POST
+  always references version 1; PUT stores expected version and result version,
+  including no-op results. Snapshot fields plus expected version identify its
+  normalized request, so no request hashes or duplicate response JSON are needed.
+- **Serialize new edits with PostgreSQL row locks.** Reserve a scoped key before
+  locking current data; replay recognition precedes state/version checks. Unique
+  key waits are limited to 10ms, row lock waits to 3s. Both roll back on timeout
+  and return OPERATION_IN_PROGRESS. No JVM coordination or committed PROCESSING.
+- **Keep positive int32 versions bounded.** A content change at the maximum version
+  returns DATA_VERSION_CONFLICT; a no-op does not need a successor.
