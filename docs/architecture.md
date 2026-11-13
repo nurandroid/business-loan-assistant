@@ -108,7 +108,12 @@ version. It defines durable scoped idempotency, one active operation per draft,
 short transaction boundaries around a provider call outside transactions,
 server-selected DEMO/REAL mode, a 60-second database-time active lifetime,
 terminal recovery, and persistent atomic REAL budget reservation. OpenAPI records
-that the current draft may show `aiStatus=RUNNING`; historical snapshots remain
-IDLE. This contract is not yet implemented and adds no Spring bean, endpoint,
-table, or migration. See [TASK-008](tasks/TASK-008.md) and
-[operation contract](ai/integration.md).
+that only current GET may show `aiStatus=RUNNING`; create/edit saved responses
+and historical snapshots require IDLE. A matching same-key POST expires stale
+RUNNING work itself before choosing 202/201. Insufficient budget is a
+pre-persistence 409 and leaves the key reusable. One atomic finalization check
+protects operation, application and reservation from late completions. Since
+TASK-007 reports usage for the last response only, a possible unaccounted send
+retains the full logical-call reserve. This contract is not yet implemented and
+adds no Spring bean, endpoint, table, or migration. See
+[TASK-008](tasks/TASK-008.md) and [operation contract](ai/integration.md).

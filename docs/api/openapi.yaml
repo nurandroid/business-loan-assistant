@@ -139,11 +139,11 @@ paths:
             format: uuid
       responses:
         '200':
-          description: Saved application representation
+          description: Current application representation; aiStatus may be RUNNING during an active extraction.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApplicationDraft'
+                $ref: '#/components/schemas/CurrentApplicationDraft'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -206,13 +206,17 @@ paths:
         TASK-008 contract; implementation is pending. Extracts only from the
         saved snapshot identified by dataVersion. The body has no source text
         or mode. New work requires the current DRAFT/IDLE version. Processing
-        order: validate strict JSON/types and dataVersion range first; replay a
-        completed matching idempotency key before current version/state checks;
-        for a new key, check existence/current version/state, expire stale work,
-        enforce one active operation and reserve REAL budget before commit. A
-        provider call runs outside transactions. New terminal outcomes, including
-        technical FAILED, return 201. A matching RUNNING retry returns 202 without
-        another call; completed retry returns saved 201 even after later edits.
+        order: validate strict JSON/types and dataVersion range first; recognize
+        the key and compare body; replay completed matching keys before current
+        version/state/budget checks. A matching RUNNING key is checked against
+        database-time expiry: active returns 202; expired is atomically finalized
+        FAILED/PROCESSING_INTERRUPTED and returns 201 without another model call.
+        For a new key, check application existence, expire stale work, then
+        check current version/state; atomically check/reserve the full REAL
+        budget with operation/key creation. Insufficient budget
+        returns 409 AI_BUDGET_EXCEEDED without saving the operation/key, a reserve,
+        or application-state change. Provider work runs outside transactions.
+        New provider outcomes, including technical FAILED, return 201.
         Integer values outside 1..2147483647 return VALIDATION_FAILED before key
         lookup; malformed JSON, wrong types and extra/duplicate properties return
         INVALID_REQUEST.
@@ -237,9 +241,10 @@ paths:
       responses:
         '201':
           description: >-
-            Newly created operation, or completed same-key replay. Location
-            identifies the operation. A technical failure is represented by a
-            FAILED operation and still returns 201.
+            Newly created operation, completed same-key replay, or an expired
+            matching RUNNING retry recovered to FAILED/PROCESSING_INTERRUPTED.
+            Location identifies the operation. Provider failure is represented
+            by a FAILED operation and still returns 201.
           headers:
             Location:
               required: true
@@ -252,7 +257,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/AiExtractionOperation'
         '202':
-          description: Matching operation is still RUNNING; no second provider call is made.
+          description: >-
+            Matching operation remains RUNNING within its 60-second database-time
+            lifetime; no second provider call is made. Expired operations are
+            finalized and returned as 201 instead.
           headers:
             Location:
               required: true
@@ -276,11 +284,20 @@ paths:
                 message: Application was not found
                 fieldErrors: []
         '409':
-          description: Idempotency conflict, operation in progress, stale version, or invalid application state
+          description: >-
+            Idempotency conflict, operation in progress, stale version, invalid
+            application state, or insufficient REAL budget. Budget rejection is
+            pre-persistence and leaves the idempotency key reusable.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+              examples:
+                budgetExceeded:
+                  value:
+                    code: AI_BUDGET_EXCEEDED
+                    message: Available AI budget is insufficient
+                    fieldErrors: []
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
         '500':
@@ -550,7 +567,11 @@ components:
         RUNNING has null result/error and incomplete metadata. SUCCEEDED has a
         result and null error. FAILED has null result and a safe error. Terminal
         state and payload never change. Provider secrets, raw HTTP data, exception
-        details and stack traces are never exposed.
+        details and stack traces are never exposed. A late finalization is allowed
+        only for the same associated RUNNING operation before its database-time
+        deadline. One atomic check protects operation result, application state
+        and reservation settlement; after expiry/finalization none may change and
+        a later operation is unaffected.
       allOf:
         - if:
             properties:
@@ -637,7 +658,6 @@ components:
             - TIMEOUT_CONNECTION
             - PROVIDER
             - DEMO_UNSUPPORTED_INPUT
-            - BUDGET_EXHAUSTED
             - PROCESSING_INTERRUPTED
         message:
           type: string
@@ -674,6 +694,11 @@ components:
     AiExtractionCost:
       type: object
       additionalProperties: false
+      description: >-
+        One reservation covers the whole logical call, up to two sends. The
+        current TASK-007 adapter reports usage for the last received response,
+        not necessarily all sends; if any possible send has unknown cost, keep
+        the full reservation and report UNKNOWN. Unknown usage is not zero.
       required: [accountingStatus, reservedUsd, estimatedUsd, pricingVersion, inputUsdPerMillion, outputUsdPerMillion]
       properties:
         accountingStatus:
@@ -745,8 +770,77 @@ components:
           const: DRAFT
         aiStatus:
           type: string
+          const: IDLE
+        aiVerdict:
+          type: [string, 'null']
+          const: null
+        currency:
+          type: string
+          const: RUB
+        businessName:
+          $ref: '#/components/schemas/BusinessName'
+        industry:
+          $ref: '#/components/schemas/Industry'
+        businessAgeMonths:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          format: int32
+        requestedAmount:
+          type: number
+          minimum: 300000
+          maximum: 5000000
+          multipleOf: 0.01
+          description: RUB; numeric value parsed as BigDecimal and not rounded.
+        termMonths:
+          type: integer
+          minimum: 6
+          maximum: 36
+        loanPurpose:
+          type: string
+          description: Normalized by Java String.strip(); server requires non-empty and String.length() <= 1000 UTF-16 code units. U+0000 and unpaired UTF-16 surrogates are forbidden; valid pairs are allowed.
+        businessDescription:
+          type: string
+          description: Normalized by Java String.strip(); server requires non-empty and String.length() <= 10000 UTF-16 code units. U+0000 and unpaired UTF-16 surrogates are forbidden; valid pairs are allowed.
+        createdAt:
+          type: string
+          format: date-time
+          description: UTC RFC 3339 timestamp.
+    CurrentApplicationDraft:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - dataVersion
+        - lifecycleStatus
+        - aiStatus
+        - aiVerdict
+        - currency
+        - businessName
+        - industry
+        - businessAgeMonths
+        - requestedAmount
+        - termMonths
+        - loanPurpose
+        - businessDescription
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        dataVersion:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          format: int32
+          description: Positive immutable business-data snapshot version, not a persistence lock version.
+        lifecycleStatus:
+          type: string
+          const: DRAFT
+        aiStatus:
+          type: string
           enum: [IDLE, RUNNING]
-          description: Current draft may be RUNNING during extraction; immutable historical snapshot responses always show IDLE.
+          description: RUNNING is possible only while the current application has an active extraction.
         aiVerdict:
           type: [string, 'null']
           const: null
@@ -822,6 +916,7 @@ components:
             - DATA_VERSION_CONFLICT
             - INVALID_APPLICATION_STATE
             - AI_EXTRACTION_NOT_FOUND
+            - AI_BUDGET_EXCEEDED
             - UNSUPPORTED_MEDIA_TYPE
             - INTERNAL_ERROR
         message:

@@ -269,3 +269,29 @@ budget defaults to $5; PostgreSQL accounting and atomic reservations must surviv
 restart and serialize concurrent applications. Unknown usage after a possible
 send retains its reservation. DEMO is the default server mode and uses only
 documented prepared inputs; REAL is explicit and never falls back to DEMO.
+
+An idempotent POST retry checks the matching RUNNING operation's 60-second
+deadline using database time before returning 202. If expired, that POST itself
+atomically finalizes FAILED/`PROCESSING_INTERRUPTED` and returns 201; it does
+not invoke the model again. A different body under the same key remains
+`IDEMPOTENCY_KEY_CONFLICT`.
+
+The one conservative reservation covers the entire logical call, up to two
+sends. TASK-007 usage metadata is for the last received response, not guaranteed
+to represent every send. In particular, if two sends occurred and usage exists
+only for the second, it cannot settle the total. Until every possible send is
+accounted, keep the full reservation as `UNKNOWN`; do not release a remainder or
+treat missing usage as zero. No per-send ledger or background billing
+reconciliation is part of this contract.
+
+An insufficient-budget new request returns `409 AI_BUDGET_EXCEEDED` with empty
+`fieldErrors` before provider I/O and without persisting an operation/key,
+creating a reservation or changing application state. Its key can be retried
+after a manual budget change; completed-key replay bypasses the current-budget
+check. There is no automatic budget increase or management endpoint.
+
+Completion is one atomic conditional transition: only the same associated
+operation still RUNNING and before its DB-time deadline may update the terminal
+result, application state and reservation. A late completion after expiry or
+finalization changes none of them and cannot affect a later operation. Any
+unknown possible-send cost remains reserved.

@@ -170,3 +170,26 @@ and confirms current GET remains version 3. It runs down without --volumes and
 restores APP_PORT. No existing project is selected. Generated keys, bodies,
 responses and retained-volume name are in target/task006-compose-report.json;
 the executor's run is recorded in TASK-006.md.
+
+## Future TASK-008 operation checks (not implemented by the contract task)
+
+The implementation/review plan must verify these behaviors against PostgreSQL
+and actual HTTP responses, without a paid provider call:
+
+- Repeat the same POST key after 60 seconds, with no intervening GET: it returns
+  201 FAILED/PROCESSING_INTERRUPTED, retains unknown cost, and sends no second
+  provider request. Before expiry the same path returns 202 and the same
+  operationId/Location.
+- Exercise two possible provider sends where usage is available only on the
+  second response. The whole conservative logical-call reservation remains
+  accounted UNKNOWN; last-response usage alone cannot settle it.
+- Let an operation expire, start a later operation, then release the old
+  provider completion. Its finalization changes neither old terminal result,
+  current application state, nor either operation's budget reservation.
+- With insufficient budget, POST returns 409 `AI_BUDGET_EXCEEDED` and empty
+  `fieldErrors`, with no operation/key/reservation/application-state write and
+  no network call. After a manual budget increase, the identical key succeeds.
+  A previously completed replay still succeeds with exhausted budget.
+- Validate response examples/schemas proving current GET accepts RUNNING while
+  creation POST, replacement PUT saved/replayed results and historical GET
+  reject RUNNING and continue to require IDLE.

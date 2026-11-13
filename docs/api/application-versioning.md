@@ -150,4 +150,9 @@ apart from snapshots; historical versions and saved POST/PUT results retain
 their original content and state. See [TASK-008](../tasks/TASK-008.md) and the
 [OpenAPI contract](openapi.yaml). No implementation is included here.
 
+The OpenAPI schemas enforce this split: current GET uses `CurrentApplicationDraft`
+and permits IDLE/RUNNING; create POST, replacement PUT saved/replayed responses,
+and historical GET use `ApplicationDraft` with `aiStatus: IDLE`. Extraction
+cannot rewrite any saved POST/PUT response or historical snapshot.
+
 See [architecture](../architecture.md) for storage/lock details and [verification](verification.md) for executable checks.

@@ -127,16 +127,33 @@ See [AI integration](ai/integration.md) and [TASK-007](tasks/TASK-007.md).
   recognized before current version/state checks and never calls the provider.
   One RUNNING operation per application blocks DRAFT edits. Provider work is
   outside short persistence transactions.
+- **Recover an expired matching retry on POST itself.** Compare request content
+  first; a different body conflicts. For a same-body RUNNING key, database-time
+  expiry is checked before 202. Expired work becomes FAILED/
+  `PROCESSING_INTERRUPTED` and returns 201 without another provider call or a
+  GET. Completed replay precedes current-state and budget checks.
 - **Bound and recover active work.** RUNNING transitions once to SUCCEEDED or
-  FAILED. Database time defines a 60-second active lifetime; reads and new
-  launches/edits finalize expired work as `PROCESSING_INTERRUPTED`. A late
-  completion cannot overwrite a terminal state or clear a newer operation.
+  FAILED. Database time defines a 60-second active lifetime; reads, same-key
+  POST retries, and new launches/edits finalize expired work as
+  `PROCESSING_INTERRUPTED`. One atomic currentness check protects operation
+  result, application state and reservation settlement; a late completion after
+  expiry or finalization changes none of them or a later operation.
 - **Require an honest demo mode and durable local cost cap.** DEMO is default;
-  unsupported prepared input fails explicitly, REAL has no demo fallback. A
-  persistent PostgreSQL $5 REAL budget reserves a conservative maximum atomically
-  before network I/O, serializes different applications, and retains unknown
-  possible-send cost. Demo incurs no reservation. Full text up to 10000 UTF-16
-  units must be preserved, and the per-send reserve recalculated before rollout.
+  unsupported prepared input fails explicitly, REAL has no demo fallback. An
+  insufficient budget returns 409 `AI_BUDGET_EXCEEDED` before writes or network
+  I/O; no operation/key/reservation/application-state change occurs, and the
+  key is reusable after manual budget changes. A completed replay bypasses the
+  current budget check. A persistent PostgreSQL $5 REAL budget reserves a
+  conservative maximum atomically before network I/O and serializes different
+  applications. One reservation covers the logical call, maximum two sends.
+  TASK-007 usage is only from the last received response; if any possible send
+  is unaccounted, retain the entire reservation as UNKNOWN. Demo incurs no
+  reservation. Full text up to 10000 UTF-16 units must be preserved, and the
+  per-send reserve recalculated before rollout.
+- **Constrain RUNNING to the live draft response schema.** Only current-draft
+  GET permits IDLE or RUNNING. Creation and replacement saved/replayed results,
+  and historical-version GET, require IDLE; operations never rewrite those
+  stored responses or immutable snapshots.
 
 See [TASK-008](tasks/TASK-008.md) and [OpenAPI](api/openapi.yaml). The API
 contract is pending implementation and independent review.

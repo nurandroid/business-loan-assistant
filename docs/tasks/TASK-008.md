@@ -33,26 +33,41 @@ Only one operation may be active for an application.
 ## Idempotency and processing order
 
 For a syntactically valid UUID key: validate body syntax/types and dataVersion
-range first; recognize a completed matching key and replay its saved result
-before comparing current dataVersion/state; for an unfinished matching key,
-compare the request body and return the operation in progress, or
-`IDEMPOTENCY_KEY_CONFLICT` if its body differs; otherwise validate application
-existence, expire stale work, check current version and DRAFT/IDLE, enforce one
-active operation and reserve cost, and persist the RUNNING operation/key before
-commit. A completed replay never calls the model, including after later edits.
-Invalid requests reserve no key. A different body for a used key conflicts.
-After FAILED, a new key can start a new operation when ordinary preconditions
-hold; earlier operations remain in history.
+range first; then recognize the key and compare its stored request body.
+Different content always returns `IDEMPOTENCY_KEY_CONFLICT` and never authorizes
+a new call. A completed matching key replays its saved result before checking
+current version/state or available budget; replay never calls the model, even
+after later edits or budget exhaustion.
+
+For a matching RUNNING key, atomically check expiry using database time before
+choosing the response. If age is under 60 seconds, return `202` with the same
+operationId/Location and no second call. If expired, atomically finalize it as
+FAILED/`PROCESSING_INTERRUPTED`, keep any unknown-cost reservation accounted,
+and return `201` with that terminal representation. This same-key POST path
+alone performs recovery; GET or another action is not required.
+
+For a new key, check application existence, expire stale active work, then check
+current version and DRAFT/IDLE state. Next enforce one active operation and
+atomically check/reserve REAL budget with creation of the operation/key. If
+available budget cannot cover the full
+maximum reservation, return `409 AI_BUDGET_EXCEEDED` with the existing safe
+error envelope and empty `fieldErrors`; do not save the new operation or key,
+create a reservation, change application state, or call the provider. After
+available budget changes, the same previously rejected key is reusable. Budget
+administration is manual; no budget-management API is included. Invalid requests
+reserve no key. After FAILED, a different key can start a new operation when
+ordinary preconditions hold; earlier operations remain in history.
 
 The minimal implementation uses a bounded synchronous provider call outside
 database transactions. First commit the RUNNING operation, idempotency mapping,
 application `aiStatus=RUNNING`, and (REAL only) budget reservation in one short
 transaction. Then invoke TASK-007's bounded adapter. Finally persist the
-terminal operation and release/settle its reservation in a second short
-transaction. Initial creation returns `201 Created` with `Location` pointing to
+terminal operation and settle its reservation in a second short transaction.
+Initial creation returns `201 Created` with `Location` pointing to
 the operation, including when the saved outcome is FAILED. A same-key retry
 while RUNNING returns `202 Accepted`, the same operation representation and
-Location, and never sends a second call. A completed retry returns `201` with
+Location, only while it has not expired; an expired same-key retry returns
+recovered terminal `201` as specified above. A completed retry returns `201` with
 the saved terminal representation. A GET returns `200` with current state.
 RUNNING representation may change; a terminal result is immutable.
 
@@ -67,12 +82,17 @@ application or append a dataVersion. Older snapshots and saved POST/PUT results
 remain unchanged. No create/edit/read endpoint starts extraction implicitly.
 
 An operation is active for at most 60 seconds measured using database time.
-Before operation GET, a new extraction, or edit, an expired RUNNING operation
-is finalized as FAILED with `PROCESSING_INTERRUPTED`; no automatic provider
-retry occurs. A late provider completion cannot overwrite a terminal operation
-or clear the RUNNING status of a newer operation. Exact SQL/locking mechanics
-are implementation choices, with terminal compare-and-set and application
-association required.
+Before operation GET, any new extraction, edit, and a matching RUNNING-key POST,
+an expired RUNNING operation is finalized as FAILED with
+`PROCESSING_INTERRUPTED`; no automatic provider retry occurs. A late completion
+transaction uses one atomic currentness check that protects all its writes:
+terminal operation result, application aiStatus, and budget reservation
+release/settlement. It may commit only if the same associated operation is still
+RUNNING and its database-time deadline has not passed. If expired or already
+terminal, it changes none of those rows or the budget reservation and cannot
+affect a later operation. A possible-send reservation with unknown cost stays
+accounted. No background billing reconciliation is added. Exact SQL/locking
+mechanics remain implementation choices, subject to these atomic invariants.
 
 ## Representation and result
 
@@ -124,32 +144,45 @@ different applications cannot jointly exceed the cap. An idempotent retry uses
 the existing reservation and never reserves again. The maximum reservation
 must cover the adapter's two sends and output-token limit.
 
-When provider usage is known, settle by replacing the reservation with a cost
-estimate computed from reported usage and the locally configured, versioned
-price schedule for the pinned model, including counted sends as applicable.
-Save the pricing version and both rates on the operation so later price changes
-do not rewrite history. Confirm the schedule before enabling REAL. This is an
-estimate, not a provider invoice.
-If a send may have reached the provider but usage is unavailable, retain the
-reservation as accounted unknown cost; do not release it as zero. Release a
-reservation only when it is known that no provider send occurred. Budget
-exhaustion blocks before network I/O with a documented safe error. A top-up or
-budget-setting control API is outside this task.
+The one reservation covers the entire logical call, including up to two sends.
+Replace it with an estimated cost and release any unused remainder only when
+usage is known for every send that may have reached the provider. TASK-007's
+usage metadata describes the last received response, not necessarily the whole
+logical call. With two sends, that metadata alone cannot prove the cost of the
+first; known usage on the second does not settle the reservation. Until complete
+per-send accounting exists, retain the entire conservative reservation whenever
+any possible send has unknown cost. Do not design per-send ledger tables or a
+more complex send-accounting system in this task. Unknown is not zero. Release
+the reservation only when no send could have occurred. Save the pricing version
+and both rates on the operation so later price changes do not rewrite history.
+This is an estimate, not a provider invoice. No background billing
+reconciliation is added.
 
 Expose per-operation accounting as `NOT_APPLICABLE` (DEMO), `RESERVED`,
 `SETTLED`, or `UNKNOWN`, with nullable reserved/estimated USD amounts and the
 input/output per-million prices pinned for that operation when REAL. Reservation
-and settlement history is durable; estimates are not provider charges.
+and settlement history is durable. `UNKNOWN` retains the full logical-call
+reservation. Estimates are not provider charges.
 
 ## Errors and statuses
 
 Use the existing safe `{code,message,fieldErrors}` envelope for request and
 resource errors. Add `AI_EXTRACTION_NOT_FOUND` to the existing GET not-found
-family. Existing codes apply to malformed input, version conflict, key
-conflict/in-progress and invalid application state. Budget exhaustion and
-provider failure are operation outcomes: the newly stored operation returns
-201 as FAILED. Return 415 for unsupported media type and existing safe 500 for
-unexpected failures. See OpenAPI for statuses and schemas.
+family and `AI_BUDGET_EXCEEDED` to the existing 409 conflict response, with
+`fieldErrors: []`. An insufficient-budget request saves no operation/key and
+creates no reservation; its rejected key remains reusable. Completed matching
+replays return their saved result regardless of budget. Provider failure is a
+saved operation outcome: it returns 201 as FAILED. Return 415 for unsupported
+media type and existing safe 500 for unexpected failures. See OpenAPI for
+statuses and schemas.
+
+## Draft response schemas
+
+The current-draft GET uses a schema permitting `aiStatus` IDLE or RUNNING.
+Creation POST and replacement PUT saved/replayed responses, plus historical
+version GET, use a schema requiring `aiStatus` IDLE. Creation/edit replay
+responses remain the original saved representation; active processing never
+rewrites them or historical snapshots.
 
 ## Acceptance
 
@@ -158,15 +191,27 @@ unexpected failures. See OpenAPI for statuses and schemas.
 - The OpenAPI document defines both endpoints, strict request, operation
   result/error representations, locations and response/error codes.
 - Documented ordering makes range errors precede idempotency lookup, completed
-  replay precede state/version checks, and RUNNING retries avoid duplicate calls.
+  replay precede state/version/budget checks, expired RUNNING same-key POSTs
+  recover without GET/model calls, and content conflicts never call a model.
+- Insufficient budget returns 409 without operation/key/reservation/state writes;
+  a previously rejected key is reusable after a manual budget change.
 - Budget persistence/concurrency/unknown usage and 60-second recovery semantics
   are explicit enough for independent implementation review.
+- Late finalization is all-or-nothing across operation, application and budget;
+  partial send usage does not settle the full-call reservation.
+- Current GET alone accepts RUNNING; saved/replayed and historical responses
+  require IDLE.
+- Future HTTP checks cover post-expiry same-key POST without GET, two sends with
+  usage only on the second, late completion after expiry and a new launch,
+  insufficient-budget rejection/key reuse, and current-vs-saved/history schemas.
 
 ## Verification record
 
-`docker run --rm -v "${PWD}:/workspace:ro" loan-assistant-openapi-validator`
-passed on 2026-11-13: OpenAPI 3.1 structure and 49 Schema Objects valid.
-`git diff --check` passed. Changes are limited to Markdown documentation and
-`docs/api/openapi.yaml`; Java/PostgreSQL/HTTP tests are not applicable because
-this task defines a future contract without implementation. No paid API call was
-made. Independent review is pending.
+The original TASK-008 check passed OpenAPI 3.1 structure and 49 Schema Objects
+on 2026-11-13. TASK-008-FIX-1 passed the full project OpenAPI validator
+(OpenAPI 3.1, 50 Schema Objects), `git diff --check`, and a schema-aware check
+of all embedded examples. The schema check also confirmed that a RUNNING draft
+passes `CurrentApplicationDraft` and fails `ApplicationDraft`. Java/build,
+Compose, runtime/PostgreSQL tests and paid API calls were not run. Changes remain
+limited to Markdown documentation and OpenAPI; implementation behavior is
+future work.
