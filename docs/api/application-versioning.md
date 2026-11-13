@@ -24,10 +24,22 @@ current-process state. There is no version-list endpoint, report, or AI attempt.
 `PUT /api/applications/{id}` is planned and is not yet served. It requires one
 UUID `Idempotency-Key` and `application/json`. The body is a full replacement:
 all seven required non-null input fields from POST plus required
-`expectedDataVersion`, an integer from 1 through 2,147,483,647. Partial updates,
-unknown or duplicate JSON properties, and nulls are rejected. Field
-normalization and validation are exactly those in TASK-004; the version token
-does not add business validation rules.
+`expectedDataVersion`, a required JSON integer from 1 through 2,147,483,647
+inclusive. A syntactically valid integer value outside this range, including
+`0`, `-1`, and `2147483648`, returns `400 VALIDATION_FAILED` with a
+`fieldErrors` entry for `expectedDataVersion`. An int32 overflow for this field
+is a range validation failure, not `INVALID_REQUEST`. Malformed JSON and a
+wrong JSON type for this field remain `400 INVALID_REQUEST`. Partial updates,
+unknown or duplicate JSON properties, and nulls are rejected. The future
+implementation must parse the JSON numeric value separately from checking its
+range; binding directly to Java `Integer` before range validation must not
+turn an out-of-range integer into `INVALID_REQUEST`. The other seven fields
+retain exactly the TASK-004 behavior and rules, unchanged.
+
+OpenAPI `UpdateApplicationRequest.expectedDataVersion` constrains the accepted
+value to integer 1 through 2,147,483,647. The HTTP error contract above also
+defines how syntactically valid integer values outside the schema range are
+reported.
 
 On success, `200` returns the saved application representation in the existing
 shape. A no-op returns the existing current representation and version. A
@@ -88,7 +100,19 @@ The implementation task must verify:
 - Normalized no-op does not add a version; a stale expected version conflicts even for a no-op.
 - Two keys targeting one expected version cannot lose an update or duplicate a version; a first no-op leaves the expected version usable.
 - A completed PUT retry after later edits returns its original saved response.
+- A completed no-op PUT, followed by a content-changing PUT under another key,
+  then a retry of the original no-op key returns the originally saved no-op
+  response (the older version), not a response recomputed from current data.
 - A completed POST retry after editing still returns original fields and version 1.
+- `expectedDataVersion` boundaries: `0`, `-1`, and `2147483648` return
+  `VALIDATION_FAILED` on `expectedDataVersion`; `1` and `2147483647` pass range
+  validation. Verify range validation separately from the operation's later
+  result: for an allowed value that is stale against the current draft, the
+  request proceeds to `DATA_VERSION_CONFLICT`; when current, it proceeds to
+  apply or no-op successfully. Also verify malformed JSON and a wrong JSON type
+  return `INVALID_REQUEST`.
+- Existing TASK-004 field validation, normalization, and errors remain
+  unchanged while the expected-version range is checked.
 - Same-key/different-body conflict; rollback/failure leaves no partial version or stuck key; outcomes survive restart.
 - Upgrade a database containing TASK-004 applications and confirm lossless version-1 snapshots and unchanged POST replay behavior.
 

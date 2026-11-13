@@ -72,3 +72,20 @@ docs/tasks/TASK-005.md.
 
 The task is complete for independent review only. Architect acceptance is
 pending. The executor does not merge or publish this unaccepted task.
+
+## Review correction — TASK-005-FIX-1
+
+The follow-up on the reviewed commit clarifies that expectedDataVersion is
+parsed as a JSON integer value before its int32 range is checked. Out-of-range
+integer values, including int32 overflow, are `VALIDATION_FAILED` on that
+field; malformed JSON and a wrong field type remain `INVALID_REQUEST`. Existing
+TASK-004 field behavior is unchanged. The implementation plan now covers
+`0`, `-1`, `1`, `2147483647` and `2147483648`, separating range acceptance from
+the later stale-version outcome. It also covers replay of a completed no-op
+after a later edit.
+
+FIX-1 checks: `git diff --check` passed. The existing isolated OpenAPI validator
+reported `OpenAPI 3.1 structure and 30 Schema Objects: VALID` without HTTP
+response sampling. Application build and tests were not run. This correction
+changes only this contract, OpenAPI and task record; it is not merged or
+published. Its commit SHA is reported in the executor handoff.

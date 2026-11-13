@@ -74,7 +74,11 @@ paths:
       description: >-
         Planned by TASK-005; not implemented yet. Replaces all seven input
         fields. A completed retry returns its saved result; a new operation
-        checks expectedDataVersion before applying a change or no-op.
+        checks expectedDataVersion before applying a change or no-op. A valid
+        JSON integer outside its inclusive 1..2147483647 range returns
+        VALIDATION_FAILED on expectedDataVersion, including int32 overflow;
+        malformed JSON and a wrong field type remain INVALID_REQUEST. Other
+        field behavior is unchanged from TASK-004.
       operationId: replaceApplicationDraft
       parameters:
         - name: id
@@ -308,7 +312,14 @@ components:
           minimum: 1
           maximum: 2147483647
           format: int32
-          description: Checked for new operations, including no-ops, after completed-key replay recognition.
+          description: >-
+            Required JSON integer. Values outside 1..2147483647, including 0,
+            negative integers and 2147483648, return 400 VALIDATION_FAILED with
+            fieldErrors for expectedDataVersion. Parse the numeric value before
+            range checking so int32 overflow is not reported as INVALID_REQUEST.
+            Malformed JSON and a wrong JSON type remain INVALID_REQUEST.
+            Range validation occurs for new operations including no-ops, after
+            completed-key replay recognition.
     LoanPurpose:
       type: string
       description: >-
@@ -458,6 +469,13 @@ components:
                     message: must be between 300000 and 5000000 RUB
                   - field: termMonths
                     message: must be between 6 and 36
+            expectedDataVersionOutOfRange:
+              value:
+                code: VALIDATION_FAILED
+                message: Request validation failed
+                fieldErrors:
+                  - field: expectedDataVersion
+                    message: must be between 1 and 2147483647
     UnsupportedMediaType:
       description: Request media type is not supported
       content:
