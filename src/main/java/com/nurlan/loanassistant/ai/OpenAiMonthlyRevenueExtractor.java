@@ -1,0 +1,199 @@
+package com.nurlan.loanassistant.ai;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.openai.client.OpenAIClient;
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import com.openai.core.JsonValue;
+import com.openai.core.RequestOptions;
+import com.openai.core.Timeout;
+import com.openai.errors.OpenAIIoException;
+import com.openai.errors.OpenAIServiceException;
+import com.openai.models.Reasoning;
+import com.openai.models.ReasoningEffort;
+import com.openai.models.responses.*;
+import okhttp3.Call;
+import okhttp3.EventListener;
+import okhttp3.OkHttpClient;
+
+import java.io.IOException;
+import java.net.Proxy;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.Set;
+
+import static com.nurlan.loanassistant.ai.ExtractionException.Kind.*;
+
+/** Explicitly constructed only: no Spring component, startup hook, or configurable production URL. */
+public final class OpenAiMonthlyRevenueExtractor implements MonthlyRevenueExtractor {
+    public static final String MODEL = "gpt-5.4-mini-2026-03-17";
+    public static final String INSTRUCTION_VERSION = "v1";
+    public static final String SCHEMA_VERSION = "v1";
+    static final String TEST_KEY = "fictional-task007-secret-marker";
+    private final String apiKey;
+    private final String baseUrl;
+    private final Duration attemptTimeout;
+    private final Duration operationTimeout;
+    private final EventListener events;
+
+    public OpenAiMonthlyRevenueExtractor(String apiKey) {
+        this(apiKey, "https://api.openai.com/v1", Duration.ofSeconds(12), Duration.ofSeconds(25), EventListener.NONE);
+    }
+
+    private OpenAiMonthlyRevenueExtractor(String apiKey, String baseUrl, Duration attemptTimeout,
+                                         Duration operationTimeout, EventListener events) {
+        this.apiKey = apiKey;
+        this.baseUrl = baseUrl;
+        this.attemptTimeout = attemptTimeout;
+        this.operationTimeout = operationTimeout;
+        this.events = events;
+    }
+
+    /** Loopback-only test seam: always uses a fixed fictional key, never accepts a real credential. */
+    static OpenAiMonthlyRevenueExtractor forLocalTests(String baseUrl, Duration attempt, Duration operation,
+                                                      EventListener events) {
+        URI uri = URI.create(baseUrl);
+        if (!"http".equals(uri.getScheme()) || !"127.0.0.1".equals(uri.getHost()) || uri.getPort() < 1
+                || !"/v1".equals(uri.getPath()) || uri.getUserInfo() != null
+                || uri.getQuery() != null || uri.getFragment() != null
+                || attempt.isNegative() || attempt.isZero() || operation.isNegative() || operation.isZero()) {
+            throw new IllegalArgumentException("Only a loopback HTTP test URL and positive timeouts are allowed");
+        }
+        return new OpenAiMonthlyRevenueExtractor(TEST_KEY, baseUrl, attempt, operation, events);
+    }
+
+    @Override
+    public ExtractionResult extract(String source) {
+        MonthlyRevenueExtractor.validateSource(source);
+        long started = System.nanoTime();
+        int sends = 0;
+        if (apiKey == null || apiKey.isBlank() || apiKey.chars().anyMatch(ch -> ch <= 32 || ch == 127)) throw failure(CONFIGURATION, started, sends);
+        final ResponseCreateParams params;
+        try {
+            var schema = ResponseFormatTextJsonSchemaConfig.Schema.builder();
+            Map<String, Object> fields = new ObjectMapper().readValue(resource("monthly-revenue-schema-v1.json"),
+                    new TypeReference<Map<String, Object>>() {});
+            fields.forEach((name, value) -> schema.putAdditionalProperty(name, JsonValue.from(value)));
+            params = ResponseCreateParams.builder().model(MODEL)
+                    .instructions(resource("monthly-revenue-instruction-v1.txt")).input(source)
+                    .reasoning(Reasoning.builder().effort(ReasoningEffort.NONE).build())
+                    .text(ResponseTextConfig.builder().format(ResponseFormatTextJsonSchemaConfig.builder()
+                            .name("monthly_revenue_v1").schema(schema.build()).strict(true).build()).build())
+                    .maxOutputTokens(512).store(false).background(false).build();
+        } catch (Exception ignored) {
+            throw failure(CONFIGURATION, started, sends);
+        }
+        // SDK retries are disabled. The only retry loop is below (two SDK calls maximum).
+        // Disable native reconnects/redirects; also reject any HTTP follow-up before it can send.
+        Set<Call> networkCalls = Collections.newSetFromMap(new IdentityHashMap<>());
+        OkHttpClient transport = new OkHttpClient.Builder().retryOnConnectionFailure(false)
+                .followRedirects(false).followSslRedirects(false).proxy(Proxy.NO_PROXY)
+                .eventListener(events).addNetworkInterceptor(chain -> {
+                    synchronized (networkCalls) {
+                        if (!networkCalls.add(chain.call())) throw new IOException("HTTP follow-up disabled");
+                    }
+                    var response = chain.proceed(chain.request());
+                    // OkHttp can internally repeat a 503 with Retry-After: 0 even when reconnect
+                    // retries are disabled. Defer that decision to our single accounted retry.
+                    if (response.code() == 503 && "0".equals(response.header("Retry-After")))
+                        return response.newBuilder().header("Retry-After", "1").build();
+                    return response;
+                }).build();
+        OpenAIClient client = null;
+        try {
+            client = OpenAIOkHttpClient.builder().apiKey(apiKey).baseUrl(baseUrl)
+                .okHttpClient(transport).maxRetries(0).build();
+            while (sends < 2) {
+                Duration remaining = operationTimeout.minusNanos(System.nanoTime() - started);
+                if (remaining.isNegative() || remaining.isZero()) throw failure(TIMEOUT_CONNECTION, started, sends);
+                Duration budget = remaining.compareTo(attemptTimeout) < 0 ? remaining : attemptTimeout;
+                if (budget.toMillis() < 1) throw failure(TIMEOUT_CONNECTION, started, sends);
+                Timeout timeout = Timeout.builder().request(budget)
+                        .connect(min(budget, Duration.ofSeconds(3)))
+                        .read(budget).write(min(budget, Duration.ofSeconds(5))).build();
+                sends++;
+                try {
+                    Response response = client.responses().create(params,
+                            RequestOptions.builder().timeout(timeout).build());
+                    return decode(response, source, started, sends);
+                } catch (ExtractionException safe) {
+                    throw safe;
+                } catch (OpenAIServiceException error) {
+                    int status = error.statusCode();
+                    var kind = status == 401 || status == 403 ? AUTHENTICATION_PERMISSION
+                            : status == 429 ? RATE_LIMIT : PROVIDER;
+                    boolean retryable = status == 408 || status == 409 || status == 429 || status >= 500;
+                    if (!retryable || sends == 2) throw failure(kind, started, sends);
+                } catch (RuntimeException error) {
+                    if (!isNetworkFailure(error)) throw failure(INVALID_RESPONSE, started, sends);
+                    if (sends == 2) throw failure(TIMEOUT_CONNECTION, started, sends);
+                }
+            }
+            throw failure(PROVIDER, started, sends);
+        } catch (ExtractionException safe) {
+            throw safe;
+        } catch (RuntimeException ignored) {
+            throw failure(CONFIGURATION, started, sends);
+        } finally {
+            // Owned per-operation transport: cancel actual calls, evict connections, stop dispatcher.
+            // No future/executor wrapper leaves a synchronous SDK call running after return.
+            transport.dispatcher().cancelAll();
+            if (client != null) client.close();
+            transport.connectionPool().evictAll();
+            transport.dispatcher().executorService().shutdownNow();
+        }
+    }
+
+    private ExtractionResult decode(Response response, String source, long started, int sends) {
+        var usage = response.usage();
+        ExtractionMetadata metadata = metadata(started, sends,
+                usage.map(ResponseUsage::inputTokens).orElse(null), usage.map(ResponseUsage::outputTokens).orElse(null));
+        if (response.status().filter(ResponseStatus.INCOMPLETE::equals).isPresent())
+            throw new ExtractionException(INCOMPLETE, metadata);
+        if (response.error().isPresent() || response.status().filter(ResponseStatus.FAILED::equals).isPresent())
+            throw new ExtractionException(PROVIDER, metadata);
+        if (response.status().filter(ResponseStatus.COMPLETED::equals).isEmpty())
+            throw new ExtractionException(INCOMPLETE, metadata);
+        if (response.output().size() != 1 || !response.output().getFirst().isMessage())
+            throw new ExtractionException(INVALID_RESPONSE, metadata);
+        var message = response.output().getFirst().asMessage();
+        if (message.content().stream().anyMatch(ResponseOutputMessage.Content::isRefusal))
+            throw new ExtractionException(REFUSAL, metadata);
+        if (!message.status().equals(ResponseOutputMessage.Status.COMPLETED)
+                || message.content().size() != 1 || !message.content().getFirst().isOutputText())
+            throw new ExtractionException(INVALID_RESPONSE, metadata);
+        return RevenueResponseValidator.validate(message.content().getFirst().asOutputText().text(), source, metadata);
+    }
+
+    private static boolean isNetworkFailure(Throwable error) {
+        // SDK 4.101.0 wraps body-read timeouts in OpenAIInvalidDataException, unlike
+        // connect failures. Inspect types only; never expose original messages or causes.
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof OpenAIIoException || cause instanceof java.io.InterruptedIOException
+                    || cause instanceof java.net.SocketException || cause instanceof java.io.EOFException) return true;
+        }
+        return false;
+    }
+
+    private static Duration min(Duration a, Duration b) { return a.compareTo(b) < 0 ? a : b; }
+
+    private static String resource(String name) throws IOException {
+        try (var stream = OpenAiMonthlyRevenueExtractor.class.getResourceAsStream("/ai/" + name)) {
+            if (stream == null) throw new IOException("Missing extraction resource");
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static ExtractionException failure(ExtractionException.Kind kind, long started, int sends) {
+        return new ExtractionException(kind, metadata(started, sends, null, null));
+    }
+
+    private static ExtractionMetadata metadata(long started, int sends, Long input, Long output) {
+        return new ExtractionMetadata(MODEL, INSTRUCTION_VERSION, SCHEMA_VERSION,
+                Duration.ofNanos(System.nanoTime() - started), sends, input, output);
+    }
+}

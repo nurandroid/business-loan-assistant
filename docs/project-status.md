@@ -19,22 +19,28 @@ TASK-006 implements that accepted contract:
 - Real HTTP/PostgreSQL, deterministic concurrency, rollback and migration tests.
 - Extended raw-response OpenAPI checking and isolated Compose restart verification.
 
-No clarification, confirmation, analysis, manager actions, authorization, role
-switch, UI or OpenAI integration exists. The model and SDK remain unselected;
-no OpenAI key is required.
+TASK-007 adds an isolated monthly-RUB-revenue extraction interface and official
+OpenAI SDK 4.101.0 adapter with versioned instruction/schema, exact result
+validation, bounded retries/timeouts, safe errors/metadata and a gated manual
+smoke entry point. The replacement of unavailable 4.104.0 was approved by the
+architect through the user. The model is pinned to gpt-5.4-mini-2026-03-17.
+Normal startup and CI never make AI calls and require no key. There is still no
+clarification, confirmation, analysis, manager workflow, authorization, role
+switch, UI or application-linked AI operation. Real-model verification is pending.
 
 ## Verification and acceptance
 
-On 2026-11-13, Java 21 clean verify passed 17 tests with no failures/errors/skips.
+On 2026-11-13, TASK-007 Java 21 clean verify passed 33 tests with no failures/errors/skips (17 existing and 16 new AI/gating tests).
 The OpenAPI check passed all 30 Schema Objects, 252 freshly captured responses,
 and 8 validator regressions, including lossless Decimal and historical-path selection.
 A populated V2 database was migrated and served over HTTP; snapshots, exact
 money/text/time, keys and original POST replay after editing were preserved.
 
-TASK-006's isolated Compose restart outcome and exact commands are recorded in
-[TASK-006](tasks/TASK-006.md). Generated evidence remains under target/.
+TASK-006's isolated Compose restart scenario is retained and rerun for TASK-007.
+Current results and exact commands are recorded in [TASK-007](tasks/TASK-007.md).
+Historical evidence is in [TASK-006](tasks/TASK-006.md); generated reports remain under target/.
 No user volumes were removed. CI uses the same commands; it has not been
-published or run remotely for TASK-006.
+published or run remotely for TASK-007.
 
 The executor's commit awaits independent review and architect acceptance.
 No merge or publication is included in executor work.
@@ -42,8 +48,9 @@ No merge or publication is included in executor work.
 ## Constraints and next work
 
 Later work includes confirmed immutable versions, bounded clarification,
-analysis, manager workflow, UI, reliability/cost controls and a validated
-OpenAI model/SDK choice. Positive int32 dataVersion cannot advance past its maximum.
+analysis, manager workflow, UI, reliability/cost controls and real-model
+validation of the pinned OpenAI model/SDK. Positive int32 dataVersion cannot
+advance past its maximum.
 
 The target API budget is $5–10; adequacy is not guaranteed. Define call, input
 and spending limits and manual AI scenarios. Add backup/upgrade instructions
@@ -51,3 +58,9 @@ before project completion. Exactly-once API billing cannot be guaranteed after
 ambiguous outcomes. This is a fictional educational aid, not final lending.
 
 See requirements.md, architecture.md and decisions.md.
+
+TASK-007 is prepared for private key setup and one explicit real smoke after
+user authorization. No paid API call or billing change has been made. The
+conservative two-send estimate is $0.011 versus the $0.05 target. General
+application-wide budget accounting is still future work. Read
+[AI integration](ai/integration.md) before any real execution.

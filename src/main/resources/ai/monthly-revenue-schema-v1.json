@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "monthlyRevenueRub": { "type": ["number", "null"] },
+    "evidence": { "type": ["string", "null"] }
+  },
+  "required": ["monthlyRevenueRub", "evidence"],
+  "additionalProperties": false
+}

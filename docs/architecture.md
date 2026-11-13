@@ -84,5 +84,17 @@ CI runs Java 21 clean verify followed by the validator. An isolated Compose
 scenario checks replay after real process restart with its volume retained.
 
 Only draft create/edit/read/history and health exist. Clarification, confirmation,
-analysis, manager actions, authorization, UI and OpenAI integration remain future
+analysis, manager actions, authorization, UI and application AI workflows remain future
 work in requirements.md and decisions.md.
+
+## Isolated extraction adapter (TASK-007)
+
+MonthlyRevenueExtractor exposes only domain result/error/metadata types.
+OpenAiMonthlyRevenueExtractor owns the official SDK 4.101.0 and versioned
+monthly-revenue instruction/schema. It is constructed only by a separate
+explicit manual smoke entry point or loopback HTTP tests, with no Spring bean
+or HTTP path. Production URL is fixed; tests always use a fictional key.
+The response is parsed with exact BigDecimal and checked independently of
+Structured Outputs. There are at most two send attempts and a shared 25s
+network operation budget. No persistence or application state is involved.
+Real-model validation is pending. See [integration](ai/integration.md).

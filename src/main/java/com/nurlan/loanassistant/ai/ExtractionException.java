@@ -1,0 +1,21 @@
+package com.nurlan.loanassistant.ai;
+
+/** Safe integration failure: provider bodies, source text and original causes are deliberately excluded. */
+public final class ExtractionException extends RuntimeException {
+    public enum Kind {
+        CONFIGURATION, REFUSAL, INCOMPLETE, INVALID_RESPONSE,
+        AUTHENTICATION_PERMISSION, RATE_LIMIT, TIMEOUT_CONNECTION, PROVIDER
+    }
+
+    private final Kind kind;
+    private final ExtractionMetadata metadata;
+
+    public ExtractionException(Kind kind, ExtractionMetadata metadata) {
+        super("Monthly revenue extraction failed: " + kind, null, false, true);
+        this.kind = kind;
+        this.metadata = metadata;
+    }
+
+    public Kind kind() { return kind; }
+    public ExtractionMetadata metadata() { return metadata; }
+}

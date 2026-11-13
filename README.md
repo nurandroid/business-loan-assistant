@@ -75,7 +75,7 @@ In PowerShell use `-v "${PWD}:/workspace:ro"`. See [API verification](docs/api/v
 
 ## Project scope
 
-TASK-006 implements the accepted TASK-005 editing and historical-version contract on the TASK-004 draft API. The system does not start dialogue, AI analysis or a credit decision. Confirmation, manager actions, authorization, UI and OpenAI integration remain future work.
+TASK-006 implements the accepted TASK-005 editing and historical-version contract on the TASK-004 draft API. The system does not start dialogue, AI analysis or a credit decision. TASK-007 adds an isolated manual OpenAI revenue-extraction adapter. Confirmation, manager actions, authorization, UI and application AI workflows remain future work.
 
 ## Create and read a draft
 
@@ -138,3 +138,24 @@ the isolated restart check.
 - [TASK-004](docs/tasks/TASK-004.md) — application draft API implementation and verification.
 - [TASK-005](docs/tasks/TASK-005.md) — draft versioning contract and verification plan.
 - [TASK-006](docs/tasks/TASK-006.md) — draft versioning implementation and verification.
+
+## Manual OpenAI extraction check (TASK-007)
+
+The official SDK is pinned to 4.101.0 after approved replacement of unavailable
+4.104.0. The model is gpt-5.4-mini-2026-03-17. Normal startup and clean verify
+never call OpenAI, even with a key present; all AI tests use a local HTTP stub.
+The real model smoke has **not yet been executed**.
+
+After privately setting OPENAI_API_KEY in a Java 21 PowerShell process, the
+separate opt-in command is:
+
+~~~powershell
+.\tools\smoke-task007.ps1 -EnablePaidCall
+~~~
+
+This makes one logical extraction of a fixed fictional example, with at most
+two sends. The conservative estimate is $0.011 for two sends, below the $0.05
+smoke target, not an enforced application-wide spending cap. Read
+[AI integration](docs/ai/integration.md) for prices, timeouts, error kinds,
+secret handling and the complete command setup; see [TASK-007](docs/tasks/TASK-007.md)
+for verification and the remaining real-model acceptance step.

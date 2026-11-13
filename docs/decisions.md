@@ -47,7 +47,7 @@ See [TASK-002](tasks/TASK-002.md) for the documentation task and its review reco
 
 ## Open technical choices
 
-The concrete OpenAI model and Java SDK remain candidates until integration is evaluated. This is an open implementation decision; neither is part of the TASK-001 foundation. See [project status](project-status.md).
+TASK-007 pins the technical extraction model and SDK below. Real-model acceptance and the wider application AI workflow remain pending. Neither was part of TASK-001. See [project status](project-status.md).
 
 ## Initial draft persistence (TASK-004)
 
@@ -83,3 +83,31 @@ See [versioning contract](api/application-versioning.md) and [TASK-005](tasks/TA
   and return OPERATION_IN_PROGRESS. No JVM coordination or committed PROCESSING.
 - **Keep positive int32 versions bounded.** A content change at the maximum version
   returns DATA_VERSION_CONFLICT; a no-op does not need a successor.
+
+## Initial OpenAI adapter (TASK-007)
+
+- **Use official openai-java 4.101.0 after explicit architect-approved substitution.**
+  Requested 4.104.0 returned Maven Central 404 for POM/JAR; dependency:get also
+  failed. Metadata listed 4.101.0 as latest/release. The user conveyed architect
+  approval for 4.101.0 on 2026-11-13. No existing dependency version was changed.
+- **Pin gpt-5.4-mini-2026-03-17 with Responses and strict Structured Outputs.**
+  Reasoning none, max_output_tokens 512, store false, no tools or history.
+  A versioned instruction/schema extracts only explicit monthly RUB revenue.
+- **Keep provider mechanics behind a small internal interface.** No SDK types
+  enter application code outside the adapter; no bean, endpoint, migration,
+  application linkage or state transition is introduced.
+- **Validate evidence mechanically without claiming semantic proof.** Exact
+  BigDecimal kopecks, required/known fields, paired nulls and verbatim source
+  quotation are enforced. Unknown remains distinct from zero and technical errors.
+- **Account for every retry explicitly.** SDK retries are zero; one outer retry
+  permits at most two sends. Native redirects/reconnects/HTTP follow-ups are
+  disabled or blocked. Per-call timeouts are clamped to a shared 25s budget;
+  native cancellation and owned-transport cleanup stop actual HTTP calls.
+- **Gate the real smoke independently of normal execution.** One fixed fictional
+  sample requires opt-in and a process key. CI uses only local HTTP stubs and
+  fictional credentials. Standard production URL is fixed. Real smoke is pending;
+  $0.011 is a conservative two-send estimate against the $0.05 target, not a
+  general application budget guard. Do not merge/publish before independent
+  review and architect acceptance.
+
+See [AI integration](ai/integration.md) and [TASK-007](tasks/TASK-007.md).

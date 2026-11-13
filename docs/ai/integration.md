@@ -1,0 +1,167 @@
+# Monthly revenue extraction integration (TASK-007)
+
+## Boundary and delivery status
+
+This is a technical extraction step for short fictional text, not the final
+application schema or a credit verdict. There is no AI REST endpoint, database
+change, state transition, dialogue or automatic analysis. Normal Spring startup,
+draft HTTP operations and CI never call OpenAI, even if OPENAI_API_KEY exists.
+The adapter has no Spring registration. Only explicit manual smoke or loopback
+HTTP tests construct it. Real model behavior has not yet been verified.
+
+`MonthlyRevenueExtractor` is the internal interface; `ExtractionResult`,
+`ExtractionMetadata` and `ExtractionException` contain no SDK types.
+`OpenAiMonthlyRevenueExtractor` isolates the official SDK and HTTP transport.
+There is no prepared-response production mode in this task.
+
+## SDK availability and compatibility
+
+The requested `com.openai:openai-java:4.104.0` was unavailable on 2026-11-13:
+Maven dependency:get failed; both its POM and JAR returned HTTP 404 from Maven
+Central. Central metadata listed 4.101.0 as latest/release. The user explicitly
+reported architect approval to replace the version with **4.101.0**. pom.xml pins
+that version; no SDK substitution beyond this approved change was made.
+
+Availability evidence URLs:
+- https://repo.maven.apache.org/maven2/com/openai/openai-java/4.104.0/openai-java-4.104.0.pom
+- https://repo.maven.apache.org/maven2/com/openai/openai-java/4.104.0/openai-java-4.104.0.jar
+- https://repo.maven.apache.org/maven2/com/openai/openai-java/maven-metadata.xml
+- https://repo.maven.apache.org/maven2/com/openai/openai-java/4.101.0/openai-java-4.101.0.pom
+
+The downloaded 4.101.0 source and actual HTTP tests establish support for Responses,
+text.format JSON Schema/strict, reasoning effort none, store and output limits.
+Maven resolves Boot-managed Jackson 2.21.4 (annotations 2.21), Kotlin 1.9.25,
+OkHttp 4.12.0 and Okio 3.6.0. No existing dependency versions or BOM properties
+were changed. Java 21 compilation and the real-SDK stub suite pass; full
+PostgreSQL/HTTP/OpenAPI regression results are recorded in TASK-007.md.
+
+Official references checked on 2026-11-13:
+- [Java API library](https://developers.openai.com/api/reference/java)
+- [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+- [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+
+## Request and result
+
+Input must be nonblank and at most 2000 Java String.length UTF-16 units. It is
+preserved verbatim. The separately versioned instruction is sent through
+`instructions`; the source is sent through `input` as user data. Embedded commands
+cannot amend the rules. Monthly RUB revenue must be explicit: never substitute
+profit, expenses, another currency/period or annual-to-monthly arithmetic.
+Ambiguous or absent revenue gives two null fields; explicit zero is a value.
+
+Pinned settings:
+- model: gpt-5.4-mini-2026-03-17; reasoning.effort: none;
+- text.format: json_schema, name monthly_revenue_v1, strict true;
+- max_output_tokens: 512; store false; background false;
+- no tools, streaming, conversation or previous_response_id.
+
+Resources are `ai/monthly-revenue-instruction-v1.txt` and
+`ai/monthly-revenue-schema-v1.json`. Their versions change independently when
+content changes. Both result fields are required, nullable, and the schema
+rejects additional properties. This schema covers only this initial extraction.
+
+The dedicated server parser rejects unknown/duplicate/missing properties, wrong
+types, trailing JSON, negative amounts, fractional kopecks, inconsistent nulls,
+blank evidence and evidence not found verbatim as a continuous source substring.
+JSON numbers go directly to BigDecimal, including values above double's exact
+integer range; there is no double conversion or rounding. Trailing zeros are
+allowed by numeric value. Citation presence verifies provenance mechanically;
+it does **not** prove semantic extraction correctness.
+
+Success has the amount/evidence plus safe model, instruction/schema versions,
+elapsed duration, send-attempt count and nullable input/output token counts.
+Unavailable usage is null, not zero. Counts describe reported usage of the final
+response, not a billing guarantee for failed earlier attempts. Metadata is not
+persisted or linked to an application.
+
+## Failures, retries and timeouts
+
+Technical errors are distinct from credit outcomes:
+CONFIGURATION, REFUSAL, INCOMPLETE, INVALID_RESPONSE, AUTHENTICATION_PERMISSION,
+RATE_LIMIT, TIMEOUT_CONNECTION and PROVIDER. No technical failure becomes an
+unknown/null extraction. Original provider exceptions, headers, bodies and source
+text are omitted from public exceptions and logs. API 400 is PROVIDER; 401/403
+are AUTHENTICATION_PERMISSION; 429 is RATE_LIMIT. Failed response status is
+PROVIDER; unfinished status is INCOMPLETE.
+
+SDK `maxRetries=0` disables all SDK repeats, including retry headers. One explicit
+loop permits at most two SDK/transport send attempts. Only connection/read
+failures, 408, 409, 429 and 5xx can get that one retry. There is no retry for
+configuration, 400, 401/403, refusal, incomplete or invalid responses, no model
+fallback and no corrective model call. Attempts include failures before a request
+reaches the server. There is no extra backoff or SDK retry wait to escape the budget.
+
+Each attempt has a 12s overall native OkHttp call timeout, a 3s connect timeout,
+5s write timeout and up to 12s read timeout. Before each attempt these limits are
+clamped to the remaining **25s operation budget**, measured with System.nanoTime
+from method entry. Sub-millisecond budgets are rejected to avoid conversion to
+an unlimited zero-millisecond timeout. Native call timeouts cancel the actual
+Call, including response body reads. There is no executor/future timeout wrapper
+that merely abandons an executing HTTP request.
+
+The transport is owned per operation. Its finally block cancels all actual calls,
+closes the SDK, evicts connections and shuts down the dispatcher. Native reconnect
+retries and redirects are disabled. A network interceptor rejects any hidden HTTP
+follow-up before sending. OkHttp's special 503/Retry-After:0 behavior is suppressed
+by making that transport-visible header positive; only the accounted outer retry
+may send again. A hanging-body test uses a 300ms per-call / 450ms total budget,
+asserts two terminal call failures and zero active Calls at return (a read timeout
+can close the socket before the Call cancellation flag is set). These are local
+transport bounds, not a promise of provider-side cancellation or exactly-once billing.
+
+## Secrets and local tests
+
+Set OPENAI_API_KEY privately in the invoking process only. Never paste it in chat,
+commit it, place it on the command line or enable HTTP body/header/debug logging.
+`.env.example` contains an empty value; ordinary application configuration never
+reads it. The script uses the process environment and does not source `.env`.
+No key is required for normal application startup or verify.
+
+Production always uses https://api.openai.com/v1 and ignores alternative base-URL
+environment variables. Redirects and environment proxies are disabled. A
+package-private test seam accepts only http://127.0.0.1:PORT/v1 and always supplies
+a fixed fictional key. It never accepts a caller's real credential. Test traffic
+therefore cannot accidentally forward OPENAI_API_KEY to an arbitrary URL.
+
+## Manual real-model smoke (not executed yet)
+
+Set Java 21 in the current PowerShell process, using the previously prepared JDK:
+
+~~~powershell
+Set-Location -LiteralPath 'D:\IdeaProject\business-loan-assistant'
+$env:JAVA_HOME = Join-Path $env:TEMP 'codex-task001-amazon-corretto-21\jdk21.0.13_0'
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+# Set OPENAI_API_KEY privately in this process; do not print it.
+.\tools\smoke-task007.ps1 -EnablePaidCall
+~~~
+
+Both -EnablePaidCall and a nonblank process OPENAI_API_KEY are required. Without
+either, the script refuses before compile/network execution. It compiles Java,
+builds the runtime classpath, and invokes RevenueSmoke --enable-paid-call using
+the same SDK adapter. It starts no Spring application and needs no database.
+Normal Maven clean verify and CI do not invoke this entry point.
+
+Exactly one logical extraction uses the fixed short fictional sample:
+`Месячная выручка — 900000 рублей. Расходы — 600000 рублей`.
+It checks amount 900000 plus all normal structural/evidence checks and prints
+only safe outcome/metadata. At most one network retry is possible. There is no
+automatic second logical smoke, alternate example or model fallback. A failure
+requires inspecting its safe kind before deciding whether to run again.
+
+### Cost estimate before any paid call
+
+The official model page lists standard text prices of $0.75 per million input
+tokens and $4.50 per million output tokens. For the short fixed smoke, reserve
+a deliberately conservative **4000 input tokens per send**, including instruction,
+schema and request overhead, and the full **512 output tokens per send**. With
+two sends and no cache discount:
+
+`2 * (4000 * 0.75 + 512 * 4.50) / 1000000 = $0.010608`.
+
+Reserve **$0.011**, below the **$0.05** target. This is a conservative estimate,
+not an enforced dollar cap: provider pricing, actual tokenization, failed-request
+billing and account settings must be considered before manual execution. No tool
+fees or regional endpoint uplift are assumed; the endpoint is the standard one.
+No balance top-up or billing-setting change is part of this task. General
+application-wide budget accounting is not implemented. Real integration must
+not be called verified until an actual successful model invocation is recorded.
