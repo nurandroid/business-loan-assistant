@@ -7,7 +7,8 @@ application schema or a credit verdict. There is no AI REST endpoint, database
 change, state transition, dialogue or automatic analysis. Normal Spring startup,
 draft HTTP operations and CI never call OpenAI, even if OPENAI_API_KEY exists.
 The adapter has no Spring registration. Only explicit manual smoke or loopback
-HTTP tests construct it. Real model behavior has not yet been verified.
+HTTP tests construct it. The user reported a successful real positive smoke on
+2026-11-13; the executor has not independently rerun or verified that result.
 
 `MonthlyRevenueExtractor` is the internal interface; `ExtractionResult`,
 `ExtractionMetadata` and `ExtractionException` contain no SDK types.
@@ -123,16 +124,32 @@ package-private test seam accepts only http://127.0.0.1:PORT/v1 and always suppl
 a fixed fictional key. It never accepts a caller's real credential. Test traffic
 therefore cannot accidentally forward OPENAI_API_KEY to an arbitrary URL.
 
-## Manual real-model smoke (not executed yet)
+## Manual real-model smoke procedure (user-run result recorded below)
 
-Set Java 21 in the current PowerShell process, using the previously prepared JDK:
+The following documents the manual procedure. The user has already reported
+the smoke result below; do not rerun it for this documentation update.
+
+Use Java 21 in the current PowerShell process, using the previously prepared JDK.
+If script execution is blocked, use RemoteSigned for this process only, as the
+user did. Do not disable execution policy globally. Enter the key with hidden
+input and remove it from the environment in finally, including on failure:
 
 ~~~powershell
 Set-Location -LiteralPath 'D:\IdeaProject\business-loan-assistant'
 $env:JAVA_HOME = Join-Path $env:TEMP 'codex-task001-amazon-corretto-21\jdk21.0.13_0'
 $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
-# Set OPENAI_API_KEY privately in this process; do not print it.
-.\tools\smoke-task007.ps1 -EnablePaidCall
+# Only if Windows blocks the script; affects this PowerShell process only:
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+$smokeKey = $null
+try {
+    $smokeKey = Read-Host 'OPENAI_API_KEY' -AsSecureString
+    $env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new('', $smokeKey).Password
+    .\tools\smoke-task007.ps1 -EnablePaidCall
+} finally {
+    Remove-Item Env:\OPENAI_API_KEY -ErrorAction SilentlyContinue
+    if ($null -ne $smokeKey) { $smokeKey.Dispose() }
+    Remove-Variable smokeKey -ErrorAction SilentlyContinue
+}
 ~~~
 
 Both -EnablePaidCall and a nonblank process OPENAI_API_KEY are required. Without
@@ -148,7 +165,7 @@ only safe outcome/metadata. At most one network retry is possible. There is no
 automatic second logical smoke, alternate example or model fallback. A failure
 requires inspecting its safe kind before deciding whether to run again.
 
-### Cost estimate before any paid call
+### Conservative pre-run cost estimate (retained for comparison)
 
 The official model page lists standard text prices of $0.75 per million input
 tokens and $4.50 per million output tokens. For the short fixed smoke, reserve
@@ -163,5 +180,41 @@ not an enforced dollar cap: provider pricing, actual tokenization, failed-reques
 billing and account settings must be considered before manual execution. No tool
 fees or regional endpoint uplift are assumed; the endpoint is the standard one.
 No balance top-up or billing-setting change is part of this task. General
-application-wide budget accounting is not implemented. Real integration must
-not be called verified until an actual successful model invocation is recorded.
+application-wide budget accounting is not implemented. The user-reported actual
+usage estimate below is distinct from this conservative pre-run reserve.
+
+## User-reported real smoke result — 2026-11-13
+
+The user reported executing the real smoke on 2026-11-13 and supplied the
+following safe output. This records a **user-run result**, not an independent
+execution or verification by the executor. No paid call was repeated to prepare
+this documentation update.
+
+~~~text
+Smoke passed: monthlyRevenueRub=900000.
+model=gpt-5.4-mini-2026-03-17
+instructionVersion=v1
+schemaVersion=v1
+duration=PT6.4688021S
+sends=1
+inputTokens=245
+outputTokens=35
+~~~
+
+Using the stated standard prices of $0.75 per million input tokens and $4.50
+per million output tokens, the estimated cost for the reported usage is:
+
+`(245 * 0.75 + 35 * 4.50) / 1000000 = $0.00034125`.
+
+This is a token-based estimate, **not a confirmed billing charge**. The executor
+did not independently inspect the provider response, evidence quotation or billing.
+This one reported positive smoke does not establish semantic correctness for
+other inputs or replace independent review and architect acceptance.
+
+The user reported entering the key with hidden input and removing
+OPENAI_API_KEY from the process environment in a finally block. When Windows
+blocked scripts, the user used
+`Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned`.
+That change applies only to the current PowerShell process; no global execution
+policy disabling is recommended. The key must never be recorded in documentation
+or chat. No repeat paid call is required for this documentation change.

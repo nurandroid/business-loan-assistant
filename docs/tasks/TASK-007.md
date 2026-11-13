@@ -6,9 +6,10 @@
 - Branch: task/007-openai-client; Java: Amazon Corretto 21.0.13 from the supplied Temp JDK.
 - Verification date: 2026-11-13. The final commit SHA is reported separately;
   it is the commit containing this report.
-- No paid API call, balance top-up, billing change, merge, push or remote CI run.
-- Status: offline checks complete; ready for private key setup and one explicit
-  real-model smoke. Real OpenAI behavior is **not yet verified**.
+- The executor made no paid API call, balance top-up, billing change, merge,
+  push or remote CI run. The user subsequently reported the real smoke below.
+- Status: offline checks complete; positive real smoke reported by the user on
+  2026-11-13. It was not independently rerun or verified by the executor.
 - Independent review and architect acceptance remain required before merge/publish.
 
 ## Approved SDK replacement
@@ -139,9 +140,45 @@ not an enforced general spending cap. Pricing/source and qualifications are in
 [integration](../ai/integration.md). No budget top-up/settings action is needed
 or authorized by this implementation task.
 
-The user must configure the key privately and authorize the one real smoke;
-never put the key in chat. Record the safe actual result and usage before
-claiming real-model verification. The prepared offline commit can now undergo
-independent review; neither this report nor passing tests grants acceptance.
+The user has reported the one real smoke below; no repeat paid call is needed.
+For the Windows process-only policy and hidden-key/finally procedure, see
+[integration](../ai/integration.md). The resulting commit awaits independent
+review; neither this report nor passing tests grants architect acceptance.
+
+## User-reported real smoke result — 2026-11-13
+
+The user reported executing the real smoke on 2026-11-13 and supplied the
+following safe output. This records a **user-run result**, not an independent
+execution or verification by the executor. No paid call was repeated to prepare
+this documentation update.
+
+~~~text
+Smoke passed: monthlyRevenueRub=900000.
+model=gpt-5.4-mini-2026-03-17
+instructionVersion=v1
+schemaVersion=v1
+duration=PT6.4688021S
+sends=1
+inputTokens=245
+outputTokens=35
+~~~
+
+Using the stated standard prices of $0.75 per million input tokens and $4.50
+per million output tokens, the estimated cost for the reported usage is:
+
+`(245 * 0.75 + 35 * 4.50) / 1000000 = $0.00034125`.
+
+This is a token-based estimate, **not a confirmed billing charge**. The executor
+did not independently inspect the provider response, evidence quotation or billing.
+This one reported positive smoke does not establish semantic correctness for
+other inputs or replace independent review and architect acceptance.
+
+The user reported entering the key with hidden input and removing
+OPENAI_API_KEY from the process environment in a finally block. When Windows
+blocked scripts, the user used
+`Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned`.
+That change applies only to the current PowerShell process; no global execution
+policy disabling is recommended. The key must never be recorded in documentation
+or chat. No repeat paid call is required for this documentation change.
 
 TASK-007-END.

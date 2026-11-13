@@ -105,7 +105,8 @@ See [versioning contract](api/application-versioning.md) and [TASK-005](tasks/TA
   native cancellation and owned-transport cleanup stop actual HTTP calls.
 - **Gate the real smoke independently of normal execution.** One fixed fictional
   sample requires opt-in and a process key. CI uses only local HTTP stubs and
-  fictional credentials. Standard production URL is fixed. Real smoke is pending;
+  fictional credentials. Standard production URL is fixed. The user reported a
+  successful real smoke on 2026-11-13; independent review remains pending;
   $0.011 is a conservative two-send estimate against the $0.05 target, not a
   general application budget guard. Do not merge/publish before independent
   review and architect acceptance.

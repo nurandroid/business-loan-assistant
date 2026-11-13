@@ -26,7 +26,8 @@ smoke entry point. The replacement of unavailable 4.104.0 was approved by the
 architect through the user. The model is pinned to gpt-5.4-mini-2026-03-17.
 Normal startup and CI never make AI calls and require no key. There is still no
 clarification, confirmation, analysis, manager workflow, authorization, role
-switch, UI or application-linked AI operation. Real-model verification is pending.
+switch, UI or application-linked AI operation. A positive real smoke was reported
+by the user on 2026-11-13; the executor did not independently verify it.
 
 ## Verification and acceptance
 
@@ -59,8 +60,10 @@ ambiguous outcomes. This is a fictional educational aid, not final lending.
 
 See requirements.md, architecture.md and decisions.md.
 
-TASK-007 is prepared for private key setup and one explicit real smoke after
-user authorization. No paid API call or billing change has been made. The
-conservative two-send estimate is $0.011 versus the $0.05 target. General
-application-wide budget accounting is still future work. Read
-[AI integration](ai/integration.md) before any real execution.
+TASK-007 has a user-reported positive real smoke: monthlyRevenueRub=900000,
+one send, 245 input tokens and 35 output tokens, duration PT6.4688021S.
+Estimated usage cost is $0.00034125, not a confirmed billing charge. No paid
+call was repeated by the executor for this documentation update. The original
+two-send reserve was $0.011 against the $0.05 target; general application-wide
+budget accounting remains future work. See [AI integration](ai/integration.md)
+and [TASK-007](tasks/TASK-007.md) for provenance and Windows secret handling.

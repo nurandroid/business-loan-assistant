@@ -97,4 +97,5 @@ or HTTP path. Production URL is fixed; tests always use a fictional key.
 The response is parsed with exact BigDecimal and checked independently of
 Structured Outputs. There are at most two send attempts and a shared 25s
 network operation budget. No persistence or application state is involved.
-Real-model validation is pending. See [integration](ai/integration.md).
+A positive real smoke was reported by the user on 2026-11-13; the executor did
+not independently verify it. See [integration](ai/integration.md).

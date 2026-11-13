@@ -144,7 +144,8 @@ the isolated restart check.
 The official SDK is pinned to 4.101.0 after approved replacement of unavailable
 4.104.0. The model is gpt-5.4-mini-2026-03-17. Normal startup and clean verify
 never call OpenAI, even with a key present; all AI tests use a local HTTP stub.
-The real model smoke has **not yet been executed**.
+The user reported a successful real smoke on 2026-11-13. This user-run result
+was not independently rerun or verified by the executor; see the integration record.
 
 After privately setting OPENAI_API_KEY in a Java 21 PowerShell process, the
 separate opt-in command is:
