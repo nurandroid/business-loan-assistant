@@ -1,0 +1,96 @@
+# Application Draft Versioning Contract
+
+Status: planned by TASK-005; neither endpoint in this document is implemented.
+The existing POST and GET remain implemented by TASK-004. Shared field
+normalization and error details are defined in the [initial draft contract](application-draft.md).
+
+## Version model
+
+The application UUID remains stable. `dataVersion` is a positive int32 sequence
+for immutable snapshots of the seven input fields: businessName, industry,
+businessAgeMonths, requestedAmount, termMonths, loanPurpose and
+businessDescription. Creation establishes version 1. Each content change
+creates exactly the next version; prior snapshots never change. A normalized
+replacement equal to the current seven fields is a no-op and does not advance
+the version. `createdAt` remains the time the application was created.
+
+Only DRAFT / IDLE applications can be edited. Every snapshot representation
+uses its own fields and version, the original application `createdAt`, RUB,
+DRAFT, IDLE and a null verdict. This describes the draft snapshot, not a future
+current-process state. There is no version-list endpoint, report, or AI attempt.
+
+## Replace the current draft
+
+`PUT /api/applications/{id}` is planned and is not yet served. It requires one
+UUID `Idempotency-Key` and `application/json`. The body is a full replacement:
+all seven required non-null input fields from POST plus required
+`expectedDataVersion`, an integer from 1 through 2,147,483,647. Partial updates,
+unknown or duplicate JSON properties, and nulls are rejected. Field
+normalization and validation are exactly those in TASK-004; the version token
+does not add business validation rules.
+
+On success, `200` returns the saved application representation in the existing
+shape. A no-op returns the existing current representation and version. A
+content change returns the newly saved version. `createdAt` does not change.
+
+The UUID key is scoped to an edit operation on one application. A UUID used by
+POST or by a PUT for another application identifies a different operation.
+After syntactic and field validation, the service first recognizes a completed
+same-key operation. A matching normalized body, including its expected
+version, replays the exact saved response, even if later edits have advanced
+the application. The same key with a different normalized body or
+`expectedDataVersion` returns `409 IDEMPOTENCY_KEY_CONFLICT`. An unfinished
+same-key operation returns `409 OPERATION_IN_PROGRESS`.
+
+For a new operation, the expected version is checked before reserving its key
+or applying even a no-op. A stale token returns `409 DATA_VERSION_CONFLICT`
+without changing data or reserving the key. Thus two different keys changing
+the same expected version cannot lose an update or create duplicate next
+versions: after the first change succeeds, the other is stale. If the first is
+a no-op, the version remains current and the other can still apply.
+
+An edit outside DRAFT / IDLE returns `409 INVALID_APPLICATION_STATE`. A
+missing application returns `404 APPLICATION_NOT_FOUND`. Input and key errors
+retain TASK-004's `code`, `message`, `fieldErrors` envelope and status rules.
+Unexpected failures use the existing safe `500 INTERNAL_ERROR` shape.
+
+## Read one immutable version
+
+`GET /api/applications/{id}/versions/{dataVersion}` is planned and is not yet
+served. A valid positive int32 version returns `200` with that snapshot in the
+existing application representation. Malformed UUID or version syntax returns
+`400 INVALID_REQUEST`. A missing application returns `404 APPLICATION_NOT_FOUND`;
+an existing application without that version returns `404
+APPLICATION_VERSION_NOT_FOUND`. `GET /api/applications/{id}` continues to return
+the current, latest snapshot after versioning is implemented.
+
+## Durability and migration requirements
+
+The current draft, any new immutable snapshot, and the completed PUT response
+must commit atomically. A failed transaction must leave no partial snapshot or
+permanently occupied key. Completed outcomes survive application restart, and
+replays return their saved response rather than recomputing it from current
+data. Lock waits must be bounded; this contract does not select SQL, lock
+ordering, timeout values, or a concurrency algorithm.
+
+A future migration must give every existing TASK-004 application a historical
+version-1 snapshot containing exactly its stored seven fields and original
+`createdAt`, without data loss. It must preserve existing creation-key records
+and ensure every completed POST retry continues to return its original version-1
+fields and `dataVersion: 1`, even after later edits. Existing migrations are
+immutable; this document defines no SQL migration.
+
+## Future verification plan
+
+The implementation task must verify:
+
+- Create version 1, edit to version 2, and read both current and historical versions.
+- Normalized no-op does not add a version; a stale expected version conflicts even for a no-op.
+- Two keys targeting one expected version cannot lose an update or duplicate a version; a first no-op leaves the expected version usable.
+- A completed PUT retry after later edits returns its original saved response.
+- A completed POST retry after editing still returns original fields and version 1.
+- Same-key/different-body conflict; rollback/failure leaves no partial version or stuck key; outcomes survive restart.
+- Upgrade a database containing TASK-004 applications and confirm lossless version-1 snapshots and unchanged POST replay behavior.
+
+The current GET and POST remain implemented by TASK-004. Only the new PUT and
+specific-version GET are planned here.

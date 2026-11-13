@@ -67,3 +67,16 @@ version history, clarification, confirmation, analysis, manager action,
 authorization, UI or OpenAI integration. No OpenAI key is required.
 Those workflows remain planned in [requirements](requirements.md) and
 [decisions](decisions.md).
+
+## Planned draft versioning (TASK-005)
+
+TASK-005 specifies but does not implement `PUT /api/applications/{id}` and
+`GET /api/applications/{id}/versions/{dataVersion}`. The stable application ID
+owns sequential immutable snapshots of the seven input fields. Creation is
+version 1; content edits advance the version, normalized no-ops do not, and
+`createdAt` remains unchanged. PUT uses expected-version concurrency and
+durable, operation-scoped idempotency. Its mutation, snapshot and saved result
+must be atomic. A future migration backfills version 1 from existing TASK-004
+drafts and preserves creation-key replay. See
+[versioning contract](api/application-versioning.md); existing migration files
+remain unchanged.

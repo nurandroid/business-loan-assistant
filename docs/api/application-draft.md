@@ -42,7 +42,7 @@ normalization is applied, and other control characters are not generally banned.
 
 The request amount is a JSON number (not a quoted string), parsed directly as Java `BigDecimal` without an intermediate `double`. The server checks `stripTrailingZeros().scale() <= 2`, with no silent rounding. This is equivalent to requiring the numeric value to be a multiple of one kopeck: `300000`, `300000.00`, and `300000.000` are valid and equivalent for idempotency; `300000.001` is rejected. OpenAPI `multipleOf: 0.01` expresses this numeric constraint; the count of printed trailing zeroes is not limited.
 
-On success, return `201 Created`, `Location: /api/applications/{id}`, and the persisted representation shown below. The response has `dataVersion: 1`, `lifecycleStatus: DRAFT`, `aiStatus: IDLE`, `aiVerdict: null`, `currency: RUB`, and a UTC RFC 3339 `createdAt`. `dataVersion` is a business-data version, not a JPA optimistic-lock version; this task does not specify later versioning behavior.
+On success, return `201 Created`, `Location: /api/applications/{id}`, and the persisted representation shown below. The response has `dataVersion: 1`, `lifecycleStatus: DRAFT`, `aiStatus: IDLE`, `aiVerdict: null`, `currency: RUB`, and a UTC RFC 3339 `createdAt`. `dataVersion` is the business-data snapshot version, not a JPA optimistic-lock version. Future editing and historical reads are specified separately in the [planned versioning contract](application-versioning.md).
 
 ## Idempotency and atomicity
 
@@ -54,7 +54,7 @@ Invalid requests do not reserve keys. A technical failure must not leave a secon
 
 ## Read a draft
 
-`GET /api/applications/{id}` returns `200` with the same representation used by create. A syntactically valid UUID that does not identify an application returns `404 APPLICATION_NOT_FOUND`. A malformed UUID returns `400 INVALID_REQUEST`.
+`GET /api/applications/{id}` is implemented by TASK-004 and returns `200` with the persisted current draft representation (version 1 in the current implementation). A syntactically valid UUID that does not identify an application returns `404 APPLICATION_NOT_FOUND`. A malformed UUID returns `400 INVALID_REQUEST`. After the planned versioning work is implemented, this endpoint returns the latest snapshot; see the [versioning contract](application-versioning.md).
 
 ## Error representation
 

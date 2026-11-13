@@ -41,7 +41,7 @@ This document records the agreed decisions and why they were chosen. Product beh
 - **An executor implements one bounded task on its own branch and performs the required checks.** The executor reports the resulting commit and evidence; work is not implicitly merged or published.
 - **An independent reviewer reviews a specific commit SHA, its actual diff, and the checks needed for that change.** The reviewer does not modify code. If code or documentation changes after review, the review conclusion must target the new commit.
 - **One review cycle consists of review, executor corrections, and repeat review.** Allow up to three cycles. If substantial issues remain after the third cycle, return them to the architect for direction. The limit never means automatic acceptance.
-- **The architect evaluates the final reports; the user authorizes merging into `main`.** Publishing requires separate user authorization.
+- **The architect evaluates the final reports.** The user has granted standing authorization to merge the verified task commit into `main` and publish `main` plus the task branch to the existing private repository after successful independent review and architect acceptance. The executor must not merge or publish before both conditions are met. Separate agreement remains required for material deviations, data deletion, history rewriting, additional cost, or a change in repository visibility. This TASK-005 is not accepted and must not be merged or published by its executor.
 
 See [TASK-002](tasks/TASK-002.md) for the documentation task and its review record.
 
@@ -55,3 +55,14 @@ The concrete OpenAI model and Java SDK remain candidates until integration is ev
 - **Claim UUID keys in the creation transaction.** PostgreSQL uniqueness, a deferred FK, INSERT ON CONFLICT, a transaction-local 10 ms lock timeout and READ COMMITTED distinguish active work from completed replay. Rollback removes both records; no committed PROCESSING state or recovery worker.
 - **Use the immutable saved draft as the completed operation result.** It retains ID and UTC time; Location and 201 are fixed by contract. Compare all seven normalized fields, with money at scale 2, without hashes or JVM coordination.
 - **Validate OpenAPI 3.1 fully in isolated tooling.** Pin openapi-spec-validator 0.7.2 and check actual response schemas with jsonschema 4.23.0. Separate HTTP behavioral tests cover normalization, duplicate keys, idempotency and atomicity.
+
+## Draft versioning contract (TASK-005)
+
+- **Keep the application ID stable and version only immutable snapshots of the seven input fields.** Create version 1; each normalized content change creates the next consecutive version; a normalized no-op does not. `createdAt` stays the application's creation time.
+- **Permit editing only in DRAFT / IDLE for now.** PUT fully replaces all seven fields, uses `expectedDataVersion`, and preserves TASK-004 normalization and validation rules.
+- **Replay completed PUT results before checking the expected version.** A matching retry returns its originally saved response after later edits. Same-key changed normalized content (including expected version) conflicts; a new stale operation conflicts without reserving the key. No-op requests still check the expected version.
+- **Scope edit idempotency to one application and one PUT operation.** POST keys and keys for another application remain independent. Current draft, appended snapshot and completed operation result are atomic and durable; concurrency waits are bounded. SQL locking details are deferred to implementation.
+- **Backfill existing TASK-004 drafts as version 1 without changing POST replay.** The original creation result remains its immutable version-1 response. Existing migrations are not edited; migration SQL belongs to the implementation task.
+- **Plan, do not claim, PUT `/api/applications/{id}` and GET `/api/applications/{id}/versions/{dataVersion}`.** There is no version list or AI/report history endpoint in this contract.
+
+See [versioning contract](api/application-versioning.md) and [TASK-005](tasks/TASK-005.md).

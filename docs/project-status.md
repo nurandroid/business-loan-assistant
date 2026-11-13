@@ -16,7 +16,9 @@ TASK-004 implements the approved draft API:
 - Full OpenAPI 3.1 and actual response-schema validation in Docker and CI.
 
 No editing, subsequent history, clarification, confirmation, analysis, manager
-actions, authorization, role switch, UI or OpenAI integration exists.
+actions, authorization, role switch, UI or OpenAI integration exists. TASK-005
+documents planned draft editing and immutable version reads; its endpoints are
+not implemented.
 The model and SDK remain unselected; no OpenAI key is required.
 
 ## Verification record
@@ -35,8 +37,9 @@ Independent review must target the executor's final commit.
 
 ## Constraints and next work
 
-The architect reviews TASK-004 and defines the next bounded task. Later work
-includes confirmed immutable versions, bounded clarification, analysis, manager
+TASK-005 defines the planned edit/version contract. Its implementation requires
+independent review and architect acceptance. Later work includes confirmed
+immutable versions, bounded clarification, analysis, manager
 workflow, UI, reliability/cost limits, and a validated OpenAI model/SDK choice.
 
 The target API budget is $5–10; adequacy is not guaranteed. Define call, input

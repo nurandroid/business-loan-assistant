@@ -75,7 +75,7 @@ In PowerShell use `-v "${PWD}:/workspace:ro"`. See [API verification](docs/api/v
 
 ## Project scope
 
-TASK-004 adds draft creation and reading to the TASK-001 foundation. It does not start dialogue, AI analysis or a credit decision. Editing, confirmation, manager actions, authorization, UI and OpenAI integration remain future work.
+TASK-004 implements draft creation and current-draft reading on the TASK-001 foundation. TASK-005 documents planned editing and historical-version reading; those endpoints are not implemented. The system does not start dialogue, AI analysis or a credit decision. Confirmation, manager actions, authorization, UI and OpenAI integration remain future work.
 
 ## Create and read a draft
 
@@ -105,9 +105,11 @@ All seven fields are required and non-null. Strings are stripped before blanknes
 - [Decisions](docs/decisions.md) — key decisions and their rationale.
 - [Project status](docs/project-status.md) — implemented work, verification, limits, and next steps.
 - [Application draft API behavior](docs/api/application-draft.md) — implemented create/read draft contract.
-- [OpenAPI specification](docs/api/openapi.yaml) — implemented OpenAPI 3.1.0 contract.
+- [Application draft versioning](docs/api/application-versioning.md) — planned edit and historical-version contract.
+- [OpenAPI specification](docs/api/openapi.yaml) — implemented TASK-004 and planned TASK-005 OpenAPI 3.1.0 contract.
 - [TASK-001](docs/tasks/TASK-001.md) — technical foundation task.
 - [TASK-002](docs/tasks/TASK-002.md) — documentation baseline task.
 - [TASK-003](docs/tasks/TASK-003.md) — application draft API contract task.
 
 - [TASK-004](docs/tasks/TASK-004.md) — application draft API implementation and verification.
+- [TASK-005](docs/tasks/TASK-005.md) — planned draft versioning contract and verification plan.

@@ -2,7 +2,9 @@ openapi: 3.1.0
 info:
   title: Business Loan Assistant Application Draft API
   version: 1.0.0
-  description: Initial draft creation and reading, implemented by TASK-004.
+  description: >-
+    POST and current-draft GET are implemented by TASK-004. PUT draft editing
+    and historical-version GET are planned by TASK-005 and are not implemented.
 servers:
   - url: http://localhost:8080
 paths:
@@ -29,7 +31,9 @@ paths:
               businessDescription: A new bakery preparing to begin operations. Financial details will be clarified later.
       responses:
         '201':
-          description: Draft created or same completed idempotent action replayed
+          description: >-
+            Draft created at version 1 or original same-key POST result replayed;
+            version remains 1 after later edits.
           headers:
             Location:
               required: true
@@ -65,6 +69,53 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
   /api/applications/{id}:
+    put:
+      summary: Replace an application draft
+      description: >-
+        Planned by TASK-005; not implemented yet. Replaces all seven input
+        fields. A completed retry returns its saved result; a new operation
+        checks expectedDataVersion before applying a change or no-op.
+      operationId: replaceApplicationDraft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID; malformed values return INVALID_REQUEST.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/PutIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateApplicationRequest'
+      responses:
+        '200':
+          description: Saved result of this PUT operation; replays remain stable after later edits
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDraft'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Application does not exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Idempotency conflict, operation in progress, stale version, or invalid state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
     get:
       summary: Read an application draft
       operationId: getApplicationDraft
@@ -97,6 +148,47 @@ paths:
                 fieldErrors: []
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/applications/{id}/versions/{dataVersion}:
+    get:
+      summary: Read a specific application draft version
+      description: Planned by TASK-005; not implemented yet. Returns an immutable historical snapshot.
+      operationId: getApplicationDraftVersion
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID; malformed values return INVALID_REQUEST.
+          schema:
+            type: string
+            format: uuid
+        - name: dataVersion
+          in: path
+          required: true
+          description: Positive int32 version; malformed syntax returns INVALID_REQUEST.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+            format: int32
+      responses:
+        '200':
+          description: Snapshot with original createdAt and initial DRAFT/IDLE/null state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDraft'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: >-
+            APPLICATION_NOT_FOUND if the application is absent;
+            APPLICATION_VERSION_NOT_FOUND if it exists but the version does not.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   parameters:
     IdempotencyKey:
@@ -104,6 +196,14 @@ components:
       in: header
       required: true
       description: UUID unique for application creation within this application instance; retained in PostgreSQL without automatic expiry.
+      schema:
+        type: string
+        format: uuid
+    PutIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUID scoped to editing this application; POST and other applications have separate key scopes.
       schema:
         type: string
         format: uuid
@@ -163,6 +263,62 @@ components:
             UTF-16 code units. Ordinary JSON Schema cannot fully express these
             post-normalization checks. U+0000 and unpaired UTF-16 surrogates are forbidden; valid pairs including emoji are allowed. Interior content is preserved; financial
             indicators are not required.
+    UpdateApplicationRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Full replacement. All seven fields use the same normalization and
+        validation rules as CreateApplicationRequest. Duplicate properties,
+        unknown properties and nulls are forbidden.
+      required:
+        - businessName
+        - industry
+        - businessAgeMonths
+        - requestedAmount
+        - termMonths
+        - loanPurpose
+        - businessDescription
+        - expectedDataVersion
+      properties:
+        businessName:
+          $ref: '#/components/schemas/BusinessName'
+        industry:
+          $ref: '#/components/schemas/Industry'
+        businessAgeMonths:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          format: int32
+        requestedAmount:
+          type: number
+          minimum: 300000
+          maximum: 5000000
+          multipleOf: 0.01
+          description: Same exact BigDecimal kopeck rule as create.
+        termMonths:
+          type: integer
+          minimum: 6
+          maximum: 36
+        loanPurpose:
+          $ref: '#/components/schemas/LoanPurpose'
+        businessDescription:
+          $ref: '#/components/schemas/BusinessDescription'
+        expectedDataVersion:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          format: int32
+          description: Checked for new operations, including no-ops, after completed-key replay recognition.
+    LoanPurpose:
+      type: string
+      description: >-
+        Same Java String.strip(), UTF-16 length <= 1000, U+0000 and unpaired
+        surrogate rules as CreateApplicationRequest.loanPurpose.
+    BusinessDescription:
+      type: string
+      description: >-
+        Same Java String.strip(), UTF-16 length <= 10000, U+0000 and unpaired
+        surrogate rules as CreateApplicationRequest.businessDescription.
     ApplicationDraft:
       type: object
       additionalProperties: false
@@ -187,8 +343,10 @@ components:
           format: uuid
         dataVersion:
           type: integer
-          const: 1
-          description: Business-data version, not a persistence lock version.
+          minimum: 1
+          maximum: 2147483647
+          format: int32
+          description: Positive immutable business-data snapshot version, not a persistence lock version.
         lifecycleStatus:
           type: string
           const: DRAFT
@@ -264,8 +422,11 @@ components:
             - INVALID_REQUEST
             - VALIDATION_FAILED
             - APPLICATION_NOT_FOUND
+            - APPLICATION_VERSION_NOT_FOUND
             - IDEMPOTENCY_KEY_CONFLICT
             - OPERATION_IN_PROGRESS
+            - DATA_VERSION_CONFLICT
+            - INVALID_APPLICATION_STATE
             - UNSUPPORTED_MEDIA_TYPE
             - INTERNAL_ERROR
         message:
