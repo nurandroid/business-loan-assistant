@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: business-loan-assistant
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/business_loan_assistant}
+    username: ${SPRING_DATASOURCE_USERNAME:loan_assistant}
+    password: ${SPRING_DATASOURCE_PASSWORD:local_demo_password}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+server:
+  port: 8080
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+  health:
+    db:
+      enabled: true
