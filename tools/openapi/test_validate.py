@@ -8,25 +8,42 @@ import sys
 import tempfile
 import unittest
 
-import yaml
 from jsonschema.exceptions import ValidationError
-from validate import validate_sample
+from validate import load_spec, validate_sample, validate_spec
+
+
+def json_dumps_exact(value):
+    """Serialize Decimal values as JSON number tokens, not strings or floats."""
+    if value is None or isinstance(value, (bool, int)):
+        return json.dumps(value)
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, float):
+        return json.dumps(value, allow_nan=False)
+    if isinstance(value, str):
+        return json.dumps(value)
+    if isinstance(value, list):
+        return "[" + ",".join(json_dumps_exact(item) for item in value) + "]"
+    if isinstance(value, dict):
+        return "{" + ",".join(json.dumps(key) + ":" + json_dumps_exact(item)
+                               for key, item in value.items()) + "}"
+    raise TypeError("Unsupported JSON value: " + type(value).__name__)
 
 
 class ValidatorRegressionTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.spec = yaml.safe_load(Path("docs/api/openapi.yaml").read_text(encoding="utf-8"))
+        cls.spec = load_spec(Path("docs/api/openapi.yaml"))
         cls.script = str(Path(__file__).with_name("validate.py"))
 
     def run_cli(self, spec, responses=None):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "openapi.json"
-            path.write_text(json.dumps(spec), encoding="utf-8")
+            path.write_text(json_dumps_exact(spec), encoding="utf-8")
             command = [sys.executable, self.script, "--spec", str(path)]
             if responses is not None:
                 capture = Path(directory) / "responses.json"
-                capture.write_text(json.dumps(responses), encoding="utf-8")
+                capture.write_text(json_dumps_exact(responses), encoding="utf-8")
                 command.extend(["--responses", str(capture)])
             return subprocess.run(command, capture_output=True, text=True, timeout=30)
 
@@ -40,6 +57,42 @@ class ValidatorRegressionTest(unittest.TestCase):
     def test_original_specification_passes(self):
         result = self.run_cli(self.spec)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_json_and_yaml_numbers_keep_decimal_semantics(self):
+        cases = (
+            ("openapi.json", '{"multipleOf": 0.000001}', Decimal("0.000001")),
+            ("openapi.json", '{"multipleOf": 1e-06}', Decimal("0.000001")),
+            ("openapi.json", '{"multipleOf": 0.12345678901234567890123456789}',
+             Decimal("0.12345678901234567890123456789")),
+            ("openapi.yaml", "multipleOf: 0.000001\n", Decimal("0.000001")),
+            ("openapi.yaml", "multipleOf: 1e-06\n", Decimal("0.000001")),
+            ("openapi.yaml", "multipleOf: 0.12345678901234567890123456789\n",
+             Decimal("0.12345678901234567890123456789")),
+        )
+        for name, text, expected in cases:
+            with self.subTest(name=name, text=text), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / name
+                path.write_text(text, encoding="utf-8")
+                parsed = load_spec(path)["multipleOf"]
+                self.assertIsInstance(parsed, Decimal)
+                self.assertEqual(parsed, expected)
+
+        for name, quoted in (("openapi.json", '{"multipleOf": "1e-06"}'),
+                             ("openapi.yaml", 'multipleOf: "1e-06"\n')):
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / name
+                path.write_text(quoted, encoding="utf-8")
+                self.assertEqual(load_spec(path)["multipleOf"], "1e-06")
+
+        numeric_spec = copy.deepcopy(self.spec)
+        numeric_spec["components"]["schemas"]["AiExtractionCost"]["properties"][
+            "estimatedUsd"]["multipleOf"] = Decimal("1e-06")
+        self.assertGreater(validate_spec(numeric_spec), 0)
+        string_spec = copy.deepcopy(numeric_spec)
+        string_spec["components"]["schemas"]["AiExtractionCost"]["properties"][
+            "estimatedUsd"]["multipleOf"] = "1e-06"
+        with self.assertRaisesRegex(ValueError, "Invalid Schema Object"):
+            validate_spec(string_spec)
 
     def test_invalid_component_request_type_fails_cli(self):
         self.assert_invalid_schema(lambda spec: spec["components"]["schemas"]["CreateApplicationRequest"]

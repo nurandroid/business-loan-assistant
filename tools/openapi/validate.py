@@ -4,6 +4,7 @@ from collections import Counter
 from decimal import Decimal, localcontext
 import json
 from pathlib import Path
+import re
 import unittest
 
 from jsonschema import Draft202012Validator
@@ -13,6 +14,31 @@ import yaml
 
 OAS_DIALECT = "https://spec.openapis.org/oas/3.1/dialect/base"
 JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
+
+
+class ExactSafeLoader(yaml.SafeLoader):
+    """Load YAML numbers as Decimal, including exponent-only notation."""
+
+
+def construct_decimal(loader, node):
+    value = loader.construct_scalar(node).replace("_", "")
+    return Decimal(value)
+
+
+ExactSafeLoader.add_constructor("tag:yaml.org,2002:float", construct_decimal)
+ExactSafeLoader.add_implicit_resolver(
+    "tag:yaml.org,2002:float",
+    re.compile(r"^[-+]?(?:[0-9][0-9_]*)?[eE][-+]?[0-9]+$"),
+    list("-+0123456789"),
+)
+
+
+def load_spec(path):
+    """Parse JSON/YAML specs without coercing numeric tokens through float."""
+    text = path.read_text(encoding="utf-8-sig")
+    if path.suffix.lower() == ".json":
+        return json.loads(text, parse_float=Decimal)
+    return yaml.load(text, Loader=ExactSafeLoader)
 
 
 def exact_numbers(value):
@@ -143,7 +169,7 @@ def main():
         result = unittest.TextTestRunner(verbosity=2).run(suite)
         if not result.wasSuccessful():
             raise SystemExit(1)
-    spec = yaml.safe_load(args.spec.read_text(encoding="utf-8-sig"))
+    spec = load_spec(args.spec)
     checked = validate_spec(spec)
     print(f"OpenAPI 3.1 structure and {checked} Schema Objects: VALID")
     if args.responses is None:

@@ -17,6 +17,11 @@ All checks, including negative CLI regressions, run in GitHub Actions. No global
 The isolated Python 3.12.8 image pins direct dependencies:
 `openapi-spec-validator==0.7.2`, `openapi-schema-validator==0.6.3`, `jsonschema[format]==4.23.0`, `PyYAML==6.0.2`.
 See [requirements](../../tools/openapi/requirements.txt).
+JSON specifications are decoded with `parse_float=Decimal`; YAML floating-point
+tokens, including exponent-only forms such as `1e-06`, are also loaded as
+`Decimal`. Quoted values remain strings, so schema validation rejects a string
+where a numeric keyword such as `multipleOf` is required. The validator regression
+suite covers both numeric spellings and the quoted-string case.
 Official documentation consulted:
 - [Full OpenAPI 3.1 validation](https://openapi-spec-validator.readthedocs.io/en/latest/).
 - [JSON Schema validation and explicit format checking](https://python-jsonschema.readthedocs.io/en/stable/validate/).
