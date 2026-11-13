@@ -26,6 +26,16 @@ This document records the agreed decisions and why they were chosen. Product beh
 - **Retain local PostgreSQL data in a named volume.** Ordinary restarts should preserve data; documented backup and upgrade steps are required before project completion.
 - **Test deterministic mechanics automatically and model behavior manually.** CI covers core application logic without paid APIs. Defined AI scenarios are documented and rerun after changes to model, instructions, or schema.
 
+## Development and acceptance workflow
+
+- **The architect defines requirements, contracts, and task order.** This keeps each implementation task bounded and aligned with the agreed system design.
+- **An executor implements one bounded task on its own branch and performs the required checks.** The executor reports the resulting commit and evidence; work is not implicitly merged or published.
+- **An independent reviewer reviews a specific commit SHA, its actual diff, and the checks needed for that change.** The reviewer does not modify code. If code or documentation changes after review, the review conclusion must target the new commit.
+- **One review cycle consists of review, executor corrections, and repeat review.** Allow up to three cycles. If substantial issues remain after the third cycle, return them to the architect for direction. The limit never means automatic acceptance.
+- **The architect evaluates the final reports; the user authorizes merging into `main`.** Publishing requires separate user authorization.
+
+See [TASK-002](tasks/TASK-002.md) for the documentation task and its review record.
+
 ## Open technical choices
 
 The concrete OpenAI model and Java SDK remain candidates until integration is evaluated. This is an open implementation decision; neither is part of the TASK-001 foundation. See [project status](project-status.md).
