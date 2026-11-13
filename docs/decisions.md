@@ -112,3 +112,31 @@ See [versioning contract](api/application-versioning.md) and [TASK-005](tasks/TA
   review and architect acceptance.
 
 See [AI integration](ai/integration.md) and [TASK-007](tasks/TASK-007.md).
+
+## First application-linked AI operation (TASK-008)
+
+- **Persist a narrow extraction operation per immutable draft version.** Its
+  purpose is `MONTHLY_REVENUE_EXTRACTION`; it has its own UUID and saves the
+  snapshot version, mode, status, exact result/evidence or safe error, model and
+  instruction/schema versions, timing, sends and available token counts. It is
+  technical extraction only; it changes neither draft data/version nor credit
+  verdict and does not mark an application manager-ready.
+- **Make extraction explicit and replayable.** The client supplies only the
+  requested dataVersion and a required UUID idempotency key; source text comes
+  from the saved snapshot, mode from server configuration. A completed retry is
+  recognized before current version/state checks and never calls the provider.
+  One RUNNING operation per application blocks DRAFT edits. Provider work is
+  outside short persistence transactions.
+- **Bound and recover active work.** RUNNING transitions once to SUCCEEDED or
+  FAILED. Database time defines a 60-second active lifetime; reads and new
+  launches/edits finalize expired work as `PROCESSING_INTERRUPTED`. A late
+  completion cannot overwrite a terminal state or clear a newer operation.
+- **Require an honest demo mode and durable local cost cap.** DEMO is default;
+  unsupported prepared input fails explicitly, REAL has no demo fallback. A
+  persistent PostgreSQL $5 REAL budget reserves a conservative maximum atomically
+  before network I/O, serializes different applications, and retains unknown
+  possible-send cost. Demo incurs no reservation. Full text up to 10000 UTF-16
+  units must be preserved, and the per-send reserve recalculated before rollout.
+
+See [TASK-008](tasks/TASK-008.md) and [OpenAPI](api/openapi.yaml). The API
+contract is pending implementation and independent review.

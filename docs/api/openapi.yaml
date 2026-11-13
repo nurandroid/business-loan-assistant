@@ -3,7 +3,8 @@ info:
   title: Business Loan Assistant Application Draft API
   version: 1.0.0
   description: >-
-    POST, PUT, current-draft GET and historical-version GET are implemented.
+    Draft creation/edit/read/history are implemented. Application-linked AI
+    extraction endpoints are specified by TASK-008 and await implementation.
 servers:
   - url: http://localhost:8080
 paths:
@@ -198,6 +199,137 @@ paths:
                 $ref: '#/components/schemas/ApiError'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/applications/{id}/ai-extractions:
+    post:
+      summary: Start or replay monthly revenue extraction
+      description: >-
+        TASK-008 contract; implementation is pending. Extracts only from the
+        saved snapshot identified by dataVersion. The body has no source text
+        or mode. New work requires the current DRAFT/IDLE version. Processing
+        order: validate strict JSON/types and dataVersion range first; replay a
+        completed matching idempotency key before current version/state checks;
+        for a new key, check existence/current version/state, expire stale work,
+        enforce one active operation and reserve REAL budget before commit. A
+        provider call runs outside transactions. New terminal outcomes, including
+        technical FAILED, return 201. A matching RUNNING retry returns 202 without
+        another call; completed retry returns saved 201 even after later edits.
+        Integer values outside 1..2147483647 return VALIDATION_FAILED before key
+        lookup; malformed JSON, wrong types and extra/duplicate properties return
+        INVALID_REQUEST.
+      operationId: startMonthlyRevenueExtraction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Application UUID; malformed values return INVALID_REQUEST.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/ExtractionIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartAiExtractionRequest'
+            example:
+              dataVersion: 1
+      responses:
+        '201':
+          description: >-
+            Newly created operation, or completed same-key replay. Location
+            identifies the operation. A technical failure is represented by a
+            FAILED operation and still returns 201.
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+                example: /api/applications/6f6a7890-1234-4abc-8def-0123456789ab/ai-extractions/2a81b8f5-5fc4-45b5-8e86-38ed0db9b255
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiExtractionOperation'
+        '202':
+          description: Matching operation is still RUNNING; no second provider call is made.
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiExtractionOperation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Application does not exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: APPLICATION_NOT_FOUND
+                message: Application was not found
+                fieldErrors: []
+        '409':
+          description: Idempotency conflict, operation in progress, stale version, or invalid application state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/applications/{id}/ai-extractions/{operationId}:
+    get:
+      summary: Read an AI extraction operation
+      description: >-
+        TASK-008 contract; implementation is pending. Returns current persisted
+        state and never invokes the model. An expired RUNNING operation is first
+        finalized as FAILED with PROCESSING_INTERRUPTED using database time;
+        active lifetime is 60 seconds. A terminal result is immutable.
+      operationId: getAiExtractionOperation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Application UUID; malformed values return INVALID_REQUEST.
+          schema:
+            type: string
+            format: uuid
+        - name: operationId
+          in: path
+          required: true
+          description: Operation UUID; malformed values return INVALID_REQUEST.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Current operation representation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiExtractionOperation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Application is absent, or operation is absent/not owned by this application
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: AI_EXTRACTION_NOT_FOUND
+                message: AI extraction operation was not found
+                fieldErrors: []
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   parameters:
     IdempotencyKey:
@@ -213,6 +345,14 @@ components:
       in: header
       required: true
       description: UUID scoped to editing this application; POST and other applications have separate key scopes.
+      schema:
+        type: string
+        format: uuid
+    ExtractionIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUID scoped to starting extraction for this application; distinct applications have separate scopes.
       schema:
         type: string
         format: uuid
@@ -328,6 +468,240 @@ components:
             operation recognition, and only for a new operation. Thus an
             out-of-range value fails even on a used key, while a valid completed
             retry replays its saved result after later version changes.
+    StartAiExtractionRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Strict body. Duplicate properties, unknown properties, null, malformed
+        JSON and a non-integer dataVersion are INVALID_REQUEST. Integer values
+        outside the documented range return VALIDATION_FAILED before key lookup.
+        Source text is read from the immutable server-side application snapshot;
+        operation mode is server configuration and cannot be supplied here.
+      required: [dataVersion]
+      properties:
+        dataVersion:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          format: int32
+          description: Positive int32 version; range validation precedes idempotency recognition.
+    AiExtractionOperation:
+      type: object
+      additionalProperties: false
+      required:
+        - operationId
+        - applicationId
+        - dataVersion
+        - purpose
+        - mode
+        - status
+        - createdAt
+        - completedAt
+        - durationMillis
+        - result
+        - error
+        - metadata
+        - cost
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        dataVersion:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          format: int32
+        purpose:
+          type: string
+          const: MONTHLY_REVENUE_EXTRACTION
+        mode:
+          type: string
+          enum: [DEMO, REAL]
+          description: Selected by server configuration; saved in history.
+        status:
+          type: string
+          enum: [RUNNING, SUCCEEDED, FAILED]
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: [string, 'null']
+          format: date-time
+        durationMillis:
+          type: [integer, 'null']
+          minimum: 0
+          description: Elapsed operation time when known.
+        result:
+          oneOf:
+            - $ref: '#/components/schemas/MonthlyRevenueExtractionResult'
+            - type: 'null'
+        error:
+          oneOf:
+            - $ref: '#/components/schemas/AiExtractionError'
+            - type: 'null'
+        metadata:
+          $ref: '#/components/schemas/AiExtractionMetadata'
+        cost:
+          $ref: '#/components/schemas/AiExtractionCost'
+      description: >-
+        RUNNING has null result/error and incomplete metadata. SUCCEEDED has a
+        result and null error. FAILED has null result and a safe error. Terminal
+        state and payload never change. Provider secrets, raw HTTP data, exception
+        details and stack traces are never exposed.
+      allOf:
+        - if:
+            properties:
+              status:
+                const: RUNNING
+          then:
+            properties:
+              result:
+                type: 'null'
+              error:
+                type: 'null'
+              completedAt:
+                type: 'null'
+        - if:
+            properties:
+              status:
+                const: SUCCEEDED
+          then:
+            properties:
+              result:
+                $ref: '#/components/schemas/MonthlyRevenueExtractionResult'
+              error:
+                type: 'null'
+              completedAt:
+                type: string
+        - if:
+            properties:
+              status:
+                const: FAILED
+          then:
+            properties:
+              result:
+                type: 'null'
+              error:
+                $ref: '#/components/schemas/AiExtractionError'
+              completedAt:
+                type: string
+    MonthlyRevenueExtractionResult:
+      type: object
+      additionalProperties: false
+      required: [monthlyRevenueRub, evidence]
+      oneOf:
+        - properties:
+            monthlyRevenueRub:
+              type: 'null'
+            evidence:
+              type: 'null'
+        - properties:
+            monthlyRevenueRub:
+              type: number
+            evidence:
+              type: string
+              minLength: 1
+      properties:
+        monthlyRevenueRub:
+          type: [number, 'null']
+          minimum: 0
+          multipleOf: 0.01
+          description: >-
+            Exact RUB BigDecimal, nonnegative and a whole number of kopecks;
+            no binary floating point or rounding. Null is unknown/ambiguous,
+            not zero. Server verifies stripTrailingZeros().scale() <= 2.
+        evidence:
+          type: [string, 'null']
+          description: >-
+            Required nonblank verbatim continuous substring of the saved
+            businessDescription when amount is present; null together with
+            amount when revenue is unknown/ambiguous. Presence proves provenance
+            mechanically, not semantic correctness.
+    AiExtractionError:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - CONFIGURATION
+            - REFUSAL
+            - INCOMPLETE
+            - INVALID_RESPONSE
+            - AUTHENTICATION_PERMISSION
+            - RATE_LIMIT
+            - TIMEOUT_CONNECTION
+            - PROVIDER
+            - DEMO_UNSUPPORTED_INPUT
+            - BUDGET_EXHAUSTED
+            - PROCESSING_INTERRUPTED
+        message:
+          type: string
+          description: Stable safe summary; no credentials, provider payload, or stack trace.
+    AiExtractionMetadata:
+      type: object
+      additionalProperties: false
+      required:
+        - model
+        - instructionVersion
+        - schemaVersion
+        - sends
+        - inputTokens
+        - outputTokens
+      properties:
+        model:
+          type: [string, 'null']
+        instructionVersion:
+          type: [string, 'null']
+        schemaVersion:
+          type: [string, 'null']
+        sends:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 2
+        inputTokens:
+          type: [integer, 'null']
+          minimum: 0
+          description: Null means unavailable, not zero.
+        outputTokens:
+          type: [integer, 'null']
+          minimum: 0
+          description: Null means unavailable, not zero.
+    AiExtractionCost:
+      type: object
+      additionalProperties: false
+      required: [accountingStatus, reservedUsd, estimatedUsd, pricingVersion, inputUsdPerMillion, outputUsdPerMillion]
+      properties:
+        accountingStatus:
+          type: string
+          enum: [NOT_APPLICABLE, RESERVED, SETTLED, UNKNOWN]
+          description: DEMO is NOT_APPLICABLE; unknown possible-send cost remains accounted, never zero.
+        reservedUsd:
+          type: [number, 'null']
+          minimum: 0
+          multipleOf: 0.000001
+        estimatedUsd:
+          type: [number, 'null']
+          minimum: 0
+          multipleOf: 0.000001
+          description: Token-based estimate, not a provider invoice.
+        pricingVersion:
+          type: [string, 'null']
+          description: Version of the locally configured price schedule pinned to this operation.
+        inputUsdPerMillion:
+          type: [number, 'null']
+          minimum: 0
+          multipleOf: 0.000001
+          description: Rate pinned for this operation; null for DEMO or unavailable.
+        outputUsdPerMillion:
+          type: [number, 'null']
+          minimum: 0
+          multipleOf: 0.000001
+          description: Rate pinned for this operation; null for DEMO or unavailable.
     LoanPurpose:
       type: string
       description: >-
@@ -371,7 +745,8 @@ components:
           const: DRAFT
         aiStatus:
           type: string
-          const: IDLE
+          enum: [IDLE, RUNNING]
+          description: Current draft may be RUNNING during extraction; immutable historical snapshot responses always show IDLE.
         aiVerdict:
           type: [string, 'null']
           const: null
@@ -446,6 +821,7 @@ components:
             - OPERATION_IN_PROGRESS
             - DATA_VERSION_CONFLICT
             - INVALID_APPLICATION_STATE
+            - AI_EXTRACTION_NOT_FOUND
             - UNSUPPORTED_MEDIA_TYPE
             - INTERNAL_ERROR
         message:

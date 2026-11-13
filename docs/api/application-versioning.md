@@ -138,4 +138,16 @@ TASK-006 automated tests verify:
 
 The current GET and POST retain TASK-004 semantics with durable version-1 POST replay.
 
+## Application-linked extraction (TASK-008 contract)
+
+TASK-008 adds a documentation-only contract for explicit extraction from the
+current immutable version. The client supplies that version and an
+application-scoped idempotency key; input text comes from the stored snapshot.
+A completed retry replays before current-version/state checks. While a new
+operation is RUNNING, the current draft reports `aiStatus=RUNNING` and the
+existing DRAFT/IDLE edit precondition blocks PUT. The operation result is stored
+apart from snapshots; historical versions and saved POST/PUT results retain
+their original content and state. See [TASK-008](../tasks/TASK-008.md) and the
+[OpenAPI contract](openapi.yaml). No implementation is included here.
+
 See [architecture](../architecture.md) for storage/lock details and [verification](verification.md) for executable checks.

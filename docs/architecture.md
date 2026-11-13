@@ -99,3 +99,16 @@ Structured Outputs. There are at most two send attempts and a shared 25s
 network operation budget. No persistence or application state is involved.
 A positive real smoke was reported by the user on 2026-11-13; the executor did
 not independently verify it. See [integration](ai/integration.md).
+
+## Application-linked extraction contract (TASK-008)
+
+The documentation-only TASK-008 contract adds POST and GET paths for a
+`MONTHLY_REVENUE_EXTRACTION` operation linked to an immutable application
+version. It defines durable scoped idempotency, one active operation per draft,
+short transaction boundaries around a provider call outside transactions,
+server-selected DEMO/REAL mode, a 60-second database-time active lifetime,
+terminal recovery, and persistent atomic REAL budget reservation. OpenAPI records
+that the current draft may show `aiStatus=RUNNING`; historical snapshots remain
+IDLE. This contract is not yet implemented and adds no Spring bean, endpoint,
+table, or migration. See [TASK-008](tasks/TASK-008.md) and
+[operation contract](ai/integration.md).
