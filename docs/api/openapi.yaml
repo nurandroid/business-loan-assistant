@@ -73,12 +73,18 @@ paths:
       summary: Replace an application draft
       description: >-
         Planned by TASK-005; not implemented yet. Replaces all seven input
-        fields. A completed retry returns its saved result; a new operation
-        checks expectedDataVersion before applying a change or no-op. A valid
-        JSON integer outside its inclusive 1..2147483647 range returns
-        VALIDATION_FAILED on expectedDataVersion, including int32 overflow;
-        malformed JSON and a wrong field type remain INVALID_REQUEST. Other
-        field behavior is unchanged from TASK-004.
+        fields. Processing order: (1) parse JSON and validate structure and
+        types; (2) normalize and validate all fields, including the
+        expectedDataVersion 1..2147483647 range; (3) recognize the key and
+        return a completed matching result, content conflict, or in-progress
+        conflict; (4) only for a new operation, check application state and
+        compare expectedDataVersion with current dataVersion; (5) atomically
+        save the operation result. Thus an out-of-range integer, including
+        int32 overflow, returns VALIDATION_FAILED before completed-key lookup,
+        while a completed retry with an allowed expectedDataVersion replays its
+        saved response even after the current version changes. Malformed JSON
+        and a wrong field type remain INVALID_REQUEST. Other field behavior is
+        unchanged from TASK-004.
       operationId: replaceApplicationDraft
       parameters:
         - name: id
@@ -318,8 +324,11 @@ components:
             fieldErrors for expectedDataVersion. Parse the numeric value before
             range checking so int32 overflow is not reported as INVALID_REQUEST.
             Malformed JSON and a wrong JSON type remain INVALID_REQUEST.
-            Range validation occurs for new operations including no-ops, after
-            completed-key replay recognition.
+            Range validation occurs before completed-key replay recognition.
+            Current state and dataVersion comparison occur only after completed
+            operation recognition, and only for a new operation. Thus an
+            out-of-range value fails even on a used key, while a valid completed
+            retry replays its saved result after later version changes.
     LoanPurpose:
       type: string
       description: >-

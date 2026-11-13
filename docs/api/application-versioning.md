@@ -47,19 +47,35 @@ content change returns the newly saved version. `createdAt` does not change.
 
 The UUID key is scoped to an edit operation on one application. A UUID used by
 POST or by a PUT for another application identifies a different operation.
-After syntactic and field validation, the service first recognizes a completed
-same-key operation. A matching normalized body, including its expected
-version, replays the exact saved response, even if later edits have advanced
-the application. The same key with a different normalized body or
-`expectedDataVersion` returns `409 IDEMPOTENCY_KEY_CONFLICT`. An unfinished
-same-key operation returns `409 OPERATION_IN_PROGRESS`.
+PUT processing follows this order:
 
-For a new operation, the expected version is checked before reserving its key
-or applying even a no-op. A stale token returns `409 DATA_VERSION_CONFLICT`
-without changing data or reserving the key. Thus two different keys changing
-the same expected version cannot lose an update or create duplicate next
-versions: after the first change succeeds, the other is stale. If the first is
-a no-op, the version remains current and the other can still apply.
+1. Parse JSON and validate its structure and field types. Malformed JSON and a
+   wrong `expectedDataVersion` type return `400 INVALID_REQUEST`.
+2. Normalize fields and perform all field validation, including checking
+   `expectedDataVersion` is an integer in the inclusive range
+   1–2,147,483,647. Range failures return `400 VALIDATION_FAILED` on that
+   field. This check occurs before looking up the idempotency key.
+3. Recognize the operation by `Idempotency-Key`: return a completed matching
+   result, report a content conflict, or report an unfinished operation.
+4. For a new operation only, check the application's current state and compare
+   `expectedDataVersion` with its current `dataVersion`.
+5. Atomically save the operation result, applying a new snapshot only when
+   normalized content changed.
+
+Consequently, `expectedDataVersion: 2147483648` returns
+`400 VALIDATION_FAILED` even when its key was used by a completed operation.
+A completed retry with a valid `expectedDataVersion` returns its saved result
+even if the current version has changed since the operation completed. The
+same key with a different normalized body or expected version returns `409
+IDEMPOTENCY_KEY_CONFLICT`; an unfinished same-key operation returns `409
+OPERATION_IN_PROGRESS`.
+
+For a new operation, a stale version returns `409 DATA_VERSION_CONFLICT`
+without changing data or reserving the key. This check applies even to a
+no-op. Thus two different keys changing the same expected version cannot lose
+an update or create duplicate next versions: after the first change succeeds,
+the other is stale. If the first is a no-op, the version remains current and
+the other can still apply.
 
 An edit outside DRAFT / IDLE returns `409 INVALID_APPLICATION_STATE`. A
 missing application returns `404 APPLICATION_NOT_FOUND`. Input and key errors
@@ -111,6 +127,10 @@ The implementation task must verify:
   request proceeds to `DATA_VERSION_CONFLICT`; when current, it proceeds to
   apply or no-op successfully. Also verify malformed JSON and a wrong JSON type
   return `INVALID_REQUEST`.
+- A completed operation key with `expectedDataVersion: 2147483648` still returns
+  `400 VALIDATION_FAILED` before completed-key lookup.
+- A completed retry with an in-range `expectedDataVersion` returns its saved
+  response after another operation has advanced the current version.
 - Existing TASK-004 field validation, normalization, and errors remain
   unchanged while the expected-version range is checked.
 - Same-key/different-body conflict; rollback/failure leaves no partial version or stuck key; outcomes survive restart.
