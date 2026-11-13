@@ -25,5 +25,5 @@ jobs:
 
       - name: Build isolated OpenAPI 3.1 validator
         run: docker build -t loan-assistant-openapi-validator tools/openapi
-      - name: Validate specification and actual HTTP response schemas
-        run: docker run --rm -v "${{ github.workspace }}:/workspace:ro" loan-assistant-openapi-validator --responses target/http-contract-samples.json
+      - name: Validate specification, HTTP responses and negative regressions
+        run: docker run --rm -v "${{ github.workspace }}:/workspace:ro" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json

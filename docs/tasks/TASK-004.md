@@ -94,3 +94,85 @@ The updated GitHub Actions job has not run remotely because this branch has not
 been published. Independent review and the architect's acceptance are pending.
 Use the resulting executor commit SHA for review; merging and publishing require
 separate user authorization.
+
+
+## Review corrections — TASK-004-FIX-1 (2026-11-13)
+
+Starting commit: `3d4b9315abbb2434c8e2642b14403e0d05ef97b4`.
+The branch was `task/004-application-draft-api` and its tree was clean.
+Corrections are a separate descendant commit, without history rewriting, merge
+or publication. The exact resulting SHA is in the executor's final report.
+
+### P2: Lossless string persistence
+
+All seven fields retain their strict JSON type rules. The contract has four
+string fields (businessName, industry, loanPurpose, businessDescription).
+Each now rejects U+0000 and unpaired high/low UTF-16 surrogates before the service
+transaction and JDBC, returning 400 VALIDATION_FAILED with the affected field.
+Valid surrogate pairs remain allowed. Malformed JSON escapes still produce
+400 INVALID_REQUEST. No interior replacement/removal, Unicode normalization or
+general control-character ban was introduced.
+
+Real HTTP regressions cover all four fields, NUL, isolated high and low
+surrogates at interior/boundary positions, consecutive high surrogates, a valid
+emoji pair, equivalent replay and preservation of other controls/decomposed
+Unicode. Every rejected value leaves draft and key counts unchanged, and a
+correct request reuses its key successfully. The text contract and OpenAPI
+descriptions record the architect-approved input clarification.
+
+### P2: Schema Object validation
+
+The previous structural OpenAPI check missed some malformed nested schemas.
+It remains in place, supplemented with OAS31Validator.check_schema at actual
+OpenAPI schema roots, recursively validating nested schema keywords. Roots
+include component schemas and inline schemas in request/response content,
+parameters, headers/encodings, callbacks, path items and webhooks. Example,
+default, const and extension payloads are not treated as schemas.
+
+The default dialect is OAS 3.1 (Draft 2020-12 plus OAS annotations); explicit
+Draft 2020-12 roots are supported, and other root dialects fail explicitly.
+The newly direct dependency openapi-schema-validator is pinned to 0.6.3.
+CLI regressions mutate temporary copies, proving rejection of invalid component
+types, nested component schemas, inline request and inline response schemas.
+The original spec and data-shaped examples pass. Errors return nonzero;
+CI invokes these regressions via --self-test.
+
+### P2: Lossless response capture
+
+The shared Java capture helper now stores the original body as a JSON string,
+without reading numeric tokens into a DoubleNode. Python parses that raw body
+with Decimal and checks schemas using sufficient local arithmetic precision.
+A Java regression exports a real 300000.01 response and a test-only copy with
+300000.000000000001 through the same capture/export path. Python confirms both
+exact values, accepts the first, and rejects the second on multipleOf, including
+through the CLI. The production API and BigDecimal amount path are unchanged.
+
+### Correction verification
+
+| Command | Local result |
+| --- | --- |
+| `.\mvnw.cmd -B clean verify` with verified Corretto 21.0.13 and PostgreSQL 17.12 Testcontainers | BUILD SUCCESS; 10 test methods, 0 failures/errors/skips, including TASK-001 |
+| `docker build -t loan-assistant-openapi-validator tools/openapi` | Passed; isolated Python environment |
+| `docker run --rm -v "D:\IdeaProject\business-loan-assistant:/workspace:ro" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json` | 7 unittest regressions passed; structure and 17 Schema Object roots VALID; 153 actual responses VALID |
+| `git diff --check` | Passed |
+| Diff of transaction service/repository, JSON production parsing, migrations, Dockerfile and compose.yaml against the starting commit | Unchanged |
+
+Response statuses: 200 × 1, 201 × 60, 400 × 86, 404 × 1, 409 × 2,
+415 × 1, 500 × 2. The separate precision fixture contains test data and is
+not included among the 153 actual HTTP responses.
+
+Changed files:
+- `src/main/java/com/nurlan/loanassistant/application/ApplicationRequestValidator.java`
+- `src/test/java/com/nurlan/loanassistant/ApplicationDraftHttpIntegrationTest.java`
+- `tools/openapi/validate.py` and new `tools/openapi/test_validate.py`
+- `tools/openapi/requirements.txt` and `tools/openapi/Dockerfile`
+- `.github/workflows/verify.yml`
+- `docs/api/application-draft.md`, `docs/api/openapi.yaml`,
+  `docs/api/verification.md`, `docs/tasks/TASK-004.md` and `README.md`
+
+The coordination mechanism and database schema were preserved, including V1.
+No new migration was needed. Compose persistence and the independent
+two-instance experiment were not repeated, as allowed by the correction task;
+their implementation/configuration did not change. Remote GitHub Actions has
+not run because no publication was requested. Repeat independent review must
+target the new correction commit. Scope remains initial drafts only.

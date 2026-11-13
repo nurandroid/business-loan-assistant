@@ -33,9 +33,26 @@ public class ApplicationRequestValidator {
         String normalized = value == null ? null : value.strip();
         if (normalized == null || normalized.isEmpty())
             errors.add(new ApiError.FieldError(field, "must not be blank"));
+        else if (!isLosslesslyStorable(normalized))
+            errors.add(new ApiError.FieldError(field, "must not contain U+0000 or unpaired UTF-16 surrogates"));
         else if (normalized.length() > limit)
             errors.add(new ApiError.FieldError(field, "must contain at most " + limit + " UTF-16 code units"));
         return normalized;
+    }
+
+    private boolean isLosslesslyStorable(String value) {
+        for (int index = 0; index < value.length(); index++) {
+            char current = value.charAt(index);
+            if (current == 0) return false;
+            if (Character.isHighSurrogate(current)) {
+                if (index + 1 >= value.length() || !Character.isLowSurrogate(value.charAt(index + 1)))
+                    return false;
+                index++;
+            } else if (Character.isLowSurrogate(current)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void range(Integer value, String field, int min, int max, List<ApiError.FieldError> errors) {

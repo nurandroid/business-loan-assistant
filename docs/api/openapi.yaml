@@ -116,7 +116,7 @@ components:
         property names are rejected during parsing; JSON Schema's
         additionalProperties does not detect duplicate names. String blankness
         and post-strip length are checked by the server as documented on each
-        string property.
+        string property. All four string fields forbid U+0000 and unpaired UTF-16 surrogates; valid surrogate pairs are allowed. These checks return VALIDATION_FAILED before persistence without replacing internal characters or applying Unicode normalization.
       required:
         - businessName
         - industry
@@ -154,14 +154,14 @@ components:
             Server applies Java String.strip() (Character.isWhitespace edge
             trimming), then checks non-emptiness and String.length() <= 1000
             UTF-16 code units. Ordinary JSON Schema cannot fully express these
-            post-normalization checks. Interior content is preserved.
+            post-normalization checks. U+0000 and unpaired UTF-16 surrogates are forbidden; valid pairs including emoji are allowed. Interior content is preserved.
         businessDescription:
           type: string
           description: >-
             Server applies Java String.strip() (Character.isWhitespace edge
             trimming), then checks non-emptiness and String.length() <= 10000
             UTF-16 code units. Ordinary JSON Schema cannot fully express these
-            post-normalization checks. Interior content is preserved; financial
+            post-normalization checks. U+0000 and unpaired UTF-16 surrogates are forbidden; valid pairs including emoji are allowed. Interior content is preserved; financial
             indicators are not required.
     ApplicationDraft:
       type: object
@@ -222,10 +222,10 @@ components:
           maximum: 36
         loanPurpose:
           type: string
-          description: Normalized by Java String.strip(); server requires non-empty and String.length() <= 1000 UTF-16 code units.
+          description: Normalized by Java String.strip(); server requires non-empty and String.length() <= 1000 UTF-16 code units. U+0000 and unpaired UTF-16 surrogates are forbidden; valid pairs are allowed.
         businessDescription:
           type: string
-          description: Normalized by Java String.strip(); server requires non-empty and String.length() <= 10000 UTF-16 code units.
+          description: Normalized by Java String.strip(); server requires non-empty and String.length() <= 10000 UTF-16 code units. U+0000 and unpaired UTF-16 surrogates are forbidden; valid pairs are allowed.
         createdAt:
           type: string
           format: date-time
@@ -236,14 +236,14 @@ components:
         Server applies Java String.strip() (Character.isWhitespace edge
         trimming), then checks non-emptiness and String.length() <= 200 UTF-16
         code units. Ordinary JSON Schema cannot fully express these
-        post-normalization checks. Interior content is preserved.
+        post-normalization checks. U+0000 and unpaired UTF-16 surrogates are forbidden; valid pairs including emoji are allowed. Interior content is preserved.
     Industry:
       type: string
       description: >-
         Server applies Java String.strip() (Character.isWhitespace edge
         trimming), then checks non-emptiness and String.length() <= 200 UTF-16
         code units. Ordinary JSON Schema cannot fully express these
-        post-normalization checks. Interior content is preserved.
+        post-normalization checks. U+0000 and unpaired UTF-16 surrogates are forbidden; valid pairs including emoji are allowed. Interior content is preserved.
     FieldError:
       type: object
       additionalProperties: false

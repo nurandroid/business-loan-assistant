@@ -71,13 +71,20 @@ class ApplicationDraftHttpIntegrationTest {
         for (String key : keys) builder.header("Idempotency-Key", key);
         builder.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
         HttpResponse<String> response = client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-        ObjectNode sample = JSON.createObjectNode();
-        sample.put("method", method.toLowerCase()).put("path", path).put("status", response.statusCode());
-        sample.put("contentType", response.headers().firstValue("content-type").orElse(""));
-        sample.put("location", response.headers().firstValue("location").orElse(""));
-        sample.set("body", JSON.readTree(response.body()));
-        SAMPLES.add(sample);
+        SAMPLES.add(capture(method.toLowerCase(), path, response.statusCode(),
+                response.headers().firstValue("content-type").orElse(""),
+                response.headers().firstValue("location").orElse(""), response.body()));
         return response;
+    }
+
+    private static ObjectNode capture(String method, String path, int status,
+            String contentType, String location, String rawBody) {
+        ObjectNode sample = JSON.createObjectNode();
+        sample.put("method", method).put("path", path).put("status", status);
+        sample.put("contentType", contentType);
+        sample.put("location", location);
+        sample.put("body", rawBody);
+        return sample;
     }
 
     private HttpResponse<String> post(String body, String... keys) throws Exception {
@@ -200,6 +207,59 @@ class ApplicationDraftHttpIntegrationTest {
         error(send("GET", "/api/applications/not-a-uuid", null, null), 400, "INVALID_REQUEST");
         error(send("GET", "/api/applications/1-1-1-1-1", null, null), 400, "INVALID_REQUEST");
         error(send("GET", "/api/applications/" + UUID.randomUUID(), null, null), 404, "APPLICATION_NOT_FOUND");
+    }
+
+    @Test
+    void rejectsUnstorableStringsBeforePersistenceAndAllowsKeyReuse() throws Exception {
+        for (String field : List.of("businessName", "industry", "loanPurpose", "businessDescription")) {
+            for (String escaped : List.of("A\\u0000B", "A\\uD800B", "A\\uDC00B",
+                    "A\\uD800", "\\uDC00A", "\\uD800\\uD800")) {
+                String key = UUID.randomUUID().toString();
+                int applications = count("application_drafts");
+                int keys = count("application_creation_keys");
+                // Keep invalid UTF-16 escaped on the wire to avoid client-side replacement.
+                String invalid = request().put(field, "WIRE_VALUE").toString().replace("WIRE_VALUE", escaped);
+                HttpResponse<String> rejected = post(invalid, key);
+                error(rejected, 400, "VALIDATION_FAILED");
+                assertThat(body(rejected).path("fieldErrors").findValuesAsText("field")).contains(field);
+                assertThat(count("application_drafts")).isEqualTo(applications);
+                assertThat(count("application_creation_keys")).isEqualTo(keys);
+                HttpResponse<String> corrected = post(request().toString(), key);
+                assertThat(corrected.statusCode()).isEqualTo(201);
+                assertThat(count("application_drafts")).isEqualTo(applications + 1);
+                assertThat(count("application_creation_keys")).isEqualTo(keys + 1);
+            }
+            String key = UUID.randomUUID().toString();
+            String paired = request().put(field, "WIRE_VALUE").toString()
+                    .replace("WIRE_VALUE", "A\\uD83D\\uDE00B");
+            HttpResponse<String> saved = post(paired, key);
+            assertThat(saved.statusCode()).isEqualTo(201);
+            assertThat(body(saved).path(field).asText()).isEqualTo("A\uD83D\uDE00B");
+            assertThat(body(post(paired, key))).isEqualTo(body(saved));
+            // Other controls and decomposed Unicode remain unchanged.
+            String preserved = "A\tB\nC\u0001e\u0301";
+            HttpResponse<String> controls = create(request().put(field, preserved));
+            assertThat(controls.statusCode()).isEqualTo(201);
+            assertThat(body(controls).path(field).asText()).isEqualTo(preserved);
+        }
+        String malformed = request().toString().replace("North Star Bakery", "A\\uD80XB");
+        error(post(malformed, UUID.randomUUID().toString()), 400, "INVALID_REQUEST");
+    }
+
+    @Test
+    void exportsPrecisionRegressionThroughTheActualCapturePath() throws Exception {
+        HttpResponse<String> response = create(request().put("requestedAmount", new java.math.BigDecimal("300000.01")));
+        assertThat(response.statusCode()).isEqualTo(201);
+        String valid = response.body();
+        assertThat(valid).contains("300000.01");
+        String invalid = valid.replace("300000.01", "300000.000000000001");
+        String location = response.headers().firstValue("location").orElseThrow();
+        ObjectNode good = capture("post", "/api/applications", 201, "application/json", location, valid);
+        ObjectNode bad = capture("post", "/api/applications", 201, "application/json", location, invalid);
+        assertThat(bad.path("body").textValue()).contains("300000.000000000001");
+        Files.createDirectories(Path.of("target"));
+        JSON.writerWithDefaultPrettyPrinter().writeValue(
+                Path.of("target/precision-regression-samples.json").toFile(), List.of(good, bad));
     }
 
     @Test

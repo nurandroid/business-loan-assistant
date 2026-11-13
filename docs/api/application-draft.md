@@ -26,6 +26,20 @@ All request fields are required:
 
 The server normalizes strings with Java `String.strip()`, which removes leading and trailing characters recognized by `Character.isWhitespace`. It preserves interior text and does not promise to remove every character that may look like whitespace. After normalization, the server checks non-emptiness and length with Java `String.length()`, in UTF-16 code units. Thus a supplementary character such as an emoji counts as two units. These are server-side checks; ordinary JSON Schema string length constraints cannot fully express validation after this normalization. The input OpenAPI schemas therefore do not set `minLength` or `maxLength` for these strings. `businessDescription` need not contain financial indicators. Their absence is not a validation error. Business age and purpose are not automatic Java rejection rules; age zero is valid for draft creation.
 
+All four string fields (`businessName`, `industry`, `loanPurpose`, and
+`businessDescription`) must contain neither U+0000 nor unpaired UTF-16
+surrogates. A high surrogate must be immediately followed by a low surrogate;
+a low surrogate cannot occur alone. Valid pairs, including emoji, are allowed.
+These checks reject input before the service transaction and JDBC, returning
+`400 VALIDATION_FAILED` with the affected field in `fieldErrors`. The key is
+not reserved and can be reused with valid data. If the parser rejects malformed
+JSON (for example, an invalid Unicode escape), the result remains
+`400 INVALID_REQUEST`.
+
+This architect-approved input clarification does not change `String.strip()`
+normalization. No internal character is replaced or removed, no Unicode
+normalization is applied, and other control characters are not generally banned.
+
 The request amount is a JSON number (not a quoted string), parsed directly as Java `BigDecimal` without an intermediate `double`. The server checks `stripTrailingZeros().scale() <= 2`, with no silent rounding. This is equivalent to requiring the numeric value to be a multiple of one kopeck: `300000`, `300000.00`, and `300000.000` are valid and equivalent for idempotency; `300000.001` is rejected. OpenAPI `multipleOf: 0.01` expresses this numeric constraint; the count of printed trailing zeroes is not limited.
 
 On success, return `201 Created`, `Location: /api/applications/{id}`, and the persisted representation shown below. The response has `dataVersion: 1`, `lifecycleStatus: DRAFT`, `aiStatus: IDLE`, `aiVerdict: null`, `currency: RUB`, and a UTC RFC 3339 `createdAt`. `dataVersion` is a business-data version, not a JPA optimistic-lock version; this task does not specify later versioning behavior.
