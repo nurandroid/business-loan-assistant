@@ -133,7 +133,11 @@ def validate_spec(spec):
 
 def validate_sample(spec, sample):
     path = sample["path"]
-    if "/versions/" in path:
+    if "/ai-extractions/" in path:
+        path = "/api/applications/{id}/ai-extractions/{operationId}"
+    elif path.endswith("/ai-extractions"):
+        path = "/api/applications/{id}/ai-extractions"
+    elif "/versions/" in path:
         path = "/api/applications/{id}/versions/{dataVersion}"
     elif path.startswith("/api/applications/"):
         path = "/api/applications/{id}"
@@ -154,14 +158,18 @@ def validate_sample(spec, sample):
         # Avoid context rounding even for a synthetic response with many digits.
         context.prec = max(28, len(raw_body))
         validator.validate(body)
-    if sample["status"] == 201:
-        assert sample["location"] == "/api/applications/" + body["id"]
+    if sample["status"] in (201, 202):
+        if "operationId" in body:
+            expected = "/api/applications/" + body["applicationId"] + "/ai-extractions/" + body["operationId"]
+        else:
+            expected = "/api/applications/" + body["id"]
+        assert sample["location"] == expected
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--spec", type=Path, default=Path("docs/api/openapi.yaml"))
-    parser.add_argument("--responses", type=Path)
+    parser.add_argument("--responses", type=Path, action="append")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
@@ -174,7 +182,8 @@ def main():
     print(f"OpenAPI 3.1 structure and {checked} Schema Objects: VALID")
     if args.responses is None:
         return
-    samples = json.loads(args.responses.read_text(encoding="utf-8"))
+    samples = [sample for path in args.responses
+               for sample in json.loads(path.read_text(encoding="utf-8"))]
     assert samples, "No captured HTTP responses"
     counts = Counter()
     operations = Counter()

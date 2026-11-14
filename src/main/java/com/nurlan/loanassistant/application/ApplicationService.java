@@ -1,5 +1,6 @@
 package com.nurlan.loanassistant.application;
 
+import com.nurlan.loanassistant.ai.AiExtractionService;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -9,7 +10,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ApplicationService {
     private final ApplicationRepository repository;
-    public ApplicationService(ApplicationRepository repository) { this.repository = repository; }
+    private final AiExtractionService extractions;
+    public ApplicationService(ApplicationRepository repository, AiExtractionService extractions) {
+        this.repository = repository;
+        this.extractions = extractions;
+    }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ApplicationDraft create(UUID key, CreateApplicationRequest normalized) {
@@ -42,6 +47,8 @@ public class ApplicationService {
         }
         ApplicationDraft current = repository.lock(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
                 "APPLICATION_NOT_FOUND", "Application was not found"));
+        extractions.recoverLocked(id);
+        current = repository.find(id).orElseThrow();
         if (!"DRAFT".equals(current.lifecycleStatus()) || !"IDLE".equals(current.aiStatus()))
             throw new ApiException(HttpStatus.CONFLICT, "INVALID_APPLICATION_STATE", "Application cannot be edited");
         if (expected != current.dataVersion())

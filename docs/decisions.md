@@ -156,4 +156,18 @@ See [AI integration](ai/integration.md) and [TASK-007](tasks/TASK-007.md).
   stored responses or immutable snapshots.
 
 See [TASK-008](tasks/TASK-008.md) and [OpenAPI](api/openapi.yaml). The API
-contract is pending implementation and independent review.
+implementation awaits independent review.
+
+# TASK-009 operational choices
+
+- Keep extraction narrow: V4 stores one operation per UUID key and an immutable
+  snapshot reference. PostgreSQL's partial unique index permits at most one
+  RUNNING extraction per application. There is no generic job framework.
+- Commit reservation before provider I/O. Short transactions take the
+  application row, then the singleton budget row, then conditionally update the
+  operation. A three-second transaction-local lock timeout bounds waiting.
+- Reserve $0.604608 for REAL from the pinned model's full 400,000-token context
+  ceiling and two 512-output-token sends at standard $0.75/$4.50 rates. This
+  deliberately overestimates ordinary 10,000-unit descriptions. Retain all
+  possible-send uncertainty as UNKNOWN; settle only complete single-send usage
+  or a proven zero-send failure. Never rewrite historical limit or pricing.

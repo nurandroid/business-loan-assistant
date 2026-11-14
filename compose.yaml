@@ -23,6 +23,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-business_loan_assistant}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-loan_assistant}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-local_demo_password}
+      LOAN_AI_MODE: ${LOAN_AI_MODE:-DEMO}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     depends_on:
       db:
         condition: service_healthy

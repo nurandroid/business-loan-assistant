@@ -51,10 +51,10 @@ class RevenueResponseValidatorTest {
 
     @Test
     void checksUtf16InputWithoutTrimmingOrIncludingSourceInError() {
-        for (String source : new String[] {null, "", " \n", "a".repeat(2001), "😀".repeat(1001)}) {
+        for (String source : new String[] {null, "", " \n", "a".repeat(10001), "😀".repeat(5001)}) {
             assertThatThrownBy(() -> MonthlyRevenueExtractor.validateSource(source))
                     .isInstanceOf(IllegalArgumentException.class);
         }
-        MonthlyRevenueExtractor.validateSource("😀".repeat(1000));
+        MonthlyRevenueExtractor.validateSource("😀".repeat(5000));
     }
 }

@@ -29,10 +29,11 @@ clarification, confirmation, analysis, manager workflow, authorization, role
 switch, UI or application-linked AI operation. A positive real smoke was reported
 by the user on 2026-11-13; the executor did not independently verify it.
 
-TASK-008 specifies, in documentation and OpenAPI only, the first persisted
-application-linked monthly revenue extraction operation. It remains pending
-implementation and independent review. No endpoint, persistence, budget
-accounting or application state transition has been implemented for it.
+TASK-009 implements TASK-008's application-linked monthly revenue extraction
+operation: POST/GET, DEMO/REAL, V4 persistence, PostgreSQL budget reservation,
+terminal settlement and 60-second DB-time recovery. The operation reads an
+immutable version and does not change draft data or verdict. Independent review
+and architect acceptance remain pending.
 
 ## Verification and acceptance
 
@@ -53,8 +54,7 @@ No merge or publication is included in executor work.
 
 ## Constraints and next work
 
-Later work includes implementing TASK-008's reviewed operation contract,
-confirmed immutable versions, bounded clarification,
+Later work includes confirmed immutable versions, bounded clarification,
 analysis, manager workflow, UI, reliability/cost controls and real-model
 validation of the pinned OpenAI model/SDK. Positive int32 dataVersion cannot
 advance past its maximum.

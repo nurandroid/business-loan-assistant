@@ -114,6 +114,18 @@ RUNNING work itself before choosing 202/201. Insufficient budget is a
 pre-persistence 409 and leaves the key reusable. One atomic finalization check
 protects operation, application and reservation from late completions. Since
 TASK-007 reports usage for the last response only, a possible unaccounted send
-retains the full logical-call reserve. This contract is not yet implemented and
-adds no Spring bean, endpoint, table, or migration. See
+retains the full logical-call reserve. TASK-008 specified the contract; TASK-009
+implements it below. See
 [TASK-008](tasks/TASK-008.md) and [operation contract](ai/integration.md).
+
+# TASK-009 extraction persistence
+
+The first application-linked AI operation is a narrow monthly revenue extraction
+over an immutable draft snapshot. V4 adds `ai_extractions`, its per-application
+idempotency constraint and one-RUNNING partial index, and one persistent
+`ai_budget` row. No general task engine is involved. Reservation, application
+RUNNING state and operation insertion commit together; the bounded model call
+runs outside SQL transactions. Completion or DB-time expiry takes the same
+application → budget → operation lock order and conditionally transitions only
+the still-current RUNNING operation. Saved creation/edit responses and
+historical snapshots remain IDLE. See [AI extraction](api/ai-extraction.md).

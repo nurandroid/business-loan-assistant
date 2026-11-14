@@ -1,6 +1,6 @@
 # Business Loan Assistant
 
-A local Spring Boot application that creates, edits and reads fictional business loan application drafts with immutable version history.
+A local Spring Boot application that creates and edits fictional business loan drafts, keeps immutable version history, and extracts explicit monthly revenue from a saved version.
 
 ## Requirements
 
@@ -8,7 +8,25 @@ A local Spring Boot application that creates, edits and reads fictional business
 - Java 21 (only needed to run Maven outside Docker)
 - Internet access on the first Maven Wrapper and Docker image downloads
 
-The application uses Spring Boot 3.5.16, Maven Wrapper, and PostgreSQL 17.12. It does not require an OPENAI_API_KEY.
+The application uses Spring Boot 3.5.16, Maven Wrapper, and PostgreSQL 17.12. Default DEMO mode does not require an API key.
+
+## Monthly revenue extraction
+
+Set `LOAN_AI_MODE=DEMO` (default) for prepared responses. Supported exact descriptions are `Месячная выручка — 900000 рублей. Расходы — 600000 рублей` and `Выручка пока не указана.`. Other text produces a saved `FAILED/DEMO_UNSUPPORTED_INPUT` operation. DEMO does not use the network or AI budget.
+
+Set `LOAN_AI_MODE=REAL` and provide `OPENAI_API_KEY` server-side to use the pinned OpenAI adapter. There is no fallback to DEMO. No paid call is made during normal startup or CI. The POST body never contains source text or mode:
+
+~~~http
+POST /api/applications/{id}/ai-extractions
+Idempotency-Key: <UUID>
+Content-Type: application/json
+
+{"dataVersion":1}
+~~~
+
+The returned `Location` identifies `GET /api/applications/{id}/ai-extractions/{operationId}`. A matching completed key replays the saved result. Active work is visible only in current draft GET; historical snapshots and saved create/edit responses remain IDLE.
+
+REAL operations reserve $0.604608 before any provider send against a durable local $5 limit. To change that limit explicitly without losing accounting history, connect to the Compose database and execute `UPDATE ai_budget SET limit_usd = 10.000000 WHERE id = 1;` in a transaction. Review existing usage first with `SELECT limit_usd FROM ai_budget WHERE id=1;` and `SELECT accounting_status, reserved_usd, estimated_usd FROM ai_extractions WHERE mode='REAL';`. Startup never rewrites an existing limit. Usage estimates are not provider invoices; unknown possible-send cost retains the full reserve.
 
 ## Configure
 
@@ -68,14 +86,14 @@ GitHub Actions runs Maven followed by full OpenAPI 3.1 and actual HTTP response-
 
 ~~~bash
 docker build -t loan-assistant-openapi-validator tools/openapi
-docker run --rm -v "$PWD:/workspace:ro" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json
+docker run --rm -v "$PWD:/workspace:ro" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json --responses target/http-ai-samples.json --responses target/http-ai-real-samples.json
 ~~~
 
 In PowerShell use `-v "${PWD}:/workspace:ro"`. See [API verification](docs/api/verification.md) for coverage and the Compose restart scenario.
 
 ## Project scope
 
-TASK-006 implements the accepted TASK-005 editing and historical-version contract on the TASK-004 draft API. The system does not start dialogue, AI analysis or a credit decision. TASK-007 adds an isolated manual OpenAI revenue-extraction adapter. Confirmation, manager actions, authorization, UI and application AI workflows remain future work.
+TASK-009 implements application-linked monthly revenue extraction from immutable draft versions. It does not start a dialogue or make a credit decision. Confirmation, manager actions, authorization and UI remain future work.
 
 ## Create and read a draft
 

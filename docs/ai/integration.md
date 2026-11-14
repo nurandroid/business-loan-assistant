@@ -254,21 +254,21 @@ or chat. No repeat paid call is required for this documentation change.
 
 ## Application-linked extraction operation (TASK-008 contract)
 
-The first persisted use of this adapter is specified in
-[TASK-008](../tasks/TASK-008.md) and [OpenAPI](../api/openapi.yaml). It is not
-implemented by TASK-008. The operation reads `businessDescription` from one
+The first persisted use of this adapter was specified in
+[TASK-008](../tasks/TASK-008.md) and is implemented by TASK-009. The operation reads `businessDescription` from one
 immutable application version and stores its result separately; it does not
 change application data/version or make a credit decision. No draft endpoint
 starts the operation implicitly.
 
-The contract requires raising the adapter's current 2000 UTF-16-unit source
-limit to the draft's 10000-unit limit before real operation rollout, preserving
-the complete source. Recalculate the conservative per-send reserve for the
-maximum description, instruction, schema and overhead. The persisted local REAL
-budget defaults to $5; PostgreSQL accounting and atomic reservations must survive
-restart and serialize concurrent applications. Unknown usage after a possible
-send retains its reservation. DEMO is the default server mode and uses only
-documented prepared inputs; REAL is explicit and never falls back to DEMO.
+TASK-009 raises the adapter's source limit to 10000 UTF-16 units, preserving
+the complete saved description. Its reserve uses the published model input
+ceiling rather than a tokenizer estimate, accounting for the maximum
+description, instruction, schema and request overhead. The persistent local
+REAL budget defaults to $5; PostgreSQL reservations survive restarts and
+serialize concurrent applications. Unknown usage after a possible send retains
+its reservation. DEMO is the default server mode and uses only documented
+prepared inputs; REAL is explicit and never falls back to DEMO. See
+[operation implementation](../api/ai-extraction.md).
 
 An idempotent POST retry checks the matching RUNNING operation's 60-second
 deadline using database time before returning 202. If expired, that POST itself

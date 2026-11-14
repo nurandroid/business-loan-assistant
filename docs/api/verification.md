@@ -7,7 +7,7 @@ Run with JDK 21 and Docker from the repository root:
 ~~~bash
 ./mvnw -B clean verify
 docker build -t loan-assistant-openapi-validator tools/openapi
-docker run --rm -v "$PWD:/workspace:ro" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json
+docker run --rm -v "$PWD:/workspace:ro" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json --responses target/http-ai-samples.json --responses target/http-ai-real-samples.json
 ~~~
 
 In Windows PowerShell, use `.\mvnw.cmd -B clean verify` and the mount
@@ -45,7 +45,8 @@ See [OAS 3.1 dialect](https://spec.openapis.org/oas/v3.1.0#schema-object) and
 The structural validator alone did not reject every malformed nested schema;
 the additional metaschema pass closes the TASK-004 review finding.
 
-JUnit captures actual HTTP responses in `target/http-contract-samples.json`.
+JUnit captures actual HTTP responses in `target/http-contract-samples.json`,
+`target/http-ai-samples.json` and `target/http-ai-real-samples.json`.
 For each, the Python validator selects the OpenAPI operation and status, resolves
 the response schema and checks required fields, types, extra fields, constants,
 ranges, multipleOf, UUID/date-time formats, JSON content type and exact Location.
@@ -176,10 +177,21 @@ restores APP_PORT. No existing project is selected. Generated keys, bodies,
 responses and retained-volume name are in target/task006-compose-report.json;
 the executor's run is recorded in TASK-006.md.
 
-## Future TASK-008 operation checks (not implemented by the contract task)
+## TASK-009 operation checks
 
-The implementation/review plan must verify these behaviors against PostgreSQL
-and actual HTTP responses, without a paid provider call:
+The TASK-009 suite covers strict POST parsing, DEMO outcomes and saved replay,
+REAL with a loopback stub of the production SDK adapter, one and two sends,
+known and missing usage, provider failures, budget rejection/key reuse,
+current-versus-snapshot AI status, all four recovery points, and late
+completion after a new launch. PostgreSQL row state and controlled barriers
+establish atomic budget reservation across applications. A populated V3 database
+is upgraded to V4, old POST/PUT results are replayed, and a second application
+context verifies persisted limit, UNKNOWN accounting and mode-stable replay.
+The isolated `tools/verify-task009-compose.ps1` scenario checks DEMO persistence
+after restarting both services in its own retained volume.
+
+The implementation tests verify these behaviors against PostgreSQL and actual
+HTTP responses, without a paid provider call:
 
 - Repeat the same POST key after 60 seconds, with no intervening GET: it returns
   201 FAILED/PROCESSING_INTERRUPTED, retains unknown cost, and sends no second

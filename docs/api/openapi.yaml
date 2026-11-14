@@ -3,8 +3,7 @@ info:
   title: Business Loan Assistant Application Draft API
   version: 1.0.0
   description: >-
-    Draft creation/edit/read/history are implemented. Application-linked AI
-    extraction endpoints are specified by TASK-008 and await implementation.
+    Draft creation/edit/read/history and application-linked AI extraction are implemented.
 servers:
   - url: http://localhost:8080
 paths:
@@ -203,7 +202,7 @@ paths:
     post:
       summary: Start or replay monthly revenue extraction
       description: >-
-        TASK-008 contract; implementation is pending. Extracts only from the
+        TASK-008 contract. Extracts only from the
         saved snapshot identified by dataVersion. The body has no source text
         or mode. New work requires the current DRAFT/IDLE version. Processing
         order: validate strict JSON/types and dataVersion range first; recognize
@@ -306,7 +305,7 @@ paths:
     get:
       summary: Read an AI extraction operation
       description: >-
-        TASK-008 contract; implementation is pending. Returns current persisted
+        TASK-008 contract. Returns current persisted
         state and never invokes the model. An expired RUNNING operation is first
         finalized as FAILED with PROCESSING_INTERRUPTED using database time;
         active lifetime is 60 seconds. A terminal result is immutable.
