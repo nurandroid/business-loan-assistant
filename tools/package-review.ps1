@@ -279,7 +279,10 @@ try {
     $excluded = [Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
     $blobBytesByKey = [Collections.Generic.Dictionary[string,byte[]]]::new([StringComparer]::Ordinal)
     $totalBlobBytes = 0L
-    foreach ($entry in $allByPath.Values) {
+    # Inspect every distinct commit-side entry. A path can have different blob
+    # IDs in base and head; excluding the whole path if either side looks
+    # secret also keeps removed diff lines out of the review bundle.
+    foreach ($entry in @($baseEntries) + @($headEntries)) {
         if (Test-SecretBytes ([Text.Encoding]::UTF8.GetBytes($entry.Path))) {
             if (-not $excluded.ContainsKey($entry.Path)) { $excluded.Add($entry.Path, 'Secret-like material in path; path redacted') }
         }
