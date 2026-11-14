@@ -24,10 +24,12 @@ public class AiExtractionService {
     private final MonthlyRevenueExtractor extractor;
     private final TransactionTemplate transactions;
     private final String mode;
+    private final com.nurlan.loanassistant.facts.FactAdvanceService factAdvance;
 
     public AiExtractionService(AiExtractionRepository operations, ApplicationRepository applications,
             MonthlyRevenueExtractor extractor, TransactionTemplate transactions,
-            @Value("${loan.ai.mode:DEMO}") String mode) {
+            @Value("${loan.ai.mode:DEMO}") String mode, com.nurlan.loanassistant.facts.FactAdvanceService factAdvance) {
+        this.factAdvance=factAdvance;
         this.operations = operations;
         this.applications = applications;
         this.extractor = extractor;
@@ -128,7 +130,8 @@ public class AiExtractionService {
             operations.lockApplication(id);
             var current = operations.byId(id, op.operationId()).orElseThrow();
             if (!"RUNNING".equals(current.status()) || operations.expired(op.operationId())) {
-                recoverLocked(id);
+                // A terminal late monthly call must not recover a different fact operation.
+                if ("RUNNING".equals(current.status())) recoverLocked(id);
                 return operations.byId(id, op.operationId()).orElseThrow();
             }
             String accounting = "NOT_APPLICABLE";
@@ -158,7 +161,11 @@ public class AiExtractionService {
     }
 
     public AiExtractionOperation get(UUID id, UUID operationId) {
-        recoverExpired(id);
+        transactions.executeWithoutResult(tx -> {
+            operations.lockApplication(id);
+            // A monthly GET must never recover a fact operation.
+            if(operations.running(id).filter(op -> "MONTHLY_REVENUE_EXTRACTION".equals(op.purpose())).isPresent()) recoverLocked(id);
+        });
         return transactions.execute(tx -> {
             operations.lockApplication(id);
             return operations.byId(id, operationId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
@@ -185,6 +192,10 @@ public class AiExtractionService {
 
     /** Called with the application row locked, including from the edit transaction. */
     public void recoverLocked(UUID id) {
+        if(operations.running(id).filter(op -> !"MONTHLY_REVENUE_EXTRACTION".equals(op.purpose())).isPresent()) {
+            factAdvance.recoverLocked(id);
+            return;
+        }
         var running = operations.running(id);
         if (running.isEmpty() || !operations.expired(running.get().operationId())) return;
         var op = running.get();

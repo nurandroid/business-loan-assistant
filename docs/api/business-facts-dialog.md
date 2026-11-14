@@ -2,8 +2,7 @@
 
 Status: TASK-010 accepted contract; TASK-012 implements attempt POST, collection GET
 and individual GET with PostgreSQL persistence and supersession. TASK-011's
-initial source extraction adapter remains internal. Advance, answers, confirmations,
-dialogue processing and sufficiency assessment remain planned.
+initial source extraction adapter remains internal. TASK-015 implements advance, answers and persisted dialogue through summary. Confirmations remain planned. See [TASK-015](../tasks/TASK-015.md).
 See [TASK-011](../tasks/TASK-011.md) for the adapter boundary and wire mapping.
 
 ## Boundary and facts
@@ -28,7 +27,7 @@ Every accepted answer, including the fifth, moves to `COLLECTING`. `completedRou
 
 For example, the fifth answer corrects revenue from 900000 to 700000. After a failure or expiry the counters remain 5 accepted and 4 processed. Successful retry incorporates the fifth answer's provenance, retains the earlier statement and either records an explicit supported correction or a conflict requiring user resolution. It cannot silently preserve 900000 as current or overwrite a protected user correction. Only after 5 processed answers may the entrepreneur edit and confirm the snapshot. Missing/conflicting facts are permitted; incompleteness is never an automatic refusal.
 
-The API uses `POST /api/applications/{id}/fact-attempts` with `{dataVersion}` and a UUID `Idempotency-Key` to create/replay an attempt, `GET /api/applications/{id}/fact-attempts/{attemptId}` to read state, complete dialogue/operation history and summary, `POST .../{attemptId}/advance` with `{expectedDataVersion}` and a UUID key to start/replay one model operation, `POST .../{attemptId}/answers` with `{round, questionId, answer}` and a UUID key to accept/replay one answer, and `POST .../{attemptId}/confirmations` with `{expectedDataVersion, facts}` and a UUID key to save/replay a confirmed snapshot. A GET of a confirmation by its UUID reads the immutable result. Attempt creation commits `COLLECTING` without calling the model; `advance` is available only in `COLLECTING`, including with five accepted answers and returns 201 after terminal provider work, or 202 for an active same-key replay. A failed or expired operation leaves `COLLECTING` for a manual retry with a new key. No endpoint accepts source text or model mode: the saved version and server configuration supply them. Answer text is trimmed and validated with the draft's safe Unicode rules, nonblank and at most 10,000 UTF-16 units; the original answer is also retained verbatim for evidence. The summary edit payload supplies every fact explicitly, including `UNKNOWN` and `CONFLICT`, so omission cannot silently mean zero. Confirmation is an explicit entrepreneur action, never automatic after the cap.
+The API uses `POST /api/applications/{id}/fact-attempts` with `{dataVersion}` and a UUID `Idempotency-Key` to create/replay an attempt, `GET /api/applications/{id}/fact-attempts/{attemptId}` to read state, complete dialogue/operation history and summary, `POST .../{attemptId}/advance` with `{expectedDataVersion}` and a UUID key to start/replay one model operation, `POST .../{attemptId}/answers` with `{round, questionId, answer}` and a UUID key to accept/replay one answer, and `POST .../{attemptId}/confirmations` with `{expectedDataVersion, facts}` and a UUID key to save/replay a confirmed snapshot. A GET of a confirmation by its UUID reads the immutable result. Attempt creation commits `COLLECTING` without calling the model; `advance` is available only in `COLLECTING`, including with five accepted answers and returns 201 after terminal provider work, or 202 for an active same-key replay. A failed or expired operation leaves `COLLECTING` for a manual retry with a new key. No endpoint accepts source text or model mode: the saved version and server configuration supply them. ANSWER-LENGTH-1: the original answer is checked before strip(), key lookup or writes: at most 10,000 UTF-16 code units (Java String.length()), no U+0000 or unpaired surrogates. answer.strip() must be nonempty and is used for idempotent body comparison. The first accepted original is retained verbatim, passed to the adapter and used for quote validation; normalized replay never replaces it. Invalid originals return 400 VALIDATION_FAILED with an answer field error before replay and change no key, answer, counter or history. JSON Schema maxLength is not a substitute for the UTF-16 check. The summary edit payload supplies every fact explicitly, including `UNKNOWN` and `CONFLICT`, so omission cannot silently mean zero. Confirmation is an explicit entrepreneur action, never automatic after the cap.
 
 ## Versions, concurrency and idempotency
 
@@ -54,7 +53,7 @@ For `businessDescription: "Выручка 900000 рублей в месяц. Р�
 
 The future verification matrix covers complete and incomplete input, zero versus unknown versus explicit no obligations, contradictions and user corrections, same-key answer replay, parallel answers, stale version/question/model completion, fifth-answer boundary, provider error and 60-second expiry, insufficient budget without key retention, and an instruction-injection phrase embedded in source or answer. Each test asserts no draft overwrite, no extra round and no unintended paid request.
 
-## Public history (planned)
+## Public history
 
 GET of an attempt returns `dialogue` ordered by ascending round, with each published question once, its publishing operation ID and its nullable accepted answer (original text and acceptedAt). `operations` contains every operation of that attempt ordered by createdAt then operationId, including retries, saved structured result or safe error, expectedRound and timestamps. Current `question` and `lastOperation` are removed: the unanswered dialogue entry and last operations entry supply those views without duplicate sources of truth. Operation round references identify exactly which accepted answers it processed; processedRounds is updated only with guarded successful publication. History records are append-only; accepting an answer fills its once-empty slot, terminal operation completion fills its result/error once. Recovery may finalize an expired RUNNING operation under the existing guarantee, but GET itself never runs a model or changes a round or historical payload. Expiry recovery remains an advance preflight action; GET reports the persisted RUNNING status until recovery commits.
 
@@ -64,7 +63,7 @@ For both monetary and text facts `conflictDescription` is required: a nonblank s
 
 Combined future scenarios: accept answer → provider failure → advance retry with no counter increment; fifth correction → failure/expiry → successful retry → confirmation containing the correction and no sixth question; premature confirmation rejected; a new client reconstructs old/current attempts solely through the documented GETs; missing/blank conflict description or empty/single/duplicate candidates rejected, while a valid conflict survives confirmation unchanged.
 
-## Implemented persistence slice (TASK-012)
+## Historical persistence slice (TASK-012)
 
 Only POST `/api/applications/{id}/fact-attempts`, GET of that collection and GET
 `/{attemptId}` are implemented. Creation saves COLLECTING, zero accepted/processed

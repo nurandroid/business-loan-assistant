@@ -79,9 +79,9 @@ class FactAttemptUpgradeIntegrationTest {
         }
         try (var ctx = start()) {
             var jdbc = ctx.getBean(JdbcTemplate.class);
-            assertThat(jdbc.queryForObject("SELECT max(version::int) FROM flyway_schema_history", Integer.class)).isEqualTo(5);
+            assertThat(jdbc.queryForObject("SELECT max(version::int) FROM flyway_schema_history", Integer.class)).isEqualTo(6);
             assertThat(jdbc.queryForList("SELECT * FROM application_versions ORDER BY data_version")).isEqualTo(oldVersions);
-            assertThat(jdbc.queryForList("SELECT * FROM ai_extractions")).isEqualTo(oldMonthly);
+            assertThat(jdbc.queryForList("SELECT * FROM ai_extractions").stream().map(row -> { var oldColumns = new java.util.HashMap<String,Object>(); for(var column : oldMonthly.getFirst().keySet()) oldColumns.put(column,row.get(column)); return oldColumns; }).toList()).isEqualTo(oldMonthly);
             assertThat(jdbc.queryForList("SELECT * FROM application_creation_keys")).isEqualTo(oldCreateKeys);
             assertThat(jdbc.queryForList("SELECT * FROM application_edit_keys")).isEqualTo(oldEditKeys);
             same(created, send("POST", "/api/applications", raw, createKey));
@@ -117,5 +117,34 @@ class FactAttemptUpgradeIntegrationTest {
     void same(HttpResponse<String> a, HttpResponse<String> b) {
         assertThat(b.statusCode()).isEqualTo(a.statusCode()); assertThat(b.body()).isEqualTo(a.body());
         assertThat(b.headers().firstValue("location")).isEqualTo(a.headers().firstValue("location"));
+    }
+    @Test void populatedV5AttemptAndCreationReplaySurviveV6() throws Exception {
+        String schema="upgrade_015";
+        org.flywaydb.core.Flyway.configure().dataSource(DB.getJdbcUrl(),DB.getUsername(),DB.getPassword())
+            .schemas(schema).defaultSchema(schema).target("5").load().migrate();
+        UUID attemptId=UUID.randomUUID(),k=UUID.randomUUID();String path,location,saved;
+        String[] properties={"--spring.flyway.default-schema="+schema,"--spring.datasource.hikari.schema="+schema};
+        try(var ctx=start(properties[0],properties[1],"--spring.flyway.target=5")) {
+            var created=send("POST","/api/applications",FactAttemptHttpIntegrationTest.draft().toString(),UUID.randomUUID().toString());
+            assertThat(created.statusCode()).isEqualTo(201);path=location(created);location=path+"/fact-attempts/"+attemptId;
+            UUID app=UUID.fromString(path.substring(path.lastIndexOf('/')+1));
+            // Populate using the V5 row shape, rather than running V6 repositories on V5.
+            var jdbc=ctx.getBean(JdbcTemplate.class);
+            var instant=java.time.Instant.parse("2026-11-14T00:00:00Z");
+            saved=ctx.getBean(com.fasterxml.jackson.databind.ObjectMapper.class).writeValueAsString(
+                new com.nurlan.loanassistant.facts.FactAttempt(attemptId,app,1,instant,"COLLECTING",0,0,List.of(),null,List.of()));
+            final String representation=saved,loc=location;
+            new org.springframework.transaction.support.TransactionTemplate(ctx.getBean(org.springframework.transaction.PlatformTransactionManager.class)).executeWithoutResult(t -> {
+                jdbc.update("INSERT INTO fact_attempts(attempt_id,application_id,data_version,created_at) VALUES(?,?,1,?)",attemptId,app,java.time.OffsetDateTime.ofInstant(instant,java.time.ZoneOffset.UTC));
+                jdbc.update("INSERT INTO fact_attempt_creation_results VALUES(?,?,1,?,201,?,?)",app,k,attemptId,loc,representation);
+            });
+        }
+        try(var ctx=start(properties)) {
+            assertThat(ctx.getBean(JdbcTemplate.class).queryForObject("SELECT max(version::int) FROM flyway_schema_history",Integer.class)).isEqualTo(6);
+            assertThat(send("GET",location,null,null).body()).isEqualTo(saved);
+            var replay=send("POST",path+"/fact-attempts","{\"dataVersion\":1}",k.toString());
+            assertThat(replay.statusCode()).isEqualTo(201);assertThat(replay.body()).isEqualTo(saved);
+            assertThat(replay.headers().firstValue("location").orElseThrow()).isEqualTo(location);
+        }
     }
 }

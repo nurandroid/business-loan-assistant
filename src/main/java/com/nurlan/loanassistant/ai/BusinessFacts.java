@@ -19,7 +19,7 @@ public record BusinessFacts(MonetaryFact monthlyRevenue, MonetaryFact operatingE
     }
     /** submittedValue is exactly BigDecimal, String or null, as in TASK-010's union. */
     public record Candidate(Origin origin, int dataVersion, UUID attemptId, Integer round,
-                            String quote, Object submittedValue, Period period) {
+                            String quote, @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using=FactSubmittedValueDeserializer.class) Object submittedValue, Period period) {
         public Candidate {
             if (submittedValue != null && !(submittedValue instanceof BigDecimal) && !(submittedValue instanceof String))
                 throw new IllegalArgumentException("Invalid candidate value type");

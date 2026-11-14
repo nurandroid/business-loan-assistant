@@ -8,11 +8,21 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nurlan.loanassistant.ai.BusinessFacts;
+import com.nurlan.loanassistant.ai.FactModelResult;
+import com.nurlan.loanassistant.ai.AiExtractionOperation;
 
 @Repository
 public class FactAttemptRepository {
     private final JdbcTemplate jdbc;
-    public FactAttemptRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final ObjectMapper json;
+    public FactAttemptRepository(JdbcTemplate jdbc, ObjectMapper json) { this.jdbc = jdbc; this.json = json; }
+    private <T> T decode(String value, Class<T> type) throws SQLException {
+        if (value == null) return null;
+        try { return json.readValue(value, type); }
+        catch (java.io.IOException ex) { throw new SQLException("Invalid saved fact result", ex); }
+    }
 
     public record Creation(int dataVersion, int status, String location, String body) {}
 
@@ -49,9 +59,27 @@ public class FactAttemptRepository {
     }
 
     private FactAttempt map(ResultSet r, int n) throws SQLException {
+        UUID app = r.getObject("application_id", UUID.class), attempt = r.getObject("attempt_id", UUID.class);
+        var dialogue = jdbc.query("""
+                SELECT q.*,a.original_answer,a.accepted_at FROM fact_questions q LEFT JOIN fact_answers a
+                USING(application_id,attempt_id,round) WHERE q.application_id=? AND q.attempt_id=? ORDER BY round
+                """, (q,i) -> new FactAttempt.DialogueEntry(new FactAttempt.Question(
+                    q.getObject("question_id", UUID.class), q.getInt("round"), q.getString("question")),
+                    q.getObject("operation_id", UUID.class), q.getString("original_answer") == null ? null :
+                    new FactAttempt.Answer(q.getString("original_answer"), q.getObject("accepted_at", OffsetDateTime.class).toInstant())), app,attempt);
+        var history = jdbc.query("SELECT * FROM ai_extractions WHERE application_id=? AND attempt_id=? ORDER BY created_at,operation_id",
+                (o,i) -> new FactAttempt.OperationView(o.getObject("operation_id", UUID.class),app,attempt,o.getInt("data_version"),
+                    o.getString("purpose"),o.getInt("expected_round"),o.getString("mode"),o.getString("status"),
+                    o.getObject("created_at",OffsetDateTime.class).toInstant(),o.getObject("completed_at") == null ? null :
+                    o.getObject("completed_at",OffsetDateTime.class).toInstant(),decode(o.getString("fact_result"),FactModelResult.class),
+                    o.getString("error_code") == null ? null : new AiExtractionOperation.Error(o.getString("error_code"),o.getString("error_message")),
+                    new AiExtractionOperation.Metadata(o.getString("model"),o.getString("instruction_version"),o.getString("schema_version"),
+                        (Integer)o.getObject("sends"),(Long)o.getObject("input_tokens"),(Long)o.getObject("output_tokens")),
+                    new AiExtractionOperation.Cost(o.getString("accounting_status"),o.getBigDecimal("reserved_usd"),o.getBigDecimal("estimated_usd"),
+                        o.getString("pricing_version"),o.getBigDecimal("input_usd_per_million"),o.getBigDecimal("output_usd_per_million"))),app,attempt);
         return new FactAttempt(r.getObject("attempt_id", UUID.class), r.getObject("application_id", UUID.class),
                 r.getInt("data_version"), r.getObject("created_at", OffsetDateTime.class).toInstant(),
                 r.getString("state"), r.getInt("completed_rounds"), r.getInt("processed_rounds"),
-                List.of(), null, List.of());
+                dialogue, decode(r.getString("facts"), BusinessFacts.class), history);
     }
 }

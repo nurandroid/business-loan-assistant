@@ -38,11 +38,11 @@ public class AiExtractionRepository {
     }
 
     public Optional<AiExtractionOperation> byKey(UUID id, UUID key) {
-        return jdbc.query("SELECT * FROM ai_extractions WHERE application_id = ? AND idempotency_key = ?", this::map, id, key).stream().findFirst();
+        return jdbc.query("SELECT * FROM ai_extractions WHERE application_id = ? AND idempotency_key = ? AND purpose = 'MONTHLY_REVENUE_EXTRACTION'", this::map, id, key).stream().findFirst();
     }
 
     public Optional<AiExtractionOperation> byId(UUID id, UUID operationId) {
-        return jdbc.query("SELECT * FROM ai_extractions WHERE application_id = ? AND operation_id = ?", this::map, id, operationId).stream().findFirst();
+        return jdbc.query("SELECT * FROM ai_extractions WHERE application_id = ? AND operation_id = ? AND purpose = 'MONTHLY_REVENUE_EXTRACTION'", this::map, id, operationId).stream().findFirst();
     }
 
     public Optional<AiExtractionOperation> running(UUID id) {
@@ -94,7 +94,7 @@ public class AiExtractionRepository {
 
     private AiExtractionOperation map(ResultSet r, int n) throws SQLException {
         String status = r.getString("status");
-        AiExtractionOperation.Result result = "SUCCEEDED".equals(status)
+        AiExtractionOperation.Result result = "MONTHLY_REVENUE_EXTRACTION".equals(r.getString("purpose")) && "SUCCEEDED".equals(status)
                 ? new AiExtractionOperation.Result(r.getBigDecimal("revenue_rub"), r.getString("evidence")) : null;
         AiExtractionOperation.Error error = "FAILED".equals(status)
                 ? new AiExtractionOperation.Error(r.getString("error_code"), r.getString("error_message")) : null;

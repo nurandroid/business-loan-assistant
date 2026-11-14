@@ -4,7 +4,7 @@ info:
   version: 1.1.0
   description: >-
     Draft creation/edit/read/history and monthly revenue extraction are implemented.
-    Fact attempt create/list/get are implemented by TASK-012; advance, answers and
+    Fact attempt create/list/get are implemented by TASK-012; TASK-015 implements advance and answers;
     confirmations remain planned TASK-010 contracts.
 servers:
   - url: http://localhost:8080
@@ -443,7 +443,7 @@ paths:
         '500': {$ref: '#/components/responses/InternalError'}
   /api/applications/{id}/fact-attempts/{attemptId}/advance:
     post:
-      summary: Start or replay model work for a collecting attempt (planned)
+      summary: Start or replay model work for a collecting attempt
       operationId: advanceFactAttempt
       description: >-
         Only COLLECTING may advance. At most one RUNNING AI operation per
@@ -482,7 +482,7 @@ paths:
         '500': {$ref: '#/components/responses/InternalError'}
   /api/applications/{id}/fact-attempts/{attemptId}/answers:
     post:
-      summary: Accept or replay an answer to the current question (planned)
+      summary: Accept or replay an answer to the current question
       operationId: answerFactQuestion
       description: >-
         One round increments only when the first valid answer commits. Same-key
@@ -636,8 +636,8 @@ components:
         answer:
           type: string
           description: >-
-            Nonblank after String.strip(), at most 10000 UTF-16 units;
-            U+0000 and unpaired surrogates forbidden. Original text retained.
+            Original before strip() is at most 10000 UTF-16 units (Java String.length()), checked before key lookup; nonblank after String.strip().
+            U+0000 and unpaired surrogates forbidden in original. Original first accepted text retained and sent to adapter; normalized replay never replaces it. Invalid originals return VALIDATION_FAILED with answer field error before replay. JSON Schema maxLength does not express this UTF-16 bound.
     ConfirmFactsRequest:
       type: object
       additionalProperties: false

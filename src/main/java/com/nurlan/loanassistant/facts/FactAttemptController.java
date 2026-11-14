@@ -16,7 +16,41 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/applications/{id}/fact-attempts")
 public class FactAttemptController {
     private final FactAttemptService service;
-    public FactAttemptController(FactAttemptService service) { this.service = service; }
+    private final FactAnswerService answers;
+    private final FactAdvanceService advance;
+    public FactAttemptController(FactAttemptService service, FactAnswerService answers, FactAdvanceService advance) { this.service = service; this.answers=answers; this.advance=advance; }
+
+    @PostMapping(value="/{attemptId}/advance",consumes="application/json",produces="application/json")
+    public ResponseEntity<String> advance(@PathVariable String id,@PathVariable String attemptId,
+            @RequestHeader HttpHeaders headers,@RequestBody JsonNode body) {
+        if(body==null || !body.isObject() || body.size()!=1 || !body.has("expectedDataVersion") || !body.get("expectedDataVersion").isIntegralNumber()) throw invalid();
+        var keys=headers.get("Idempotency-Key");if(keys==null || keys.size()!=1) throw invalid();
+        UUID app=uuid(id),attempt=uuid(attemptId),key=uuid(keys.getFirst());
+        var version=body.get("expectedDataVersion").bigIntegerValue();
+        if(version.signum()<=0 || version.compareTo(BigInteger.valueOf(Integer.MAX_VALUE))>0)
+            throw new ApiException(HttpStatus.BAD_REQUEST,new ApiError("VALIDATION_FAILED","Request validation failed",List.of(new ApiError.FieldError("expectedDataVersion","must be between 1 and 2147483647"))));
+        var saved=advance.advance(app,attempt,key,version.intValueExact());
+        return ResponseEntity.status(saved.status()).location(URI.create(saved.location())).body(saved.body());
+    }
+
+    @PostMapping(value="/{attemptId}/answers",consumes="application/json",produces="application/json")
+    public ResponseEntity<String> answer(@PathVariable String id,@PathVariable String attemptId,
+            @RequestHeader HttpHeaders headers,@RequestBody JsonNode body) {
+        if(body==null || !body.isObject() || body.size()!=3 || !body.has("round") || !body.get("round").isIntegralNumber()
+                || !body.has("questionId") || !body.get("questionId").isTextual()
+                || !body.has("answer") || !body.get("answer").isTextual()) throw invalid();
+        var keys=headers.get("Idempotency-Key");
+        if(keys==null || keys.size()!=1) throw invalid();
+        UUID app=uuid(id), attempt=uuid(attemptId), key=uuid(keys.getFirst()), question=uuid(body.get("questionId").textValue());
+        var round=body.get("round").bigIntegerValue();
+        if(round.signum()<=0 || round.compareTo(BigInteger.valueOf(5))>0)
+            throw new ApiException(HttpStatus.BAD_REQUEST,new ApiError("VALIDATION_FAILED","Request validation failed",
+                List.of(new ApiError.FieldError("round","must be between 1 and 5"))));
+        String original=body.get("answer").textValue();
+        FactAnswerValidator.normalize(original);
+        var saved=answers.answer(app,attempt,key,round.intValueExact(),question,original);
+        return ResponseEntity.status(saved.status()).location(URI.create(saved.location())).body(saved.body());
+    }
 
     @PostMapping(consumes = "application/json", produces = "application/json")
     public ResponseEntity<String> create(@PathVariable String id, @RequestHeader HttpHeaders headers,

@@ -304,6 +304,21 @@ class FactAttemptHttpCompatibilityTest(unittest.TestCase):
 
 
 class FactDialogueCompatibilityTest(unittest.TestCase):
+    def test_actual_advance_and_answer_routes_select_action_schemas(self):
+        spec = load_spec(Path("docs/api/openapi.yaml"))
+        samples = json.loads(Path("target/http-fact-dialogue-samples.json").read_text(encoding="utf-8"))
+        for action in ("advance", "answers"):
+            matches = [s for s in samples if s["method"] == "post" and s["status"] == 201
+                       and s["path"].endswith("/" + action)]
+            self.assertTrue(matches)
+            for sample in matches:
+                validate_sample(spec, sample)
+            restricted = copy.deepcopy(spec)
+            path = "/api/applications/{id}/fact-attempts/{attemptId}/" + action
+            restricted["paths"][path]["post"]["responses"]["201"]["content"]["application/json"]["schema"] = {"const": "wrong-route"}
+            with self.assertRaises(ValidationError):
+                validate_sample(restricted, matches[0])
+
     def test_sdk_wire_envelope_and_public_result(self):
         from jsonschema import Draft202012Validator
         from decimal import localcontext
