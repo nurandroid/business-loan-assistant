@@ -119,6 +119,13 @@ public class ApplicationRepository {
                 input.termMonths(), input.loanPurpose(), input.businessDescription(), version, id);
     }
 
+    public void supersedeFactAttempts(UUID id) {
+        jdbc.update("""
+                UPDATE fact_attempts SET state = 'SUPERSEDED' WHERE application_id = ?
+                    AND state IN ('COLLECTING', 'AWAITING_ANSWER', 'SUMMARY_READY')
+                """, id);
+    }
+
     public void completeEdit(UUID id, UUID key, int version) {
         jdbc.update("""
                 UPDATE application_edit_keys SET result_version = ?

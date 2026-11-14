@@ -4,7 +4,8 @@ info:
   version: 1.1.0
   description: >-
     Draft creation/edit/read/history and monthly revenue extraction are implemented.
-    Fact collection and dialogue paths below are TASK-010 design contracts only.
+    Fact attempt create/list/get are implemented by TASK-012; advance, answers and
+    confirmations remain planned TASK-010 contracts.
 servers:
   - url: http://localhost:8080
 paths:
@@ -376,7 +377,7 @@ paths:
           $ref: '#/components/responses/InternalError'
   /api/applications/{id}/fact-attempts:
     get:
-      summary: List all historical and current fact attempts (planned)
+      summary: List all historical and current fact attempts (implemented TASK-012)
       operationId: listFactAttempts
       description: Read only; ordered by createdAt then attemptId, including superseded attempts.
       parameters:
@@ -393,12 +394,14 @@ paths:
         '404': {$ref: '#/components/responses/FactNotFound'}
         '500': {$ref: '#/components/responses/InternalError'}
     post:
-      summary: Create or replay a fact collection attempt (planned)
+      summary: Create or replay a fact collection attempt (implemented TASK-012)
       operationId: createFactAttempt
       description: >-
         Creates COLLECTING without a model call. Strict validation precedes key
         recognition; completed replay precedes current version/state checks.
         A changed dataVersion requires a new attempt and receives five rounds.
+        Different keys may create independent attempts for the same current version.
+        Replay retains the original COLLECTING body even after supersession.
       parameters:
         - $ref: '#/components/parameters/ApplicationId'
         - $ref: '#/components/parameters/FactIdempotencyKey'
@@ -424,7 +427,7 @@ paths:
         '500': {$ref: '#/components/responses/InternalError'}
   /api/applications/{id}/fact-attempts/{attemptId}:
     get:
-      summary: Read a fact collection attempt (planned)
+      summary: Read a fact collection attempt (implemented TASK-012)
       operationId: getFactAttempt
       parameters:
         - $ref: '#/components/parameters/ApplicationId'

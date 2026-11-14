@@ -91,6 +91,7 @@ public class ApplicationService {
                 throw new ApiException(HttpStatus.CONFLICT, "DATA_VERSION_CONFLICT", "Data version limit reached");
             repository.replace(id, input.fields(), expected + 1);
             repository.snapshot(id);
+            repository.supersedeFactAttempts(id);
         }
         ApplicationDraft result = get(id);
         repository.completeEdit(id, key, result.dataVersion());

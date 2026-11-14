@@ -1,7 +1,9 @@
 # Business facts and clarification dialogue contract
 
-Status: TASK-010 accepted contract. TASK-011 implements only the initial internal
-source extraction adapter; these endpoints, dialogue and persistence are not implemented.
+Status: TASK-010 accepted contract; TASK-012 implements attempt POST, collection GET
+and individual GET with PostgreSQL persistence and supersession. TASK-011's
+initial source extraction adapter remains internal. Advance, answers, confirmations,
+dialogue processing and sufficiency assessment remain planned.
 See [TASK-011](../tasks/TASK-011.md) for the adapter boundary and wire mapping.
 
 ## Boundary and facts
@@ -26,7 +28,7 @@ Every accepted answer, including the fifth, moves to `COLLECTING`. `completedRou
 
 For example, the fifth answer corrects revenue from 900000 to 700000. After a failure or expiry the counters remain 5 accepted and 4 processed. Successful retry incorporates the fifth answer's provenance, retains the earlier statement and either records an explicit supported correction or a conflict requiring user resolution. It cannot silently preserve 900000 as current or overwrite a protected user correction. Only after 5 processed answers may the entrepreneur edit and confirm the snapshot. Missing/conflicting facts are permitted; incompleteness is never an automatic refusal.
 
-The future API uses `POST /api/applications/{id}/fact-attempts` with `{dataVersion}` and a UUID `Idempotency-Key` to create/replay an attempt, `GET /api/applications/{id}/fact-attempts/{attemptId}` to read state, complete dialogue/operation history and summary, `POST .../{attemptId}/advance` with `{expectedDataVersion}` and a UUID key to start/replay one model operation, `POST .../{attemptId}/answers` with `{round, questionId, answer}` and a UUID key to accept/replay one answer, and `POST .../{attemptId}/confirmations` with `{expectedDataVersion, facts}` and a UUID key to save/replay a confirmed snapshot. A GET of a confirmation by its UUID reads the immutable result. Attempt creation commits `COLLECTING` without calling the model; `advance` is available only in `COLLECTING`, including with five accepted answers and returns 201 after terminal provider work, or 202 for an active same-key replay. A failed or expired operation leaves `COLLECTING` for a manual retry with a new key. No endpoint accepts source text or model mode: the saved version and server configuration supply them. Answer text is trimmed and validated with the draft's safe Unicode rules, nonblank and at most 10,000 UTF-16 units; the original answer is also retained verbatim for evidence. The summary edit payload supplies every fact explicitly, including `UNKNOWN` and `CONFLICT`, so omission cannot silently mean zero. Confirmation is an explicit entrepreneur action, never automatic after the cap.
+The API uses `POST /api/applications/{id}/fact-attempts` with `{dataVersion}` and a UUID `Idempotency-Key` to create/replay an attempt, `GET /api/applications/{id}/fact-attempts/{attemptId}` to read state, complete dialogue/operation history and summary, `POST .../{attemptId}/advance` with `{expectedDataVersion}` and a UUID key to start/replay one model operation, `POST .../{attemptId}/answers` with `{round, questionId, answer}` and a UUID key to accept/replay one answer, and `POST .../{attemptId}/confirmations` with `{expectedDataVersion, facts}` and a UUID key to save/replay a confirmed snapshot. A GET of a confirmation by its UUID reads the immutable result. Attempt creation commits `COLLECTING` without calling the model; `advance` is available only in `COLLECTING`, including with five accepted answers and returns 201 after terminal provider work, or 202 for an active same-key replay. A failed or expired operation leaves `COLLECTING` for a manual retry with a new key. No endpoint accepts source text or model mode: the saved version and server configuration supply them. Answer text is trimmed and validated with the draft's safe Unicode rules, nonblank and at most 10,000 UTF-16 units; the original answer is also retained verbatim for evidence. The summary edit payload supplies every fact explicitly, including `UNKNOWN` and `CONFLICT`, so omission cannot silently mean zero. Confirmation is an explicit entrepreneur action, never automatic after the cap.
 
 ## Versions, concurrency and idempotency
 
@@ -61,3 +63,25 @@ GET of the attempt collection returns all attempt representations ordered by cre
 For both monetary and text facts `conflictDescription` is required: a nonblank string in CONFLICT, null in every other state. CONFLICT requires at least two structurally distinct candidates with required provenance. JSON Schema enforces requiredness, whitespace exclusion, minItems and uniqueItems. Server validation additionally checks that the candidates assert genuinely different incompatible claims about the same fact/period, validates origin/version/attempt/answer links and exact quote membership, and prevents superficial metadata changes from faking two claims. USER_ANSWER requires its accepted round; SOURCE_TEXT has null round; USER_EDIT has null quote and server-recorded provenance. The same BusinessFacts schema carries description/candidates into the immutable confirmation. Invalid client facts return 400 VALIDATION_FAILED before key lookup; invalid model facts produce saved FAILED/INVALID_RESPONSE without publishing a summary.
 
 Combined future scenarios: accept answer → provider failure → advance retry with no counter increment; fifth correction → failure/expiry → successful retry → confirmation containing the correction and no sixth question; premature confirmation rejected; a new client reconstructs old/current attempts solely through the documented GETs; missing/blank conflict description or empty/single/duplicate candidates rejected, while a valid conflict survives confirmation unchanged.
+
+## Implemented persistence slice (TASK-012)
+
+Only POST `/api/applications/{id}/fact-attempts`, GET of that collection and GET
+`/{attemptId}` are implemented. Creation saves COLLECTING, zero accepted/processed
+rounds, null facts and empty dialogue/operations; no question, model call, AI
+reservation or recovery occurs. Missing/null dataVersion is INVALID_REQUEST;
+integer range validation precedes key lookup. Multiple keys may create independent
+attempts of the same current version. A key is scoped to application plus the
+attempt-creation action, separate from application POST, PUT and monthly extraction.
+The completed 201, Location and original body are stored immutably, so replay
+still returns COLLECTING after current GET shows SUPERSEDED.
+
+New creation and content-changing PUT serialize on the same application row.
+PUT atomically supersedes every unconfirmed attempt; no-op, failed and completed
+replayed edits do not. Metadata, immutable version references and counters survive.
+At this stage the only implemented transition is COLLECTING to SUPERSEDED; the
+other accepted states and five-round rules above remain future contracts.
+Collection reads use one repeatable-read snapshot, ordered by createdAt/attemptId;
+reads never invoke AI, acquire budget locks or recover expired monthly work.
+An active or expired RUNNING monthly operation rejects new attempt creation as
+INVALID_APPLICATION_STATE, while completed creation replay remains available.

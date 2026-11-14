@@ -7,7 +7,7 @@ Run with JDK 21 and Docker from the repository root:
 ~~~bash
 ./mvnw -B clean verify
 docker build -t loan-assistant-openapi-validator tools/openapi
-docker run --rm -v "$PWD:/workspace:ro" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json --responses target/http-ai-samples.json --responses target/http-ai-real-samples.json --responses target/http-ai-race-samples.json
+docker run --rm -v "$PWD:/workspace:ro" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json --responses target/http-ai-samples.json --responses target/http-ai-real-samples.json --responses target/http-ai-race-samples.json --responses target/http-fact-attempt-samples.json --responses target/http-fact-upgrade-samples.json
 ~~~
 
 In Windows PowerShell, use `.\mvnw.cmd -B clean verify` and the mount
@@ -211,3 +211,23 @@ HTTP responses, without a paid provider call:
 - Validate response examples/schemas proving current GET accepts RUNNING while
   creation POST, replacement PUT saved/replayed results and historical GET
   reject RUNNING and continue to require IDLE.
+
+## TASK-012 captures and persistence checks
+
+FactAttemptHttpIntegrationTest captures actual create/list/get, validation,
+conflict and rollback responses in target/http-fact-attempt-samples.json.
+FactAttemptUpgradeIntegrationTest captures V4 compatibility, V5 upgrade and
+new-context restart requests in target/http-fact-upgrade-samples.json. CI includes
+both alongside every previous capture set. The validator selects the specific
+attempt route and validates the attempt Location; its new regression requires
+all three real operation shapes and rejects missing fields and wrong Locations.
+
+PostgreSQL tests coordinate create/create and both create/PUT commit orders with
+latches plus observed database lock waits, and check one collection snapshot
+during a concurrent PUT. Deferred constraint triggers force commit failure for
+creation and PUT; all effects roll back and keys can be reused. Separate checks
+cover bounded waits, held budget lock, no provider invocation with a fictional
+configured key, RUNNING reads without recovery, old PUT replay and write rollback.
+V4 rows and immutable snapshots/keys/terminal monthly results are compared before
+and after V5; exact old and attempt replays survive closing and recreating Spring
+contexts on the same PostgreSQL database. No extra Compose smoke is required.

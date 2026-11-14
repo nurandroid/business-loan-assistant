@@ -270,3 +270,34 @@ class BusinessFactsCompatibilityTest(unittest.TestCase):
         invalid = copy.deepcopy(valid)
         invalid["repaymentSource"]["period"] = None
         self.assertFalse(validator.is_valid(invalid))
+
+
+class FactAttemptHttpCompatibilityTest(unittest.TestCase):
+    def test_actual_attempt_routes_select_their_own_response_schema(self):
+        spec = load_spec(Path("docs/api/openapi.yaml"))
+        samples = json.loads(Path("target/http-fact-attempt-samples.json").read_text(encoding="utf-8"))
+        for method, suffix, status in (("post", "/fact-attempts", 201),
+                                       ("get", "/fact-attempts", 200),
+                                       ("get", "/fact-attempts/{attemptId}", 200)):
+            path = "/api/applications/{id}" + suffix
+            matches = [s for s in samples if s["method"] == method and s["status"] == status
+                       and (s["path"].endswith("/fact-attempts") if "{attemptId}" not in suffix
+                            else "/fact-attempts/" in s["path"])]
+            self.assertTrue(matches)
+            for sample in matches:
+                validate_sample(spec, sample)
+            restricted = copy.deepcopy(spec)
+            restricted["paths"][path][method]["responses"][str(status)]["content"]["application/json"]["schema"] = {"const": "wrong-route"}
+            with self.assertRaises(ValidationError):
+                validate_sample(restricted, matches[0])
+        created = next(s for s in samples if s["method"] == "post" and s["status"] == 201
+                       and s["path"].endswith("/fact-attempts"))
+        bad_location = dict(created, location="/api/applications/wrong")
+        with self.assertRaises(AssertionError):
+            validate_sample(spec, bad_location)
+        missing_field = copy.deepcopy(created)
+        payload = json.loads(created["body"])
+        del payload["facts"]
+        missing_field["body"] = json.dumps(payload)
+        with self.assertRaises(ValidationError):
+            validate_sample(spec, missing_field)

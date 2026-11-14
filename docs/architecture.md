@@ -86,7 +86,7 @@ PUT and historical paths, with lossless Decimal parsing and negative regressions
 CI runs Java 21 clean verify followed by the validator. An isolated Compose
 scenario checks replay after real process restart with its volume retained.
 
-Only draft create/edit/read/history, monthly revenue extraction and health exist.
+Draft create/edit/read/history, monthly revenue extraction, fact attempt create/list/get and health exist.
 Clarification, confirmation, analysis, manager actions, authorization and UI
 remain future work in requirements.md and decisions.md.
 
@@ -159,3 +159,37 @@ protect source provenance, exact money, states and claim consistency. No new
 routes, tables, dialogue or confirmation are implemented. See
 [TASK-011](tasks/TASK-011.md) and [integration](ai/integration.md) for the lossless
 wire mapping, resource bounds, semantic limitations and future budget gating.
+
+## TASK-012 persisted fact attempts
+
+V5 adds fact_attempts and immutable fact_attempt_creation_results. Each attempt
+references (application_id, data_version) in the existing immutable versions;
+there is no copied description. UUID identity, version reference, creation time
+and round counters are protected against mutation/deletion. Database constraints
+require 0 <= processedRounds <= completedRounds <= 5. This slice permits only
+COLLECTING to SUPERSEDED; a later migration must enable the remaining accepted
+states with their working workflows. There is no uniqueness constraint on
+application/version: multiple independent attempts are intentional.
+
+Creation first recognizes a committed scoped key, then locks the application
+with the existing bounded 3s lock and rechecks the key. New work checks current
+version and DRAFT/IDLE, inserts the attempt and immutable status/Location/raw JSON
+creation result, and commits atomically before the controller emits success.
+The result's composite FK ties application, attempt and version together; it is
+deferred until commit. Separate creation-result storage makes replay independent
+of current state. There is no TTL, AI recovery, provider work or budget lock.
+The application lock precedes dependent attempt/result writes and is shared with
+PUT. If creation commits first, PUT supersedes it; if PUT commits first, creation
+with the previous version rolls back without a key. Content-changing PUT updates
+all COLLECTING (and, for future compatibility, AWAITING_ANSWER/SUMMARY_READY)
+attempts in the same transaction as snapshot/current/edit-result writes. Its
+condition excludes CONFIRMED; no-op, replay and rollback preserve attempts.
+
+Both GETs use read-only REPEATABLE READ: existence and the ordered complete
+collection or scoped single attempt come from one consistent PostgreSQL snapshot.
+No GET performs recovery or writes. In this slice history arrays are empty and
+facts null, rather than fabricated AI results. Existing monthly recovery and
+separate PUT preflight transactions remain unchanged. Tests use real HTTP and
+PostgreSQL, observed lock waits/latches, deferred commit failure, populated V4
+upgrade and new Spring contexts over the retained database. Future advance,
+answers and confirmations are still planned.

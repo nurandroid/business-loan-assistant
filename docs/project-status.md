@@ -26,7 +26,7 @@ smoke entry point. The replacement of unavailable 4.104.0 was approved by the
 architect through the user. The model is pinned to gpt-5.4-mini-2026-03-17.
 Normal startup and CI never make AI calls and require no key. There is still no
 clarification, confirmation, analysis, manager workflow, authorization, role
-switch, UI or application-linked AI operation. A positive real smoke was reported
+switch or UI. A positive real smoke was reported
 by the user on 2026-11-13; the executor did not independently verify it.
 
 TASK-009 implements TASK-008's application-linked monthly revenue extraction
@@ -82,4 +82,16 @@ SDK transport. No expanded public REAL launch, dialogue, persistence or
 confirmation is connected. Monthly extraction behavior and budget remain intact.
 Java 21 clean verify and OpenAPI self-test with fresh HTTP captures pass locally;
 exact results and limits are in [TASK-011](tasks/TASK-011.md). No paid call was
-made. Independent review and architect acceptance remain required.
+made. TASK-011 was subsequently accepted after FIX-1 per the TASK-012 handoff.
+
+## TASK-012 — persisted fact collection attempts
+
+Implemented attempt POST/list GET/single GET with V5 persistence, immutable
+creation replay, scoped keys, bounded PostgreSQL application locks and atomic
+supersession on content-changing PUT. Multiple attempts per current version are
+supported. Reads are consistent and do not call AI or recover expired operations.
+Advance, questions/answers, sufficiency, confirmation, analysis and UI remain
+planned. TASK-011 is accepted through FIX-1 per the TASK-012 handoff; its earlier
+pending labels above and in historical reports describe those earlier checkpoints.
+TASK-012 is locally implemented; independent review and architect acceptance
+remain pending. See [TASK-012](tasks/TASK-012.md) for exact verification evidence.

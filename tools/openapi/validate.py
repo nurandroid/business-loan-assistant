@@ -133,7 +133,11 @@ def validate_spec(spec):
 
 def validate_sample(spec, sample):
     path = sample["path"]
-    if "/ai-extractions/" in path:
+    if "/fact-attempts/" in path:
+        path = "/api/applications/{id}/fact-attempts/{attemptId}"
+    elif path.endswith("/fact-attempts"):
+        path = "/api/applications/{id}/fact-attempts"
+    elif "/ai-extractions/" in path:
         path = "/api/applications/{id}/ai-extractions/{operationId}"
     elif path.endswith("/ai-extractions"):
         path = "/api/applications/{id}/ai-extractions"
@@ -159,7 +163,9 @@ def validate_sample(spec, sample):
         context.prec = max(28, len(raw_body))
         validator.validate(body)
     if sample["status"] in (201, 202):
-        if "operationId" in body:
+        if "attemptId" in body:
+            expected = "/api/applications/" + body["applicationId"] + "/fact-attempts/" + body["attemptId"]
+        elif "operationId" in body:
             expected = "/api/applications/" + body["applicationId"] + "/ai-extractions/" + body["operationId"]
         else:
             expected = "/api/applications/" + body["id"]

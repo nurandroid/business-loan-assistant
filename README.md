@@ -1,6 +1,6 @@
 # Business Loan Assistant
 
-A local Spring Boot application that creates and edits fictional business loan drafts, keeps immutable version history, and extracts explicit monthly revenue from a saved version.
+A local Spring Boot application that creates and edits fictional business loan drafts, keeps immutable version history, persists fact collection attempts, and extracts explicit monthly revenue from a saved version.
 
 ## Requirements
 
@@ -86,7 +86,7 @@ GitHub Actions runs Maven followed by full OpenAPI 3.1 and actual HTTP response-
 
 ~~~bash
 docker build -t loan-assistant-openapi-validator tools/openapi
-docker run --rm -v "$PWD:/workspace:ro" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json --responses target/http-ai-samples.json --responses target/http-ai-real-samples.json --responses target/http-ai-race-samples.json
+docker run --rm -v "$PWD:/workspace:ro" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json --responses target/http-ai-samples.json --responses target/http-ai-real-samples.json --responses target/http-ai-race-samples.json --responses target/http-fact-attempt-samples.json --responses target/http-fact-upgrade-samples.json
 ~~~
 
 In PowerShell use `-v "${PWD}:/workspace:ro"`. See [API verification](docs/api/verification.md) for coverage and the Compose restart scenario.
@@ -140,6 +140,26 @@ Flyway V3 copies existing V2 drafts into version-1 history and preserves their
 creation keys. V1/V2 remain unchanged. See the [versioning contract](docs/api/application-versioning.md)
 and [verification](docs/api/verification.md) for validation, concurrency and
 the isolated restart check.
+
+## Persist fact collection attempts (TASK-012)
+
+Use a current DRAFT/IDLE application and a new UUID key:
+
+~~~bash
+curl -i http://localhost:8080/api/applications/REPLACE_WITH_APPLICATION_UUID/fact-attempts \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: 6f6a7890-1234-4abc-8def-0123456789ad' \
+  -d '{"dataVersion":1}'
+curl -i http://localhost:8080/api/applications/REPLACE_WITH_APPLICATION_UUID/fact-attempts
+curl -i http://localhost:8080/api/applications/REPLACE_WITH_APPLICATION_UUID/fact-attempts/REPLACE_WITH_ATTEMPT_UUID
+~~~
+
+Creation returns 201 and Location with COLLECTING, zero rounds, null facts and
+empty history. It makes no model call. Multiple keys can create attempts for the
+same version; the collection survives restart. A content-changing PUT marks all
+unconfirmed attempts SUPERSEDED; POST retry still returns its original saved
+COLLECTING response. Advance, questions, answers and confirmation remain planned.
+See the [facts contract](docs/api/business-facts-dialog.md).
 
 ## Project documentation
 
