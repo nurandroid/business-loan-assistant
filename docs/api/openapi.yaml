@@ -375,6 +375,23 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
   /api/applications/{id}/fact-attempts:
+    get:
+      summary: List all historical and current fact attempts (planned)
+      operationId: listFactAttempts
+      description: Read only; ordered by createdAt then attemptId, including superseded attempts.
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      responses:
+        '200':
+          description: Complete attempt history without a provider call
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/FactAttempt'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/FactNotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
     post:
       summary: Create or replay a fact collection attempt (planned)
       operationId: createFactAttempt
@@ -414,7 +431,7 @@ paths:
         - $ref: '#/components/parameters/FactAttemptId'
       responses:
         '200':
-          description: Persisted state, question, summary and latest AI operation
+          description: Persisted state, complete dialogue, summary and all safe AI operation results/errors; no model call or history mutation
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FactAttempt'}
@@ -428,8 +445,8 @@ paths:
       description: >-
         Only COLLECTING may advance. At most one RUNNING AI operation per
         application. Existing monthly operation semantics for recovery, budget,
-        lock order, expiry and late completion apply. At five completed rounds
-        no further question may be published. A failed model operation leaves
+        lock order, expiry and late completion apply. At five accepted answers advance still processes all answers,
+        but may publish only a summary. processedRounds advances only on success. A failed model operation leaves
         the attempt COLLECTING and does not consume a round.
       parameters:
         - $ref: '#/components/parameters/ApplicationId'
@@ -467,7 +484,8 @@ paths:
       description: >-
         One round increments only when the first valid answer commits. Same-key
         replay does not increment; parallel different-key answers serialize and
-        only one is accepted. Fifth answer moves directly to SUMMARY_READY.
+        only one is accepted. Every accepted answer leaves COLLECTING until advance processes it.
+        Fifth-answer processing may update facts and summary only, never publish a sixth question.
       parameters:
         - $ref: '#/components/parameters/ApplicationId'
         - $ref: '#/components/parameters/FactAttemptId'
@@ -495,7 +513,8 @@ paths:
       summary: Confirm an edited immutable fact snapshot (planned)
       operationId: confirmFacts
       description: >-
-        Requires SUMMARY_READY and current dataVersion. Missing or conflicting
+        Requires SUMMARY_READY, processedRounds equal to completedRounds and current dataVersion.
+        Pending accepted answers cause DIALOG_STATE_CONFLICT. Missing or conflicting
         facts may be explicitly confirmed as such. Confirmation never changes
         the draft and never starts analysis.
       parameters:
@@ -634,30 +653,38 @@ components:
     FactAttempt:
       type: object
       additionalProperties: false
-      required: [attemptId, applicationId, dataVersion, state, completedRounds, question, facts, lastOperation]
+      required: [attemptId, applicationId, dataVersion, createdAt, state, completedRounds, processedRounds, dialogue, facts, operations]
       properties:
         attemptId: {type: string, format: uuid}
         applicationId: {type: string, format: uuid}
         dataVersion: {$ref: '#/components/schemas/FactDataVersion'}
+        createdAt: {type: string, format: date-time}
+        processedRounds: {type: integer, minimum: 0, maximum: 5}
         state:
           type: string
           enum: [COLLECTING, AWAITING_ANSWER, SUMMARY_READY, CONFIRMED, SUPERSEDED]
         completedRounds: {type: integer, minimum: 0, maximum: 5}
-        question:
-          oneOf:
-            - $ref: '#/components/schemas/FactQuestion'
-            - type: 'null'
+        dialogue:
+          type: array
+          maxItems: 5
+          items: {$ref: '#/components/schemas/FactDialogueRound'}
         facts:
           oneOf:
             - $ref: '#/components/schemas/BusinessFacts'
             - type: 'null'
-        lastOperation:
-          oneOf:
-            - $ref: '#/components/schemas/FactAiOperation'
-            - type: 'null'
+        operations:
+          type: array
+          items: {$ref: '#/components/schemas/FactAiOperation'}
       description: >-
-        question is non-null only in AWAITING_ANSWER. facts are proposals, not
-        an application overwrite. Historical attempts remain readable.
+        dialogue ordered by round, operations by createdAt then operationId.
+        Server enforces processedRounds <= completedRounds and equality plus
+        successful processing before SUMMARY_READY/CONFIRMED. Stale facts may
+        remain visible in COLLECTING but cannot be confirmed. Old attempts remain readable.
+      allOf:
+        - if: {properties: {state: {enum: [SUMMARY_READY, CONFIRMED]}}, required: [state]}
+          then:
+            properties:
+              facts: {$ref: '#/components/schemas/BusinessFacts'}
     FactQuestion:
       type: object
       additionalProperties: false
@@ -666,6 +693,24 @@ components:
         questionId: {type: string, format: uuid}
         round: {type: integer, minimum: 1, maximum: 5}
         text: {type: string, minLength: 1}
+    FactDialogueRound:
+      type: object
+      additionalProperties: false
+      required: [question, operationId, answer]
+      properties:
+        question: {$ref: '#/components/schemas/FactQuestion'}
+        operationId: {type: string, format: uuid}
+        answer:
+          oneOf:
+            - $ref: '#/components/schemas/AcceptedFactAnswer'
+            - type: 'null'
+    AcceptedFactAnswer:
+      type: object
+      additionalProperties: false
+      required: [text, acceptedAt]
+      properties:
+        text: {type: string, minLength: 1}
+        acceptedAt: {type: string, format: date-time}
     ModelQuestion:
       type: object
       additionalProperties: false
@@ -677,29 +722,33 @@ components:
       additionalProperties: false
       required: [monthlyRevenue, operatingExpenses, existingObligationPayments, repaymentSource]
       examples:
-        - monthlyRevenue: {state: UNKNOWN, value: null, period: null, candidates: []}
-          operatingExpenses: {state: UNKNOWN, value: null, period: null, candidates: []}
-          existingObligationPayments: {state: UNKNOWN, value: null, period: null, candidates: []}
-          repaymentSource: {state: UNKNOWN, value: null, candidates: []}
+        - monthlyRevenue: {state: UNKNOWN, value: null, period: null, candidates: [], conflictDescription: null}
+          operatingExpenses: {state: UNKNOWN, value: null, period: null, candidates: [], conflictDescription: null}
+          existingObligationPayments: {state: UNKNOWN, value: null, period: null, candidates: [], conflictDescription: null}
+          repaymentSource: {state: UNKNOWN, value: null, candidates: [], conflictDescription: null}
         - monthlyRevenue:
+            conflictDescription: null
             state: KNOWN
             value: 900000
             period: MONTH
             candidates:
               - {origin: SOURCE_TEXT, dataVersion: 1, attemptId: 11111111-1111-4111-8111-111111111111, round: null, quote: 'Выручка 900000 рублей в месяц', submittedValue: 900000, period: MONTH}
           operatingExpenses:
+            conflictDescription: null
             state: KNOWN
             value: 600000
             period: MONTH
             candidates:
               - {origin: SOURCE_TEXT, dataVersion: 1, attemptId: 11111111-1111-4111-8111-111111111111, round: null, quote: 'Расходы 600000 рублей в месяц', submittedValue: 600000, period: MONTH}
           existingObligationPayments:
+            conflictDescription: null
             state: KNOWN
             value: 0
             period: MONTH
             candidates:
               - {origin: USER_ANSWER, dataVersion: 1, attemptId: 11111111-1111-4111-8111-111111111111, round: 1, quote: 'Платеж 0 рублей в месяц', submittedValue: 0, period: MONTH}
           repaymentSource:
+            conflictDescription: null
             state: KNOWN
             value: Business cash flow
             candidates:
@@ -722,8 +771,9 @@ components:
     MonetaryFact:
       type: object
       additionalProperties: false
-      required: [state, value, period, candidates]
+      required: [state, value, period, candidates, conflictDescription]
       properties:
+        conflictDescription: {type: [string, 'null']}
         state: {type: string, enum: [UNKNOWN, KNOWN, NONE, CONFLICT]}
         value: {type: ['number', 'null'], minimum: 0, multipleOf: 0.01}
         period: {type: ['string', 'null'], enum: [MONTH, YEAR, null]}
@@ -731,6 +781,13 @@ components:
           type: array
           items: {$ref: '#/components/schemas/FactCandidate'}
       allOf:
+        - if: {properties: {state: {const: CONFLICT}}, required: [state]}
+          then:
+            properties:
+              conflictDescription: {type: string, minLength: 1, pattern: '\S'}
+              candidates: {minItems: 2, uniqueItems: true}
+          else:
+            properties: {conflictDescription: {type: 'null'}}
         - if: {properties: {state: {const: KNOWN}}, required: [state]}
           then: {properties: {value: {type: number}, period: {enum: [MONTH, YEAR]}}}
           else: {properties: {value: {type: 'null'}, period: {type: 'null'}}}
@@ -752,14 +809,22 @@ components:
     RepaymentSourceFact:
       type: object
       additionalProperties: false
-      required: [state, value, candidates]
+      required: [state, value, candidates, conflictDescription]
       properties:
+        conflictDescription: {type: [string, 'null']}
         state: {type: string, enum: [UNKNOWN, KNOWN, NONE, CONFLICT]}
         value: {type: ['string', 'null']}
         candidates:
           type: array
           items: {$ref: '#/components/schemas/FactCandidate'}
       allOf:
+        - if: {properties: {state: {const: CONFLICT}}, required: [state]}
+          then:
+            properties:
+              conflictDescription: {type: string, minLength: 1, pattern: '\S'}
+              candidates: {minItems: 2, uniqueItems: true}
+          else:
+            properties: {conflictDescription: {type: 'null'}}
         - if: {properties: {state: {const: KNOWN}}, required: [state]}
           then: {properties: {value: {type: string, minLength: 1}}}
           else: {properties: {value: {type: 'null'}}}
@@ -779,11 +844,21 @@ components:
         SOURCE_TEXT/USER_ANSWER quote must be a nonblank continuous substring
         of the saved source/answer; USER_EDIT has null quote and records actor
         and time server-side. A quote proves provenance, not interpretation.
+      allOf:
+        - if: {properties: {origin: {const: USER_EDIT}}, required: [origin]}
+          then: {properties: {quote: {type: 'null'}}}
+          else: {properties: {quote: {type: string, minLength: 1, pattern: '\S'}}}
+        - if: {properties: {origin: {const: USER_ANSWER}}, required: [origin]}
+          then: {properties: {round: {type: integer}}}
+        - if: {properties: {origin: {const: SOURCE_TEXT}}, required: [origin]}
+          then: {properties: {round: {type: 'null'}}}
     FactAiOperation:
       type: object
       additionalProperties: false
-      required: [operationId, applicationId, attemptId, dataVersion, expectedRound, purpose, status, mode, result, error, metadata, cost]
+      required: [createdAt, completedAt, operationId, applicationId, attemptId, dataVersion, expectedRound, purpose, status, mode, result, error, metadata, cost]
       properties:
+        createdAt: {type: string, format: date-time}
+        completedAt: {type: [string, 'null'], format: date-time}
         operationId: {type: string, format: uuid}
         applicationId: {type: string, format: uuid}
         attemptId: {type: string, format: uuid}
@@ -837,8 +912,9 @@ components:
     FactConfirmation:
       type: object
       additionalProperties: false
-      required: [confirmationId, applicationId, attemptId, dataVersion, confirmedAt, facts]
+      required: [confirmationId, applicationId, attemptId, dataVersion, processedRounds, confirmedAt, facts]
       properties:
+        processedRounds: {type: integer, minimum: 0, maximum: 5}
         confirmationId: {type: string, format: uuid}
         applicationId: {type: string, format: uuid}
         attemptId: {type: string, format: uuid}

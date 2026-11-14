@@ -1,0 +1,706 @@
+[
+  {
+    "name": "facts-example-0",
+    "schema": "BusinessFacts",
+    "value": {
+      "monthlyRevenue": {
+        "state": "UNKNOWN",
+        "value": null,
+        "period": null,
+        "candidates": [],
+        "conflictDescription": null
+      },
+      "operatingExpenses": {
+        "state": "UNKNOWN",
+        "value": null,
+        "period": null,
+        "candidates": [],
+        "conflictDescription": null
+      },
+      "existingObligationPayments": {
+        "state": "UNKNOWN",
+        "value": null,
+        "period": null,
+        "candidates": [],
+        "conflictDescription": null
+      },
+      "repaymentSource": {
+        "state": "UNKNOWN",
+        "value": null,
+        "candidates": [],
+        "conflictDescription": null
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "facts-example-1",
+    "schema": "BusinessFacts",
+    "value": {
+      "monthlyRevenue": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "value": 900000,
+        "period": "MONTH",
+        "candidates": [
+          {
+            "origin": "SOURCE_TEXT",
+            "dataVersion": 1,
+            "attemptId": "11111111-1111-4111-8111-111111111111",
+            "round": null,
+            "quote": "Выручка 900000 рублей в месяц",
+            "submittedValue": 900000,
+            "period": "MONTH"
+          }
+        ]
+      },
+      "operatingExpenses": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "value": 600000,
+        "period": "MONTH",
+        "candidates": [
+          {
+            "origin": "SOURCE_TEXT",
+            "dataVersion": 1,
+            "attemptId": "11111111-1111-4111-8111-111111111111",
+            "round": null,
+            "quote": "Расходы 600000 рублей в месяц",
+            "submittedValue": 600000,
+            "period": "MONTH"
+          }
+        ]
+      },
+      "existingObligationPayments": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "value": 0,
+        "period": "MONTH",
+        "candidates": [
+          {
+            "origin": "USER_ANSWER",
+            "dataVersion": 1,
+            "attemptId": "11111111-1111-4111-8111-111111111111",
+            "round": 1,
+            "quote": "Платеж 0 рублей в месяц",
+            "submittedValue": 0,
+            "period": "MONTH"
+          }
+        ]
+      },
+      "repaymentSource": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "value": "Business cash flow",
+        "candidates": [
+          {
+            "origin": "USER_ANSWER",
+            "dataVersion": 1,
+            "attemptId": "11111111-1111-4111-8111-111111111111",
+            "round": 1,
+            "quote": "Business cash flow",
+            "submittedValue": "Business cash flow",
+            "period": null
+          }
+        ]
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "MonthlyRevenueFact-conflict",
+    "schema": "MonthlyRevenueFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [
+        {
+          "origin": "SOURCE_TEXT",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": 900000,
+          "period": "MONTH"
+        },
+        {
+          "origin": "USER_ANSWER",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": 5,
+          "quote": "Выручка 700000 рублей в месяц",
+          "submittedValue": 700000,
+          "period": "MONTH"
+        }
+      ],
+      "conflictDescription": "Conflicting statements require resolution",
+      "period": null
+    },
+    "valid": true
+  },
+  {
+    "name": "MonthlyRevenueFact-missing-description",
+    "schema": "MonthlyRevenueFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [
+        {
+          "origin": "SOURCE_TEXT",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": 900000,
+          "period": "MONTH"
+        },
+        {
+          "origin": "USER_ANSWER",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": 5,
+          "quote": "Выручка 700000 рублей в месяц",
+          "submittedValue": 700000,
+          "period": "MONTH"
+        }
+      ],
+      "period": null
+    },
+    "valid": false
+  },
+  {
+    "name": "MonthlyRevenueFact-null-description",
+    "schema": "MonthlyRevenueFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [
+        {
+          "origin": "SOURCE_TEXT",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": 900000,
+          "period": "MONTH"
+        },
+        {
+          "origin": "USER_ANSWER",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": 5,
+          "quote": "Выручка 700000 рублей в месяц",
+          "submittedValue": 700000,
+          "period": "MONTH"
+        }
+      ],
+      "conflictDescription": null,
+      "period": null
+    },
+    "valid": false
+  },
+  {
+    "name": "MonthlyRevenueFact-blank-description",
+    "schema": "MonthlyRevenueFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [
+        {
+          "origin": "SOURCE_TEXT",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": 900000,
+          "period": "MONTH"
+        },
+        {
+          "origin": "USER_ANSWER",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": 5,
+          "quote": "Выручка 700000 рублей в месяц",
+          "submittedValue": 700000,
+          "period": "MONTH"
+        }
+      ],
+      "conflictDescription": "  ",
+      "period": null
+    },
+    "valid": false
+  },
+  {
+    "name": "MonthlyRevenueFact-empty",
+    "schema": "MonthlyRevenueFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [],
+      "conflictDescription": "Conflicting statements require resolution",
+      "period": null
+    },
+    "valid": false
+  },
+  {
+    "name": "MonthlyRevenueFact-single",
+    "schema": "MonthlyRevenueFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [
+        {
+          "origin": "SOURCE_TEXT",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": 900000,
+          "period": "MONTH"
+        }
+      ],
+      "conflictDescription": "Conflicting statements require resolution",
+      "period": null
+    },
+    "valid": false
+  },
+  {
+    "name": "MonthlyRevenueFact-duplicates",
+    "schema": "MonthlyRevenueFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [
+        {
+          "origin": "SOURCE_TEXT",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": 900000,
+          "period": "MONTH"
+        },
+        {
+          "origin": "SOURCE_TEXT",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": 900000,
+          "period": "MONTH"
+        }
+      ],
+      "conflictDescription": "Conflicting statements require resolution",
+      "period": null
+    },
+    "valid": false
+  },
+  {
+    "name": "MonthlyRevenueFact-no-origin",
+    "schema": "MonthlyRevenueFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [
+        {
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": 900000,
+          "period": "MONTH"
+        },
+        {
+          "origin": "USER_ANSWER",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": 5,
+          "quote": "Выручка 700000 рублей в месяц",
+          "submittedValue": 700000,
+          "period": "MONTH"
+        }
+      ],
+      "conflictDescription": "Conflicting statements require resolution",
+      "period": null
+    },
+    "valid": false
+  },
+  {
+    "name": "MonthlyRevenueFact-answer-no-round",
+    "schema": "MonthlyRevenueFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [
+        {
+          "origin": "SOURCE_TEXT",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": 900000,
+          "period": "MONTH"
+        },
+        {
+          "origin": "USER_ANSWER",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 700000 рублей в месяц",
+          "submittedValue": 700000,
+          "period": "MONTH"
+        }
+      ],
+      "conflictDescription": "Conflicting statements require resolution",
+      "period": null
+    },
+    "valid": false
+  },
+  {
+    "name": "MonthlyRevenueFact-known",
+    "schema": "MonthlyRevenueFact",
+    "value": {
+      "state": "KNOWN",
+      "value": 0,
+      "candidates": [],
+      "conflictDescription": null,
+      "period": "MONTH"
+    },
+    "valid": true
+  },
+  {
+    "name": "MonthlyRevenueFact-known-description",
+    "schema": "MonthlyRevenueFact",
+    "value": {
+      "state": "KNOWN",
+      "value": 0,
+      "candidates": [],
+      "conflictDescription": "Unexpected",
+      "period": "MONTH"
+    },
+    "valid": false
+  },
+  {
+    "name": "RepaymentSourceFact-conflict",
+    "schema": "RepaymentSourceFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [
+        {
+          "origin": "SOURCE_TEXT",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": "Business cash flow",
+          "period": null
+        },
+        {
+          "origin": "USER_ANSWER",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": 5,
+          "quote": "Выручка 700000 рублей в месяц",
+          "submittedValue": "No source",
+          "period": null
+        }
+      ],
+      "conflictDescription": "Conflicting statements require resolution"
+    },
+    "valid": true
+  },
+  {
+    "name": "RepaymentSourceFact-missing-description",
+    "schema": "RepaymentSourceFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [
+        {
+          "origin": "SOURCE_TEXT",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": "Business cash flow",
+          "period": null
+        },
+        {
+          "origin": "USER_ANSWER",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": 5,
+          "quote": "Выручка 700000 рублей в месяц",
+          "submittedValue": "No source",
+          "period": null
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "RepaymentSourceFact-null-description",
+    "schema": "RepaymentSourceFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [
+        {
+          "origin": "SOURCE_TEXT",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": "Business cash flow",
+          "period": null
+        },
+        {
+          "origin": "USER_ANSWER",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": 5,
+          "quote": "Выручка 700000 рублей в месяц",
+          "submittedValue": "No source",
+          "period": null
+        }
+      ],
+      "conflictDescription": null
+    },
+    "valid": false
+  },
+  {
+    "name": "RepaymentSourceFact-blank-description",
+    "schema": "RepaymentSourceFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [
+        {
+          "origin": "SOURCE_TEXT",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": "Business cash flow",
+          "period": null
+        },
+        {
+          "origin": "USER_ANSWER",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": 5,
+          "quote": "Выручка 700000 рублей в месяц",
+          "submittedValue": "No source",
+          "period": null
+        }
+      ],
+      "conflictDescription": "  "
+    },
+    "valid": false
+  },
+  {
+    "name": "RepaymentSourceFact-empty",
+    "schema": "RepaymentSourceFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [],
+      "conflictDescription": "Conflicting statements require resolution"
+    },
+    "valid": false
+  },
+  {
+    "name": "RepaymentSourceFact-single",
+    "schema": "RepaymentSourceFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [
+        {
+          "origin": "SOURCE_TEXT",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": "Business cash flow",
+          "period": null
+        }
+      ],
+      "conflictDescription": "Conflicting statements require resolution"
+    },
+    "valid": false
+  },
+  {
+    "name": "RepaymentSourceFact-duplicates",
+    "schema": "RepaymentSourceFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [
+        {
+          "origin": "SOURCE_TEXT",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": "Business cash flow",
+          "period": null
+        },
+        {
+          "origin": "SOURCE_TEXT",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": "Business cash flow",
+          "period": null
+        }
+      ],
+      "conflictDescription": "Conflicting statements require resolution"
+    },
+    "valid": false
+  },
+  {
+    "name": "RepaymentSourceFact-no-origin",
+    "schema": "RepaymentSourceFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [
+        {
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": "Business cash flow",
+          "period": null
+        },
+        {
+          "origin": "USER_ANSWER",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": 5,
+          "quote": "Выручка 700000 рублей в месяц",
+          "submittedValue": "No source",
+          "period": null
+        }
+      ],
+      "conflictDescription": "Conflicting statements require resolution"
+    },
+    "valid": false
+  },
+  {
+    "name": "RepaymentSourceFact-answer-no-round",
+    "schema": "RepaymentSourceFact",
+    "value": {
+      "state": "CONFLICT",
+      "value": null,
+      "candidates": [
+        {
+          "origin": "SOURCE_TEXT",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 900000 рублей в месяц",
+          "submittedValue": "Business cash flow",
+          "period": null
+        },
+        {
+          "origin": "USER_ANSWER",
+          "dataVersion": 1,
+          "attemptId": "11111111-1111-4111-8111-111111111111",
+          "round": null,
+          "quote": "Выручка 700000 рублей в месяц",
+          "submittedValue": "No source",
+          "period": null
+        }
+      ],
+      "conflictDescription": "Conflicting statements require resolution"
+    },
+    "valid": false
+  },
+  {
+    "name": "RepaymentSourceFact-known",
+    "schema": "RepaymentSourceFact",
+    "value": {
+      "state": "KNOWN",
+      "value": "Business cash flow",
+      "candidates": [],
+      "conflictDescription": null
+    },
+    "valid": true
+  },
+  {
+    "name": "RepaymentSourceFact-known-description",
+    "schema": "RepaymentSourceFact",
+    "value": {
+      "state": "KNOWN",
+      "value": "Business cash flow",
+      "candidates": [],
+      "conflictDescription": "Unexpected"
+    },
+    "valid": false
+  },
+  {
+    "name": "confirmed-conflict",
+    "schema": "FactConfirmation",
+    "value": {
+      "confirmationId": "11111111-1111-4111-8111-111111111111",
+      "applicationId": "11111111-1111-4111-8111-111111111111",
+      "attemptId": "11111111-1111-4111-8111-111111111111",
+      "dataVersion": 1,
+      "processedRounds": 5,
+      "confirmedAt": "2026-11-14T12:00:00Z",
+      "facts": {
+        "monthlyRevenue": {
+          "state": "CONFLICT",
+          "value": null,
+          "candidates": [
+            {
+              "origin": "SOURCE_TEXT",
+              "dataVersion": 1,
+              "attemptId": "11111111-1111-4111-8111-111111111111",
+              "round": null,
+              "quote": "Выручка 900000 рублей в месяц",
+              "submittedValue": 900000,
+              "period": "MONTH"
+            },
+            {
+              "origin": "USER_ANSWER",
+              "dataVersion": 1,
+              "attemptId": "11111111-1111-4111-8111-111111111111",
+              "round": 5,
+              "quote": "Выручка 700000 рублей в месяц",
+              "submittedValue": 700000,
+              "period": "MONTH"
+            }
+          ],
+          "conflictDescription": "Conflicting statements require resolution",
+          "period": null
+        },
+        "operatingExpenses": {
+          "state": "UNKNOWN",
+          "value": null,
+          "period": null,
+          "candidates": [],
+          "conflictDescription": null
+        },
+        "existingObligationPayments": {
+          "state": "UNKNOWN",
+          "value": null,
+          "period": null,
+          "candidates": [],
+          "conflictDescription": null
+        },
+        "repaymentSource": {
+          "state": "UNKNOWN",
+          "value": null,
+          "candidates": [],
+          "conflictDescription": null
+        }
+      }
+    },
+    "valid": true
+  }
+]
