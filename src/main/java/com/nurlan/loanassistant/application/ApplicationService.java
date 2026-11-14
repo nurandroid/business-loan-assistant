@@ -47,15 +47,21 @@ public class ApplicationService {
                         "Idempotency key was already used for different data");
             return saved.result();
         }
-        while (true) {
+        for (int attempt = 1; attempt <= AiExtractionService.MAX_ACTION_ATTEMPTS; attempt++) {
             // No application lock is retained when the edit/key reservation begins.
             extractions.recoverExpired(id);
             try {
                 return transactions.execute(tx -> updateAction(id, key, input));
             } catch (ExpiredBetweenPhases ignored) {
-                // Roll back the edit key; recover in its own transaction, then retry.
+                // Roll back the edit key. On the last attempt, commit recovery
+                // once more without starting another business action.
+                if (attempt == AiExtractionService.MAX_ACTION_ATTEMPTS) {
+                    extractions.recoverExpired(id);
+                    throw AiExtractionService.retryAfterConcurrentChange();
+                }
             }
         }
+        throw AiExtractionService.retryAfterConcurrentChange();
     }
 
     private static final class ExpiredBetweenPhases extends RuntimeException {}

@@ -86,3 +86,29 @@ regressions, OpenAPI 3.1 structure, 50 Schema Objects and 298 freshly captured
 HTTP responses. `git diff --check` passed. No migration was changed and no
 paid provider request was made. This fix is a separate executor commit; merge
 and publication remain pending independent review and architect acceptance.
+
+## TASK-009-FIX-2 — Bound interphase action attempts
+
+The architect limited each HTTP request to three internal business-action
+attempts when another expired operation appears between recovery and action.
+POST and PUT now stop after the third failed attempt, commit one final separate
+recovery, and return `409 OPERATION_IN_PROGRESS` with empty `fieldErrors` and a
+safe retry message. No fourth action or provider call occurs. The existing
+application-row lock timeout remains in force for every short transaction.
+
+The HTTP/PostgreSQL regression suite injects an expired REAL RUNNING operation
+through a separate committed connection at the exact action-lock boundary.
+One injection permits POST and PUT to recover and succeed on their second
+action attempt. Three successive injections cause finite 409 responses. Direct
+SQL verifies each old operation becomes FAILED/PROCESSING_INTERRUPTED, the
+draft returns to IDLE, UNKNOWN reserves stay accounted, and rejected actions
+leave no new key, operation, snapshot or reservation. The local extractor's
+call count is zero on exhausted requests. The tests use no clock sleep, paid
+API call, public endpoint or production race switch.
+
+Corretto 21 `./mvnw.cmd -B clean verify` passed 50 tests with no failures,
+errors or skips. The isolated OpenAPI validator passed 10 self-tests, OpenAPI
+3.1 structure, 50 Schema Objects and 306 freshly captured HTTP responses,
+including the controlled race responses. `git diff --check` passed. No
+migration or provider integration setting changed. This fix remains unmerged
+and unpublished pending independent review and architect acceptance.

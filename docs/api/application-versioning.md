@@ -70,6 +70,13 @@ same key with a different normalized body or expected version returns `409
 IDEMPOTENCY_KEY_CONFLICT`; an unfinished same-key operation returns `409
 OPERATION_IN_PROGRESS`.
 
+When an extraction expires between PUT's recovery and edit phases, the edit
+transaction rolls back its key and retries after a separate committed recovery.
+There are at most three internal edit attempts per HTTP request. If all three
+meet concurrent expiry, one final recovery commits without another edit attempt;
+PUT returns `409 OPERATION_IN_PROGRESS` with empty `fieldErrors` and a safe
+message asking the client to retry. This does not alter completed PUT replay.
+
 For a new operation, a stale version returns `409 DATA_VERSION_CONFLICT`
 without changing data or reserving the key. This check applies even to a
 no-op. Thus two different keys changing the same expected version cannot lose

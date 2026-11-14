@@ -24,7 +24,12 @@ anything, and commits the RUNNING operation and application state together.
 An action rejected for stale version or budget rolls back only its own writes;
 the earlier recovery stays committed. If expiry crosses the phase boundary,
 the action rolls back, recovery runs separately, and all action preconditions
-are read again. PUT follows the same recovery/action split after normalized
+are read again. Each HTTP request makes at most three internal business-action
+attempts. If the third also encounters an expired operation, a final separate
+recovery commits without a fourth attempt, and the endpoint returns 409
+`OPERATION_IN_PROGRESS` with empty `fieldErrors` and a safe request-to-retry
+message. These attempts do not repeat a provider call or retain rejected keys,
+operations, snapshots or reservations. PUT follows the same recovery/action split after normalized
 field validation; completed PUT replays remain stable. The model runs only
 after the action commit, outside a DB transaction. Finalization takes the application lock,
 then the budget lock, then conditionally updates the same RUNNING operation

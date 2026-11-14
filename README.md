@@ -86,7 +86,7 @@ GitHub Actions runs Maven followed by full OpenAPI 3.1 and actual HTTP response-
 
 ~~~bash
 docker build -t loan-assistant-openapi-validator tools/openapi
-docker run --rm -v "$PWD:/workspace:ro" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json --responses target/http-ai-samples.json --responses target/http-ai-real-samples.json
+docker run --rm -v "$PWD:/workspace:ro" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json --responses target/http-ai-samples.json --responses target/http-ai-real-samples.json --responses target/http-ai-race-samples.json
 ~~~
 
 In PowerShell use `-v "${PWD}:/workspace:ro"`. See [API verification](docs/api/verification.md) for coverage and the Compose restart scenario.

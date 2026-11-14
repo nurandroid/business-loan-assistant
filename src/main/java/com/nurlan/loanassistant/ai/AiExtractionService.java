@@ -15,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class AiExtractionService {
     // Full published context window, not a prediction of the actual request size.
     public static final BigDecimal RESERVE_USD = new BigDecimal("0.604608");
+    public static final int MAX_ACTION_ATTEMPTS = 3;
     private static final BigDecimal MILLION = new BigDecimal("1000000");
     private static final String DEMO_KNOWN = "Месячная выручка — 900000 рублей. Расходы — 600000 рублей";
     private static final String DEMO_UNKNOWN = "Выручка пока не указана.";
@@ -55,8 +56,8 @@ public class AiExtractionService {
         });
         if (replay != null) return replay;
 
-        Start prepared;
-        while (true) {
+        Start prepared = null;
+        for (int attempt = 1; attempt <= MAX_ACTION_ATTEMPTS; attempt++) {
             prepared = transactions.execute(tx -> {
                 operations.lockApplication(id);
                 // Another request may have claimed this key or changed the draft
@@ -94,7 +95,9 @@ public class AiExtractionService {
             // Expiry crossed the phase boundary. Commit recovery separately,
             // then re-read all preconditions under a fresh action lock.
             recoverExpired(id);
+            if (attempt == MAX_ACTION_ATTEMPTS) throw retryAfterConcurrentChange();
         }
+        if (prepared == null) throw retryAfterConcurrentChange();
         if (!prepared.newOperation()) return prepared;
         AiExtractionOperation op = prepared.operation();
         String source = applications.findVersion(id, version).orElseThrow().businessDescription();
@@ -168,6 +171,11 @@ public class AiExtractionService {
             operations.lockApplication(id);
             recoverLocked(id);
         });
+    }
+
+    public static ApiException retryAfterConcurrentChange() {
+        return new ApiException(HttpStatus.CONFLICT, "OPERATION_IN_PROGRESS",
+                "Operation is in progress; please retry the request");
     }
 
     /** The caller holds the application row lock. */

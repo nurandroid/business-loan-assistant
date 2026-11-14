@@ -7,7 +7,7 @@ Run with JDK 21 and Docker from the repository root:
 ~~~bash
 ./mvnw -B clean verify
 docker build -t loan-assistant-openapi-validator tools/openapi
-docker run --rm -v "$PWD:/workspace:ro" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json --responses target/http-ai-samples.json --responses target/http-ai-real-samples.json
+docker run --rm -v "$PWD:/workspace:ro" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json --responses target/http-ai-samples.json --responses target/http-ai-real-samples.json --responses target/http-ai-race-samples.json
 ~~~
 
 In Windows PowerShell, use `.\mvnw.cmd -B clean verify` and the mount
@@ -46,7 +46,8 @@ The structural validator alone did not reject every malformed nested schema;
 the additional metaschema pass closes the TASK-004 review finding.
 
 JUnit captures actual HTTP responses in `target/http-contract-samples.json`,
-`target/http-ai-samples.json` and `target/http-ai-real-samples.json`.
+`target/http-ai-samples.json`, `target/http-ai-real-samples.json` and
+`target/http-ai-race-samples.json`.
 For each, the Python validator selects the OpenAPI operation and status, resolves
 the response schema and checks required fields, types, extra fields, constants,
 ranges, multipleOf, UUID/date-time formats, JSON content type and exact Location.

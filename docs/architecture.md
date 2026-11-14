@@ -132,7 +132,10 @@ POST action. The action takes a fresh application lock and rechecks key,
 version, state and budget. PUT uses the same separate recovery/action boundary;
 its action rolls back a rejected edit key or snapshot without undoing recovery.
 If expiry crosses the phase boundary, the action rolls back and repeats the
-recovery phase. Reservation, application RUNNING state and operation insertion
+recovery phase, up to three action attempts per HTTP request. After a third
+failed attempt, a final separate recovery commits before a safe 409
+OPERATION_IN_PROGRESS response asks for a new request. No fourth action or
+provider send occurs. Reservation, application RUNNING state and operation insertion
 commit together; the bounded model call runs outside SQL transactions.
 Completion or DB-time expiry takes the same
 application → budget → operation lock order and conditionally transitions only

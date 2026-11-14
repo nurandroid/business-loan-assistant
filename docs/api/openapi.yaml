@@ -83,7 +83,11 @@ paths:
         while a completed retry with an allowed expectedDataVersion replays its
         saved response even after the current version changes. Malformed JSON
         and a wrong field type remain INVALID_REQUEST. Other field behavior is
-        unchanged from TASK-004.
+        unchanged from TASK-004. If an extraction expires between its separate
+        recovery phase and this edit action, the edit rolls back and retries
+        after recovery. At most three internal edit attempts occur; exhaustion
+        returns OPERATION_IN_PROGRESS and asks the client to retry. No failed
+        attempt saves an edit key or snapshot.
       operationId: replaceApplicationDraft
       parameters:
         - name: id
@@ -116,11 +120,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
         '409':
-          description: Idempotency conflict, operation in progress, stale version, or invalid state
+          description: >-
+            Idempotency conflict, operation in progress, stale version, invalid
+            state, or exhaustion of three internal action attempts after
+            concurrent expiry. Exhaustion uses OPERATION_IN_PROGRESS with empty
+            fieldErrors and a safe message asking the client to retry.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+              examples:
+                retryAfterConcurrentChange:
+                  value:
+                    code: OPERATION_IN_PROGRESS
+                    message: Operation is in progress; please retry the request
+                    fieldErrors: []
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
         '500':
@@ -218,7 +232,11 @@ paths:
         New provider outcomes, including technical FAILED, return 201.
         Integer values outside 1..2147483647 return VALIDATION_FAILED before key
         lookup; malformed JSON, wrong types and extra/duplicate properties return
-        INVALID_REQUEST.
+        INVALID_REQUEST. If expiry crosses the separate recovery/action boundary,
+        at most three internal action attempts occur. After the final failed
+        attempt, recovery still commits independently; the response is 409
+        OPERATION_IN_PROGRESS with a safe retry message. These are database
+        attempts, never additional provider sends.
       operationId: startMonthlyRevenueExtraction
       parameters:
         - name: id
@@ -285,8 +303,12 @@ paths:
         '409':
           description: >-
             Idempotency conflict, operation in progress, stale version, invalid
-            application state, or insufficient REAL budget. Budget rejection is
-            pre-persistence and leaves the idempotency key reusable.
+            application state, insufficient REAL budget, or exhaustion of three
+            internal action attempts after concurrent expiry. Exhaustion returns
+            OPERATION_IN_PROGRESS with empty fieldErrors and a safe retry message;
+            the final expired operation is recovered without another action
+            attempt or model call. Budget rejection is pre-persistence and
+            leaves the idempotency key reusable.
           content:
             application/json:
               schema:
@@ -296,6 +318,11 @@ paths:
                   value:
                     code: AI_BUDGET_EXCEEDED
                     message: Available AI budget is insufficient
+                    fieldErrors: []
+                retryAfterConcurrentChange:
+                  value:
+                    code: OPERATION_IN_PROGRESS
+                    message: Operation is in progress; please retry the request
                     fieldErrors: []
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
