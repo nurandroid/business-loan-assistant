@@ -72,24 +72,13 @@ Removing the volume permanently deletes its database contents.
 
 The foundation and HTTP integration tests start real PostgreSQL containers through Testcontainers, so Docker must be available.
 
-```bash
-./mvnw -B clean verify
-```
-
-On Windows PowerShell, use:
+For the complete local verification flow, environment setup and review-package instructions, see [Development](docs/development.md). Run it from the repository root or a Git worktree:
 
 ```powershell
-.\mvnw.cmd -B clean verify
+.\tools\verify.ps1
 ```
 
-GitHub Actions runs Maven followed by full OpenAPI 3.1 and actual HTTP response-schema validation:
-
-~~~bash
-docker build -t loan-assistant-openapi-validator tools/openapi
-docker run --rm -v "$PWD:/workspace:ro" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json --responses target/http-ai-samples.json --responses target/http-ai-real-samples.json --responses target/http-ai-race-samples.json --responses target/http-fact-attempt-samples.json --responses target/http-fact-upgrade-samples.json
-~~~
-
-In PowerShell use `-v "${PWD}:/workspace:ro"`. See [API verification](docs/api/verification.md) for coverage and the Compose restart scenario.
+GitHub Actions runs Maven followed by OpenAPI 3.1 and actual HTTP response-schema validation. See [API verification](docs/api/verification.md) for validator coverage and the Compose restart scenario.
 
 ## Project scope
 

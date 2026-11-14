@@ -1,0 +1,53 @@
+# Development
+
+## Requirements
+
+- Git and PowerShell 7.4 or newer.
+- JDK 21. Set `JAVA_HOME` to the JDK root for the current PowerShell process; do not store a machine-specific path in the repository:
+
+  ```powershell
+  $env:JAVA_HOME = 'C:\path\to\jdk-21'
+  $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+  java -version
+  ```
+
+- Maven Wrapper is committed as `mvnw`, `mvnw.cmd` and `.mvn/wrapper/maven-wrapper.jar`. `.mvn/wrapper/maven-wrapper.properties` pins Maven 3.9.16. The first wrapper run may need network access to download Maven and dependencies. The dependency cache is under `$env:USERPROFILE\.m2\repository`.
+- Docker Desktop with a reachable Docker Engine and Compose v2. Integration tests use Testcontainers; the OpenAPI validator runs in Docker and does not require host Python.
+
+## Run the full local verification
+
+From the repository root or a Git worktree, run:
+
+```powershell
+.\tools\verify.ps1
+```
+
+The script checks Git, Java 21, Maven Wrapper/cache and Docker CLI/Engine, then runs `mvnw.cmd -B clean verify`. That clean build generates the HTTP captures and fixtures under `target/`. The script checks that every required file exists, is non-empty and was written during this run, builds the existing validator image from `tools/openapi`, and runs its self-tests and HTTP response validation against the captures.
+
+For troubleshooting one stage, the underlying commands are:
+
+```powershell
+.\mvnw.cmd -B clean verify
+docker build -t loan-assistant-openapi-validator tools/openapi
+docker run --rm --mount "type=bind,source=$((Get-Location).Path),target=/workspace,readonly" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json --responses target/http-ai-samples.json --responses target/http-ai-real-samples.json --responses target/http-ai-race-samples.json --responses target/http-fact-attempt-samples.json --responses target/http-fact-upgrade-samples.json
+```
+
+Run the validator after `clean verify`: it consumes generated captures and regression fixtures. Running it alone against an old `target/` can validate stale output. GitHub Actions uses the same Maven-then-validator order.
+
+## Common setup failures
+
+- **Wrong Java version:** check `java -version` and `$env:JAVA_HOME`. A `JAVA_HOME` pointing to Java 17 will make Maven use the wrong runtime even if a Java 21 installation exists elsewhere.
+- **Wrapper or dependency download fails:** check network access and the Maven cache at `$env:USERPROFILE\.m2`. Do not delete the cache as a first troubleshooting step.
+- **Docker Engine unavailable:** `docker --version` only checks the CLI. `docker info` must also succeed; start Docker Desktop or resolve access to its engine before running this verification. Testcontainers and OpenAPI validation cannot pass without the Engine.
+- **Missing capture/fixture:** rerun the full script so `clean verify` regenerates all outputs. The script stops before OpenAPI validation when an expected file is absent or stale.
+- **Running from another directory:** the scripts locate the repository through Git, so invoking them from a linked Git worktree is supported. The package output must be outside the repository.
+
+## External review package
+
+Create a review bundle from exact commit objects, not the current working files:
+
+```powershell
+.\tools\package-review.ps1 -BaseSha <full-base-sha> -HeadSha <full-head-sha> -OutputPath 'C:\review\TASK-014.zip' -VerificationReportPath 'C:\review\verification.md'
+```
+
+The output is a ZIP containing all non-excluded head sources, the full base-to-head diff, a change list, the supplied verification report, and a SHA-256 manifest. Add exclusions as `-Exclude 'path-or-glob=reason'`; exclusions apply to sources and diff alike and appear in the manifest. Default exclusions cover local secrets and generated/local files. Per-file and total source limits fail explicitly rather than truncating or omitting data; raise `-MaxFileBytes` or `-MaxTotalBytes` when reviewing a larger repository. Git submodules and Windows-incompatible paths fail explicitly instead of being skipped. The output path must be outside the repository and must not already exist.
