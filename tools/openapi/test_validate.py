@@ -301,3 +301,25 @@ class FactAttemptHttpCompatibilityTest(unittest.TestCase):
         missing_field["body"] = json.dumps(payload)
         with self.assertRaises(ValidationError):
             validate_sample(spec, missing_field)
+
+
+class FactDialogueCompatibilityTest(unittest.TestCase):
+    def test_sdk_wire_envelope_and_public_result(self):
+        from jsonschema import Draft202012Validator
+        from decimal import localcontext
+        wire = Draft202012Validator(load_spec(Path("src/main/resources/ai/fact-dialogue-schema-v1.json")))
+        spec = load_spec(Path("docs/api/openapi.yaml"))
+        public = Draft202012Validator({"$ref": "#/components/schemas/FactModelResult", "components": spec["components"]})
+        samples = json.loads(Path("target/fact-dialogue-samples.json").read_text())
+        self.assertTrue(samples)
+        for sample in samples:
+            with localcontext() as ctx:
+                ctx.prec = max(28,len(sample["wire"]),len(sample["public"]))
+                wire.validate(json.loads(sample["wire"],parse_float=Decimal))
+                public.validate(json.loads(sample["public"],parse_float=Decimal))
+
+    def test_overflow_wire_is_not_a_public_result(self):
+        from jsonschema import Draft202012Validator
+        value = json.loads(Path("target/fact-dialogue-overflow.json").read_text(), parse_float=Decimal)
+        Draft202012Validator(load_spec(Path("src/main/resources/ai/fact-dialogue-schema-v1.json"))).validate(value)
+        self.assertEqual(value, {"capacityExceeded": True, "result": None})

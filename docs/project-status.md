@@ -95,3 +95,9 @@ planned. TASK-011 is accepted through FIX-1 per the TASK-012 handoff; its earlie
 pending labels above and in historical reports describe those earlier checkpoints.
 TASK-012 is locally implemented; independent review and architect acceptance
 remain pending. See [TASK-012](tasks/TASK-012.md) for exact verification evidence.
+
+
+TASK-013 adds an explicitly constructed internal dialogue model adapter with full
+saved question/answer context and validated facts/question/sufficiency proposals.
+It is not connected to public advance, answers or confirmations; those remain
+planned. See [integration](ai/integration.md) for trust and resource boundaries.

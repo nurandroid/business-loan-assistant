@@ -27,7 +27,7 @@ class OpenAiLoggingProcessTest {
     @TempDir Path temporary;
 
     @ParameterizedTest
-    @ValueSource(strings = {"monthly", "facts"})
+    @ValueSource(strings = {"monthly", "facts", "dialogue"})
     void debugEnvironmentCannotLeakRequestsResponsesOrKeyInFreshJvm(String operation) throws Exception {
         AtomicInteger requests = new AtomicInteger();
         AtomicReference<String> receivedSource = new AtomicReference<>();
@@ -78,7 +78,9 @@ class OpenAiLoggingProcessTest {
             assertThat(stdout.strip()).isEqualTo("ERROR=AUTHENTICATION_PERMISSION;SENDS=1;CAUSE=false");
             assertThat(stderr).isBlank();
             assertThat(requests).hasValue(1);
-            assertThat(receivedSource.get()).isEqualTo(SOURCE);
+            if ("dialogue".equals(operation))
+                assertThat(new ObjectMapper().readTree(receivedSource.get()).path("businessDescription").asText()).isEqualTo(SOURCE);
+            else assertThat(receivedSource.get()).isEqualTo(SOURCE);
             assertThat(receivedAuthorization.get()).isEqualTo("Bearer " + OpenAiMonthlyRevenueExtractor.TEST_KEY);
         } finally {
             if (child != null && child.isAlive()) {
@@ -99,7 +101,10 @@ class OpenAiLoggingProcessTest {
             var adapter = OpenAiMonthlyRevenueExtractor.forLocalTests(args[0],
                     Duration.ofSeconds(2), Duration.ofSeconds(5), EventListener.NONE);
             try {
-                if ("facts".equals(args[1])) {
+                if ("dialogue".equals(args[1])) {
+                    OpenAiFactDialogueAdapter.forLocalTests(args[0], Duration.ofSeconds(2), Duration.ofSeconds(5), EventListener.NONE)
+                            .process(new FactDialogueInput(java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"),1,SOURCE,0,java.util.List.of()));
+                } else if ("facts".equals(args[1])) {
                     OpenAiBusinessFactsExtractor.forLocalTests(args[0], Duration.ofSeconds(2), Duration.ofSeconds(5), EventListener.NONE)
                             .extract(new BusinessFactsInput(java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"), 1, SOURCE));
                 } else adapter.extract(SOURCE);

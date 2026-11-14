@@ -85,3 +85,9 @@ Collection reads use one repeatable-read snapshot, ordered by createdAt/attemptI
 reads never invoke AI, acquire budget locks or recover expired monthly work.
 An active or expired RUNNING monthly operation rejects new attempt creation as
 INVALID_APPLICATION_STATE, while completed creation replay remains available.
+
+
+TASK-013 adds an explicitly constructed internal dialogue model adapter with full
+saved question/answer context and validated facts/question/sufficiency proposals.
+It is not connected to public advance, answers or confirmations; those remain
+planned. See [integration](../ai/integration.md) for trust and resource boundaries.

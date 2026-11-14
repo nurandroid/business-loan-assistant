@@ -20,6 +20,11 @@ public final class ExtractionException extends RuntimeException {
         this.metadata = metadata;
     }
 
+    private ExtractionException(ExtractionMetadata metadata) {
+        super("Business facts result capacity exceeded",null,false,true);
+        this.kind=Kind.INVALID_RESPONSE; this.metadata=metadata;
+    }
+    static ExtractionException capacity(ExtractionMetadata metadata) { return new ExtractionException(metadata); }
     public Kind kind() { return kind; }
     public ExtractionMetadata metadata() { return metadata; }
 }

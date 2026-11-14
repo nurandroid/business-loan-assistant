@@ -98,7 +98,16 @@ final class OpenAiExtractionCall {
                     synchronized (networkCalls) {
                         if (!networkCalls.add(chain.call())) throw new IOException("HTTP follow-up disabled");
                     }
+                    if ("fact_dialogue_v1".equals(formatName)) {
+                        okio.Buffer buffer = new okio.Buffer();
+                        chain.request().body().writeTo(buffer);
+                        if (buffer.size() > 1048576) throw ExtractionException.capacity(metadata(started, 0, null, null));
+                    }
                     var response = chain.proceed(chain.request());
+                    if ("fact_dialogue_v1".equals(formatName) && response.peekBody(2097153).contentLength() > 2097152) {
+                        response.close();
+                        throw ExtractionException.capacity(metadata(started, networkCalls.size(), null, null));
+                    }
                     // OkHttp can internally repeat a 503 with Retry-After: 0 even when reconnect
                     // retries are disabled. Defer that decision to our single accounted retry.
                     if (response.code() == 503 && "0".equals(response.header("Retry-After")))
@@ -196,7 +205,7 @@ final class OpenAiExtractionCall {
     }
 
     private ExtractionException safeFailure(ExtractionException.Kind kind, ExtractionMetadata metadata) {
-        return new ExtractionException(kind, metadata, "business_facts_v1".equals(formatName));
+        return new ExtractionException(kind, metadata, !"monthly_revenue_v1".equals(formatName));
     }
 
     private static ExtractionMetadata metadata(long started, int sends, Long input, Long output) {

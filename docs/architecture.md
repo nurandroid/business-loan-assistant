@@ -193,3 +193,9 @@ separate PUT preflight transactions remain unchanged. Tests use real HTTP and
 PostgreSQL, observed lock waits/latches, deferred commit failure, populated V4
 upgrade and new Spring contexts over the retained database. Future advance,
 answers and confirmations are still planned.
+
+
+TASK-013 adds an explicitly constructed internal dialogue model adapter with full
+saved question/answer context and validated facts/question/sufficiency proposals.
+It is not connected to public advance, answers or confirmations; those remain
+planned. See [integration](ai/integration.md) for trust and resource boundaries.
