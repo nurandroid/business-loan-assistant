@@ -51,3 +51,25 @@ Create a review bundle from exact commit objects, not the current working files:
 ```
 
 The output is a ZIP containing all non-excluded head sources, the full base-to-head diff, a change list, the supplied verification report, and a SHA-256 manifest. Add exclusions with an explicit matching mode: `-Exclude 'literal:path/to/file=reason'` matches the exact repository path using ordinal comparison, while `-Exclude 'glob:pattern=reason'` uses PowerShell wildcard matching (`*`, `?`, and bracket character classes). In particular, `literal:config/[sample].json` names brackets literally; `glob:config/[s]ample.json` treats them as a character class. Exclusions apply to sources and diff alike and appear in the manifest with their mode. Default exclusions cover local secrets and generated/local files, including key-like names at any directory depth. Per-file and total source limits fail explicitly rather than truncating or omitting data; raise `-MaxFileBytes` or `-MaxTotalBytes` when reviewing a larger repository. Git submodules and Windows-incompatible paths fail explicitly instead of being skipped. The output path must be outside the repository and must not already exist.
+
+### One text file for browser review
+
+Select `-Format Text` to create a single UTF-8 `REVIEW.txt`. It includes the full filtered diff, full changed head files, explicitly selected head context, exact SHAs, the complete change list (including excluded changes and reasons), and the supplied verification report. Unchanged sources are included only through exact, case-sensitive, repository-relative `-ContextPath` values; no wildcard or automatic context selection is performed. A context path missing from head or excluded by policy fails explicitly. Deleted files have no head source section; their changes are represented by the diff.
+
+In PowerShell 7.4+, run a first review (replace the two commit values and write an accurate verification report first):
+
+```powershell
+$base = '<full-first-review-base-sha>'
+$head = (git rev-parse HEAD).Trim()
+.\tools\package-review.ps1 -Format Text -BaseSha $base -HeadSha $head -OutputPath 'C:\review\first\REVIEW.txt' -VerificationReportPath 'C:\review\verification.md' -ContextPath @('tools/verify.ps1', 'tools/openapi/validate.py', 'tools/openapi/test_validate.py')
+```
+
+For a repeat review, use the previous independently checked head as the new base, and a new output directory (existing files are never overwritten):
+
+```powershell
+$base = '<previous-checked-head-full-sha>'
+$head = (git rev-parse HEAD).Trim()
+.\tools\package-review.ps1 -Format Text -BaseSha $base -HeadSha $head -OutputPath 'C:\review\repeat\REVIEW.txt' -VerificationReportPath 'C:\review\verification-repeat.md' -ContextPath @('tools/verify.ps1', 'tools/openapi/validate.py', 'tools/openapi/test_validate.py')
+```
+
+Create the output parent directory beforehand. Each section has a JSON header with its kind, original repository path (or metadata/report name), byte count and SHA-256, followed by its exact bytes and a boundary footer. Read the declared byte count before interpreting the footer; source content is never escaped, recoded or shortened. Text mode supports strict UTF-8 (including ASCII, optional UTF-8 BOM and CRLF), rejects invalid UTF-8 and binary/control data, and validates both sides of changed files, including deletions. `-MaxFileBytes` applies to each section; `-MaxTotalBytes` also caps the final text including headers. Unsupported data, exceeded limits and export errors fail before publication and remove staging/partial files. An excluded changed file sets `completeForChangedFiles` to `false` and remains explicitly listed; that output is incomplete for reviewing that file. The existing heuristic secret filter still applies and is not a guarantee of detecting every secret. Verification claims belong to the supplied report: distinguish earlier runs and their tested state from checks of the new head. This command does not generate reviewer instructions.

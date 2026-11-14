@@ -4,6 +4,8 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{40}$')][string]$HeadSha,
     [Parameter(Mandatory)][string]$OutputPath,
     [Parameter(Mandatory)][string]$VerificationReportPath,
+    [ValidateSet('Zip', 'Text')][string]$Format = 'Zip',
+    [string[]]$ContextPath = @(),
     [string[]]$Exclude = @(),
     [ValidateRange(1, 2147483647)][long]$MaxFileBytes = 104857600,
     [ValidateRange(1, 2147483647)][long]$MaxTotalBytes = 536870912
@@ -105,6 +107,37 @@ function Get-Sha256([string]$Path) {
     $stream = [IO.File]::OpenRead($Path)
     try { return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)).ToLowerInvariant() }
     finally { $stream.Dispose() }
+}
+
+function Assert-ReviewText([byte[]]$Bytes, [string]$Label) {
+    if ($Bytes.LongLength -gt $MaxFileBytes) { throw "Text section exceeds -MaxFileBytes: $Label." }
+    try { $text = [Text.UTF8Encoding]::new($false, $true).GetString($Bytes) }
+    catch { throw "Unsupported text encoding in $Label; only strict UTF-8 is supported." }
+    if ($text -match '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]') { throw "Unsupported binary/control data in $Label." }
+}
+
+function Write-TextReview([object[]]$Sections, [string]$Destination) {
+    $boundary = 'REVIEW-' + [Guid]::NewGuid().ToString('N')
+    $memory = [IO.MemoryStream]::new()
+    try {
+        foreach ($section in $Sections) {
+            Assert-ReviewText $section.Bytes $section.Path
+            # JSON paths, a fresh boundary and byte counts make even embedded
+            # delimiter-like code unambiguous without altering source bytes.
+            $header = "BEGIN $boundary " + (ConvertTo-Json -Compress -InputObject ([ordered]@{
+                kind = $section.Kind; path = $section.Path; bytes = $section.Bytes.LongLength; sha256 = (Get-BytesSha256 $section.Bytes)
+            })) + "`n"
+            $headerBytes = [Text.Encoding]::UTF8.GetBytes($header)
+            $footer = [Text.Encoding]::UTF8.GetBytes("`nEND $boundary`n")
+            if ($memory.Length + $headerBytes.Length + $section.Bytes.LongLength + $footer.Length -gt $MaxTotalBytes) {
+                throw 'Text review exceeds -MaxTotalBytes; nothing was truncated or published.'
+            }
+            $memory.Write($headerBytes); $memory.Write($section.Bytes); $memory.Write($footer)
+        }
+        $bytes = $memory.ToArray()
+        [IO.File]::WriteAllBytes($Destination, $bytes)
+        if ((Get-Sha256 $Destination) -ne (Get-BytesSha256 $bytes)) { throw 'Text review checksum verification failed.' }
+    } finally { $memory.Dispose() }
 }
 
 function Get-BytesSha256([byte[]]$Bytes) {
@@ -239,7 +272,9 @@ try {
     if ($baseFull -ine $BaseSha -or $headFull -ine $HeadSha) { throw 'Git did not resolve the supplied full SHA values exactly.' }
 
     $outputFull = [IO.Path]::GetFullPath($OutputPath)
-    if ([IO.Path]::GetExtension($outputFull) -ine '.zip') { throw '-OutputPath must name a .zip package.' }
+    $extension = if ($Format -eq 'Text') { '.txt' } else { '.zip' }
+    if ([IO.Path]::GetExtension($outputFull) -ine $extension) { throw "-OutputPath must name a $extension package for -Format $Format." }
+    if ($Format -eq 'Zip' -and $ContextPath.Count -gt 0) { throw '-ContextPath is only supported with -Format Text.' }
     if ($outputFull.StartsWith($repoPrefix, [StringComparison]::OrdinalIgnoreCase) -or
         $outputFull.Equals($global:Task014RepoRoot, [StringComparison]::OrdinalIgnoreCase)) {
         throw 'The review package must be written outside the repository.'
@@ -294,6 +329,19 @@ try {
 
     $baseEntries = Get-TreeEntries $baseFull
     $headEntries = Get-TreeEntries $headFull
+    $changesAll = Get-NameStatus $baseFull $headFull
+    $selected = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    if ($Format -eq 'Text') {
+        foreach ($change in $changesAll) {
+            [void]$selected.Add($change.Path)
+            if ($change.OldPath) { [void]$selected.Add($change.OldPath) }
+        }
+        foreach ($path in $ContextPath) {
+            Assert-SafeGitPath $path
+            if (-not @($headEntries | Where-Object { $_.Path -ceq $path }).Count) { throw "Context path does not exist in head: '$path'." }
+            [void]$selected.Add($path)
+        }
+    }
     $allByPath = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
     foreach ($entry in @($baseEntries) + @($headEntries)) { if (-not $allByPath.ContainsKey($entry.Path)) { $allByPath.Add($entry.Path, $entry) } }
     $userMatches = @{}
@@ -305,6 +353,7 @@ try {
     # IDs in base and head; excluding the whole path if either side looks
     # secret also keeps removed diff lines out of the review bundle.
     foreach ($entry in @($baseEntries) + @($headEntries)) {
+        if ($Format -eq 'Text' -and -not $selected.Contains($entry.Path)) { continue }
         if (Test-SecretBytes ([Text.Encoding]::UTF8.GetBytes($entry.Path))) {
             if (-not $excluded.ContainsKey($entry.Path)) { $excluded.Add($entry.Path, 'Secret-like material in path; path redacted') }
         }
@@ -329,14 +378,56 @@ try {
     foreach ($ruleKey in $userMatches.Keys) { if ($userMatches[$ruleKey] -eq 0) { throw "Requested exclusion matched no paths: '$ruleKey'." } }
 
     $headIncluded = @($headEntries | Where-Object { -not $excluded.ContainsKey($_.Path) } | Sort-Object -Property Path)
-    if ($headIncluded.Count -eq 0) { throw 'No source files remain after exclusions; package was not created.' }
-    $changesAll = Get-NameStatus $baseFull $headFull
+    if ($Format -eq 'Zip' -and $headIncluded.Count -eq 0) { throw 'No source files remain after exclusions; package was not created.' }
     $changes = @($changesAll | Where-Object { -not $excluded.ContainsKey($_.Path) -and (-not $_.OldPath -or -not $excluded.ContainsKey($_.OldPath)) })
 
     $guid = [Guid]::NewGuid().ToString('N')
-    $stage = Join-Path $parent ".task014-review-stage-$guid"
+    $stage = Join-Path $parent ".review-stage-$guid"
     $temporaryArchive = Join-Path $parent ('.' + [IO.Path]::GetFileName($outputFull) + '.' + $guid + '.partial')
     [void][IO.Directory]::CreateDirectory($stage)
+    if ($Format -eq 'Text') {
+        $sections = [Collections.Generic.List[object]]::new()
+        $records = @($changesAll | ForEach-Object {
+            $reasons = @()
+            foreach ($path in @($_.OldPath, $_.Path) | Where-Object { $_ }) {
+                if ($excluded.ContainsKey($path)) { $reasons += $excluded[$path] }
+            }
+            [ordered]@{ status = $_.Status; path = (Get-SafeManifestPath $_.Path)
+                oldPath = $(if ($_.OldPath) { Get-SafeManifestPath $_.OldPath } else { $null })
+                excluded = $reasons.Count -gt 0; reasons = $reasons }
+        })
+        $metadata = [ordered]@{ baseSha = $baseFull; headSha = $headFull
+            completeForChangedFiles = @($records | Where-Object { $_.excluded }).Count -eq 0
+            changes = $records; contextPaths = $ContextPath
+            exclusions = @($excluded.Keys | Sort-Object | ForEach-Object {
+                [ordered]@{ path = (Get-SafeManifestPath $_); reason = $excluded[$_] }
+            }) }
+        foreach ($path in $ContextPath) {
+            if ($excluded.ContainsKey($path)) { throw "Selected context was excluded: '$(Get-SafeManifestPath $path)'." }
+        }
+        $sections.Add([pscustomobject]@{ Kind = 'metadata'; Path = 'review-metadata.json'; Bytes = [Text.Encoding]::UTF8.GetBytes(($metadata | ConvertTo-Json -Depth 20)) })
+        $diffPath = Join-Path $stage 'changes.diff'
+        Write-GitDiff $changes $diffPath $baseFull $headFull
+        $sections.Add([pscustomobject]@{ Kind = 'diff'; Path = 'changes.diff'; Bytes = [IO.File]::ReadAllBytes($diffPath) })
+        foreach ($entry in $headIncluded | Where-Object { $selected.Contains($_.Path) }) {
+            $sections.Add([pscustomobject]@{ Kind = 'head-source'; Path = $entry.Path; Bytes = $blobBytesByKey[$entry.Oid] })
+        }
+        # Validate both changed sides, including deleted files: a UTF-8 Git
+        # binary patch must not disguise unsupported source data.
+        foreach ($entry in @($baseEntries) + @($headEntries)) {
+            if ($selected.Contains($entry.Path) -and -not $excluded.ContainsKey($entry.Path)) {
+                Assert-ReviewText $blobBytesByKey[$entry.Oid] (Get-SafeManifestPath $entry.Path)
+            }
+        }
+        $sections.Add([pscustomobject]@{ Kind = 'verification'; Path = 'verification-report.md'; Bytes = $reportBytes })
+        Write-TextReview $sections.ToArray() $temporaryArchive
+        [IO.File]::Move($temporaryArchive, $outputFull)
+        $published = $true
+        Write-Host "Text review created: $outputFull"
+        Write-Host "Complete for changed files: $($metadata.completeForChangedFiles)"
+        Write-Host "SHA-256: $(Get-Sha256 $outputFull)"
+        return
+    }
     $sourceRoot = Join-Path $stage 'source'
     [void][IO.Directory]::CreateDirectory($sourceRoot)
     $sourceManifest = [Collections.Generic.List[object]]::new()
