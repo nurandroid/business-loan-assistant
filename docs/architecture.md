@@ -86,9 +86,14 @@ PUT and historical paths, with lossless Decimal parsing and negative regressions
 CI runs Java 21 clean verify followed by the validator. An isolated Compose
 scenario checks replay after real process restart with its volume retained.
 
-Only draft create/edit/read/history and health exist. Clarification, confirmation,
-analysis, manager actions, authorization, UI and application AI workflows remain future
-work in requirements.md and decisions.md.
+Only draft create/edit/read/history, monthly revenue extraction and health exist.
+Clarification, confirmation, analysis, manager actions, authorization and UI
+remain future work in requirements.md and decisions.md.
+
+TASK-010 specifies the future [business facts and dialogue contract](api/business-facts-dialog.md):
+attempts bind to immutable draft versions, accepted answers count at most five
+rounds, and explicit confirmation creates an immutable fact snapshot. This is
+documentation only; no new endpoint or table is implemented by TASK-010.
 
 ## Isolated extraction adapter (TASK-007)
 

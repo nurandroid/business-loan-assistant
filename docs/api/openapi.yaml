@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Business Loan Assistant Application Draft API
-  version: 1.0.0
+  version: 1.1.0
   description: >-
-    Draft creation/edit/read/history and application-linked AI extraction are implemented.
+    Draft creation/edit/read/history and monthly revenue extraction are implemented.
+    Fact collection and dialogue paths below are TASK-010 design contracts only.
 servers:
   - url: http://localhost:8080
 paths:
@@ -152,7 +153,7 @@ paths:
             format: uuid
       responses:
         '200':
-          description: Current application representation; aiStatus may be RUNNING during an active extraction.
+          description: Current application representation; aiStatus may be RUNNING during an active AI operation.
           content:
             application/json:
               schema:
@@ -373,8 +374,199 @@ paths:
                 fieldErrors: []
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/applications/{id}/fact-attempts:
+    post:
+      summary: Create or replay a fact collection attempt (planned)
+      operationId: createFactAttempt
+      description: >-
+        Creates COLLECTING without a model call. Strict validation precedes key
+        recognition; completed replay precedes current version/state checks.
+        A changed dataVersion requires a new attempt and receives five rounds.
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+        - $ref: '#/components/parameters/FactIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartFactAttemptRequest'
+            example: {dataVersion: 1}
+      responses:
+        '201':
+          description: Created or completed same-key replay
+          headers:
+            Location: {$ref: '#/components/headers/FactLocation'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FactAttempt'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/FactNotFound'}
+        '409': {$ref: '#/components/responses/FactConflict'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/applications/{id}/fact-attempts/{attemptId}:
+    get:
+      summary: Read a fact collection attempt (planned)
+      operationId: getFactAttempt
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+        - $ref: '#/components/parameters/FactAttemptId'
+      responses:
+        '200':
+          description: Persisted state, question, summary and latest AI operation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FactAttempt'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/FactNotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/applications/{id}/fact-attempts/{attemptId}/advance:
+    post:
+      summary: Start or replay model work for a collecting attempt (planned)
+      operationId: advanceFactAttempt
+      description: >-
+        Only COLLECTING may advance. At most one RUNNING AI operation per
+        application. Existing monthly operation semantics for recovery, budget,
+        lock order, expiry and late completion apply. At five completed rounds
+        no further question may be published. A failed model operation leaves
+        the attempt COLLECTING and does not consume a round.
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+        - $ref: '#/components/parameters/FactAttemptId'
+        - $ref: '#/components/parameters/FactIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdvanceFactAttemptRequest'}
+      responses:
+        '201':
+          description: Terminal model operation or completed same-key replay
+          headers:
+            Location: {$ref: '#/components/headers/FactLocation'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FactAttempt'}
+        '202':
+          description: Same-key model operation remains RUNNING
+          headers:
+            Location: {$ref: '#/components/headers/FactLocation'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FactAttempt'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/FactNotFound'}
+        '409': {$ref: '#/components/responses/FactConflict'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/applications/{id}/fact-attempts/{attemptId}/answers:
+    post:
+      summary: Accept or replay an answer to the current question (planned)
+      operationId: answerFactQuestion
+      description: >-
+        One round increments only when the first valid answer commits. Same-key
+        replay does not increment; parallel different-key answers serialize and
+        only one is accepted. Fifth answer moves directly to SUMMARY_READY.
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+        - $ref: '#/components/parameters/FactAttemptId'
+        - $ref: '#/components/parameters/FactIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FactAnswerRequest'}
+      responses:
+        '201':
+          description: Accepted answer or completed same-key replay
+          headers:
+            Location: {$ref: '#/components/headers/FactLocation'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FactAttempt'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/FactNotFound'}
+        '409': {$ref: '#/components/responses/FactConflict'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/applications/{id}/fact-attempts/{attemptId}/confirmations:
+    post:
+      summary: Confirm an edited immutable fact snapshot (planned)
+      operationId: confirmFacts
+      description: >-
+        Requires SUMMARY_READY and current dataVersion. Missing or conflicting
+        facts may be explicitly confirmed as such. Confirmation never changes
+        the draft and never starts analysis.
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+        - $ref: '#/components/parameters/FactAttemptId'
+        - $ref: '#/components/parameters/FactIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConfirmFactsRequest'}
+      responses:
+        '201':
+          description: Immutable confirmation or completed same-key replay
+          headers:
+            Location: {$ref: '#/components/headers/FactLocation'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FactConfirmation'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/FactNotFound'}
+        '409': {$ref: '#/components/responses/FactConflict'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/applications/{id}/fact-attempts/{attemptId}/confirmations/{confirmationId}:
+    get:
+      summary: Read an immutable fact confirmation (planned)
+      operationId: getFactConfirmation
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+        - $ref: '#/components/parameters/FactAttemptId'
+        - $ref: '#/components/parameters/FactConfirmationId'
+      responses:
+        '200':
+          description: Saved confirmation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FactConfirmation'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/FactNotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
 components:
+  headers:
+    FactLocation:
+      required: true
+      description: Stable URI of the saved attempt or confirmation identified by this action.
+      schema: {type: string, format: uri-reference}
   parameters:
+    ApplicationId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    FactAttemptId:
+      name: attemptId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    FactConfirmationId:
+      name: confirmationId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    FactIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: >-
+        UUID scoped to application, action kind and, where present, attempt.
+        Completed exact replay precedes live version/state/budget checks.
+      schema: {type: string, format: uuid}
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -400,6 +592,260 @@ components:
         type: string
         format: uuid
   schemas:
+    StartFactAttemptRequest:
+      type: object
+      additionalProperties: false
+      required: [dataVersion]
+      properties:
+        dataVersion: {$ref: '#/components/schemas/FactDataVersion'}
+    AdvanceFactAttemptRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedDataVersion]
+      properties:
+        expectedDataVersion: {$ref: '#/components/schemas/FactDataVersion'}
+    FactAnswerRequest:
+      type: object
+      additionalProperties: false
+      required: [round, questionId, answer]
+      properties:
+        round: {type: integer, minimum: 1, maximum: 5}
+        questionId: {type: string, format: uuid}
+        answer:
+          type: string
+          description: >-
+            Nonblank after String.strip(), at most 10000 UTF-16 units;
+            U+0000 and unpaired surrogates forbidden. Original text retained.
+    ConfirmFactsRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedDataVersion, facts]
+      properties:
+        expectedDataVersion: {$ref: '#/components/schemas/FactDataVersion'}
+        facts: {$ref: '#/components/schemas/BusinessFacts'}
+    FactDataVersion:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 2147483647
+      description: >-
+        Out-of-range integer is VALIDATION_FAILED before key lookup; wrong
+        type or malformed JSON is INVALID_REQUEST.
+    FactAttempt:
+      type: object
+      additionalProperties: false
+      required: [attemptId, applicationId, dataVersion, state, completedRounds, question, facts, lastOperation]
+      properties:
+        attemptId: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        dataVersion: {$ref: '#/components/schemas/FactDataVersion'}
+        state:
+          type: string
+          enum: [COLLECTING, AWAITING_ANSWER, SUMMARY_READY, CONFIRMED, SUPERSEDED]
+        completedRounds: {type: integer, minimum: 0, maximum: 5}
+        question:
+          oneOf:
+            - $ref: '#/components/schemas/FactQuestion'
+            - type: 'null'
+        facts:
+          oneOf:
+            - $ref: '#/components/schemas/BusinessFacts'
+            - type: 'null'
+        lastOperation:
+          oneOf:
+            - $ref: '#/components/schemas/FactAiOperation'
+            - type: 'null'
+      description: >-
+        question is non-null only in AWAITING_ANSWER. facts are proposals, not
+        an application overwrite. Historical attempts remain readable.
+    FactQuestion:
+      type: object
+      additionalProperties: false
+      required: [questionId, round, text]
+      properties:
+        questionId: {type: string, format: uuid}
+        round: {type: integer, minimum: 1, maximum: 5}
+        text: {type: string, minLength: 1}
+    ModelQuestion:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: {type: string, minLength: 1}
+    BusinessFacts:
+      type: object
+      additionalProperties: false
+      required: [monthlyRevenue, operatingExpenses, existingObligationPayments, repaymentSource]
+      examples:
+        - monthlyRevenue: {state: UNKNOWN, value: null, period: null, candidates: []}
+          operatingExpenses: {state: UNKNOWN, value: null, period: null, candidates: []}
+          existingObligationPayments: {state: UNKNOWN, value: null, period: null, candidates: []}
+          repaymentSource: {state: UNKNOWN, value: null, candidates: []}
+        - monthlyRevenue:
+            state: KNOWN
+            value: 900000
+            period: MONTH
+            candidates:
+              - {origin: SOURCE_TEXT, dataVersion: 1, attemptId: 11111111-1111-4111-8111-111111111111, round: null, quote: 'Выручка 900000 рублей в месяц', submittedValue: 900000, period: MONTH}
+          operatingExpenses:
+            state: KNOWN
+            value: 600000
+            period: MONTH
+            candidates:
+              - {origin: SOURCE_TEXT, dataVersion: 1, attemptId: 11111111-1111-4111-8111-111111111111, round: null, quote: 'Расходы 600000 рублей в месяц', submittedValue: 600000, period: MONTH}
+          existingObligationPayments:
+            state: KNOWN
+            value: 0
+            period: MONTH
+            candidates:
+              - {origin: USER_ANSWER, dataVersion: 1, attemptId: 11111111-1111-4111-8111-111111111111, round: 1, quote: 'Платеж 0 рублей в месяц', submittedValue: 0, period: MONTH}
+          repaymentSource:
+            state: KNOWN
+            value: Business cash flow
+            candidates:
+              - {origin: USER_ANSWER, dataVersion: 1, attemptId: 11111111-1111-4111-8111-111111111111, round: 1, quote: Business cash flow, submittedValue: Business cash flow, period: null}
+      properties:
+        monthlyRevenue: {$ref: '#/components/schemas/MonthlyRevenueFact'}
+        operatingExpenses: {$ref: '#/components/schemas/OperatingExpenseFact'}
+        existingObligationPayments: {$ref: '#/components/schemas/ObligationPaymentFact'}
+        repaymentSource: {$ref: '#/components/schemas/RepaymentSourceFact'}
+    MonthlyRevenueFact:
+      allOf:
+        - $ref: '#/components/schemas/MonetaryFact'
+        - properties: {state: {enum: [UNKNOWN, KNOWN, CONFLICT]}}
+        - if: {properties: {state: {const: KNOWN}}}
+          then: {properties: {period: {const: MONTH}}}
+    OperatingExpenseFact:
+      allOf:
+        - $ref: '#/components/schemas/MonetaryFact'
+        - properties: {state: {enum: [UNKNOWN, KNOWN, CONFLICT]}}
+    MonetaryFact:
+      type: object
+      additionalProperties: false
+      required: [state, value, period, candidates]
+      properties:
+        state: {type: string, enum: [UNKNOWN, KNOWN, NONE, CONFLICT]}
+        value: {type: ['number', 'null'], minimum: 0, multipleOf: 0.01}
+        period: {type: ['string', 'null'], enum: [MONTH, YEAR, null]}
+        candidates:
+          type: array
+          items: {$ref: '#/components/schemas/FactCandidate'}
+      allOf:
+        - if: {properties: {state: {const: KNOWN}}, required: [state]}
+          then: {properties: {value: {type: number}, period: {enum: [MONTH, YEAR]}}}
+          else: {properties: {value: {type: 'null'}, period: {type: 'null'}}}
+      description: >-
+        Exact nonnegative RUB number in kopecks; BigDecimal, no float conversion
+        or rounding. Unknown and conflict have null value and period.
+    ObligationPaymentFact:
+      allOf:
+        - $ref: '#/components/schemas/MonetaryFact'
+        - type: object
+          properties:
+            state: {enum: [UNKNOWN, KNOWN, NONE, CONFLICT]}
+          allOf:
+            - if: {properties: {state: {const: NONE}}, required: [state]}
+              then: {properties: {value: {type: 'null'}, period: {type: 'null'}}}
+      description: >-
+        NONE means explicit no existing obligations. KNOWN zero means
+        obligations may exist but payment is explicitly zero.
+    RepaymentSourceFact:
+      type: object
+      additionalProperties: false
+      required: [state, value, candidates]
+      properties:
+        state: {type: string, enum: [UNKNOWN, KNOWN, NONE, CONFLICT]}
+        value: {type: ['string', 'null']}
+        candidates:
+          type: array
+          items: {$ref: '#/components/schemas/FactCandidate'}
+      allOf:
+        - if: {properties: {state: {const: KNOWN}}, required: [state]}
+          then: {properties: {value: {type: string, minLength: 1}}}
+          else: {properties: {value: {type: 'null'}}}
+    FactCandidate:
+      type: object
+      additionalProperties: false
+      required: [origin, dataVersion, attemptId, round, quote, submittedValue, period]
+      properties:
+        origin: {type: string, enum: [SOURCE_TEXT, USER_ANSWER, USER_EDIT]}
+        dataVersion: {$ref: '#/components/schemas/FactDataVersion'}
+        attemptId: {type: string, format: uuid}
+        round: {type: ['integer', 'null'], minimum: 1, maximum: 5}
+        quote: {type: ['string', 'null']}
+        submittedValue: {type: ['string', 'number', 'null']}
+        period: {type: ['string', 'null'], enum: [MONTH, YEAR, null]}
+      description: >-
+        SOURCE_TEXT/USER_ANSWER quote must be a nonblank continuous substring
+        of the saved source/answer; USER_EDIT has null quote and records actor
+        and time server-side. A quote proves provenance, not interpretation.
+    FactAiOperation:
+      type: object
+      additionalProperties: false
+      required: [operationId, applicationId, attemptId, dataVersion, expectedRound, purpose, status, mode, result, error, metadata, cost]
+      properties:
+        operationId: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        attemptId: {type: string, format: uuid}
+        dataVersion: {$ref: '#/components/schemas/FactDataVersion'}
+        expectedRound: {type: integer, minimum: 0, maximum: 5}
+        purpose: {type: string, enum: [BUSINESS_FACTS_EXTRACTION, CLARIFICATION_QUESTION]}
+        status: {type: string, enum: [RUNNING, SUCCEEDED, FAILED]}
+        mode: {type: string, enum: [DEMO, REAL]}
+        result:
+          oneOf:
+            - $ref: '#/components/schemas/FactModelResult'
+            - type: 'null'
+        error:
+          oneOf:
+            - $ref: '#/components/schemas/AiExtractionError'
+            - type: 'null'
+        metadata: {$ref: '#/components/schemas/AiExtractionMetadata'}
+        cost: {$ref: '#/components/schemas/AiExtractionCost'}
+      description: >-
+        New purposes reuse existing recovery, budget and metadata semantics.
+        RUNNING/FAILED have null result; SUCCEEDED has a result and null error.
+        The saved model result is projected to FactAttempt only after guarded
+        completion. Existing MONTHLY_REVENUE_EXTRACTION rows retain their schema.
+      allOf:
+        - if: {properties: {status: {const: SUCCEEDED}}, required: [status]}
+          then:
+            properties:
+              result: {$ref: '#/components/schemas/FactModelResult'}
+              error: {type: 'null'}
+          else:
+            properties: {result: {type: 'null'}}
+        - if: {properties: {status: {const: FAILED}}, required: [status]}
+          then:
+            properties: {error: {$ref: '#/components/schemas/AiExtractionError'}}
+          else:
+            properties: {error: {type: 'null'}}
+    FactModelResult:
+      type: object
+      additionalProperties: false
+      required: [facts, question, sufficient]
+      properties:
+        facts: {$ref: '#/components/schemas/BusinessFacts'}
+        question:
+          oneOf:
+            - $ref: '#/components/schemas/ModelQuestion'
+            - type: 'null'
+        sufficient: {type: boolean}
+      description: >-
+        Model proposal only. A question is rejected when five rounds have
+        completed. Server checks citations, amounts and current attempt guard.
+    FactConfirmation:
+      type: object
+      additionalProperties: false
+      required: [confirmationId, applicationId, attemptId, dataVersion, confirmedAt, facts]
+      properties:
+        confirmationId: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        attemptId: {type: string, format: uuid}
+        dataVersion: {$ref: '#/components/schemas/FactDataVersion'}
+        confirmedAt: {type: string, format: date-time}
+        facts: {$ref: '#/components/schemas/BusinessFacts'}
+      description: Immutable handoff to later analysis; never updates draft.
     CreateApplicationRequest:
       type: object
       additionalProperties: false
@@ -943,6 +1389,9 @@ components:
             - INVALID_APPLICATION_STATE
             - AI_EXTRACTION_NOT_FOUND
             - AI_BUDGET_EXCEEDED
+            - FACT_ATTEMPT_NOT_FOUND
+            - FACT_CONFIRMATION_NOT_FOUND
+            - DIALOG_STATE_CONFLICT
             - UNSUPPORTED_MEDIA_TYPE
             - INTERNAL_ERROR
         message:
@@ -953,6 +1402,20 @@ components:
           items:
             $ref: '#/components/schemas/FieldError'
   responses:
+    FactNotFound:
+      description: APPLICATION_NOT_FOUND, FACT_ATTEMPT_NOT_FOUND or FACT_CONFIRMATION_NOT_FOUND
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+    FactConflict:
+      description: >-
+        IDEMPOTENCY_KEY_CONFLICT, OPERATION_IN_PROGRESS,
+        DATA_VERSION_CONFLICT, INVALID_APPLICATION_STATE,
+        DIALOG_STATE_CONFLICT or AI_BUDGET_EXCEEDED. Budget rejection
+        persists no key or operation.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
     BadRequest:
       description: INVALID_REQUEST or VALIDATION_FAILED
       content:

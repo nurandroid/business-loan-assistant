@@ -1,5 +1,9 @@
 # Monthly revenue extraction integration (TASK-007)
 
+The future multi-fact and clarification operation contract is in
+[business facts and dialogue](../api/business-facts-dialog.md). It preserves
+the existing monthly revenue operation and its saved results.
+
 ## Boundary and delivery status
 
 This is a technical extraction step for short fictional text, not the final
