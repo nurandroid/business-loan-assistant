@@ -203,3 +203,7 @@ Budget rules are unchanged: only explicit sends=0 settles at zero; unknown attem
 cost remains UNKNOWN. The regression asserts INVALID_RESPONSE, safe capacity message,
 no cause, sends=1, zero loopback requests and no retry. Success and transport retry
 checks remain enabled.
+
+
+### TASK-013-FIX-2
+Clarified FIX-1 applies to future dialogue-adapter consumers; AiExtractionService is not integrated. Removed the extra trailing blank line from the adapter test.

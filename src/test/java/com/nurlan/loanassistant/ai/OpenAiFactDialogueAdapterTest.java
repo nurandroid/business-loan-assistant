@@ -156,4 +156,3 @@ class OpenAiFactDialogueAdapterTest {
   assertThat(stub.requests.size()).isEqualTo(before+2);
  }
 }
-
