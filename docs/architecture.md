@@ -46,7 +46,10 @@ A deferred creation-key FK requires its version-1 result. Existing keys load
 version 1 and compare normalized fields. POST therefore replays its original
 201 and Location even after edits.
 
-PUT is also one READ COMMITTED transaction:
+For a new PUT key, an independent short transaction first locks the application
+and commits recovery of an expired AI extraction, if present. A completed edit
+key can replay its saved response before this phase. The edit action then uses
+one READ COMMITTED transaction:
 
 1. Reserve the scoped key with INSERT ON CONFLICT. A conflicting committed key
    loads its result and compares normalized fields and expected version.
@@ -123,9 +126,15 @@ implements it below. See
 The first application-linked AI operation is a narrow monthly revenue extraction
 over an immutable draft snapshot. V4 adds `ai_extractions`, its per-application
 idempotency constraint and one-RUNNING partial index, and one persistent
-`ai_budget` row. No general task engine is involved. Reservation, application
-RUNNING state and operation insertion commit together; the bounded model call
-runs outside SQL transactions. Completion or DB-time expiry takes the same
+`ai_budget` row. No general task engine is involved. A short preflight
+transaction recognizes existing keys and commits expiry recovery before a new
+POST action. The action takes a fresh application lock and rechecks key,
+version, state and budget. PUT uses the same separate recovery/action boundary;
+its action rolls back a rejected edit key or snapshot without undoing recovery.
+If expiry crosses the phase boundary, the action rolls back and repeats the
+recovery phase. Reservation, application RUNNING state and operation insertion
+commit together; the bounded model call runs outside SQL transactions.
+Completion or DB-time expiry takes the same
 application → budget → operation lock order and conditionally transitions only
 the still-current RUNNING operation. Saved creation/edit responses and
 historical snapshots remain IDLE. See [AI extraction](api/ai-extraction.md).

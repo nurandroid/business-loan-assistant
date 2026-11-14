@@ -58,3 +58,31 @@ without resetting history. DEMO has no reservation or network request.
 
 No real provider request, credential, merge or publication occurred. Independent
 review and architect acceptance are pending.
+
+## TASK-009-FIX-1 — Independent expiry recovery
+
+Review found that a new POST or PUT could recover an expired operation and then
+throw `ApiException` in the same transaction. The conflict rollback also undid
+the recovery. Recovery now commits in a separate short transaction after valid
+request parsing and field validation. A subsequent action acquires a new
+application lock and rechecks its key, version, state and budget. PUT retains
+completed-key replay before current-state checks. If expiry crosses the phase
+boundary, the action rolls back and repeats the separate recovery phase.
+`TransactionTemplate` makes these boundaries explicit; there is no
+`REQUIRES_NEW` nested under an application lock and no blanket `noRollbackFor`.
+Finalization still uses the same DB-time conditional transition and lock order.
+
+HTTP/PostgreSQL regressions seed an expired REAL RUNNING operation, then reject
+separate stale PUT, stale extraction POST and insufficient-budget REAL POST
+requests. Immediately after each response, direct SQL confirms the old
+FAILED/PROCESSING_INTERRUPTED result, IDLE draft and retained UNKNOWN reserve,
+with no rejected key, operation or snapshot and no SDK-server request. A live
+operation remains RUNNING/RESERVED on a rejected stale request. Existing success,
+replay, concurrency and late-completion paths remain covered.
+
+Verification on Corretto 21: `./mvnw.cmd -B clean verify` passed 46 tests with
+no failures, errors or skips. The isolated OpenAPI validator passed 10 negative
+regressions, OpenAPI 3.1 structure, 50 Schema Objects and 298 freshly captured
+HTTP responses. `git diff --check` passed. No migration was changed and no
+paid provider request was made. This fix is a separate executor commit; merge
+and publication remain pending independent review and architect acceptance.

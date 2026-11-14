@@ -439,7 +439,8 @@ class ApplicationDraftHttpIntegrationTest {
                         waiting = Boolean.TRUE.equals(jdbc.queryForObject("""
                                 SELECT EXISTS (SELECT 1 FROM pg_stat_activity
                                 WHERE datname = current_database() AND wait_event_type = 'Lock'
-                                AND query LIKE 'SELECT * FROM application_drafts%FOR UPDATE%')
+                                AND (query LIKE 'SELECT * FROM application_drafts%FOR UPDATE%'
+                                  OR query LIKE 'SELECT id FROM application_drafts%FOR UPDATE%'))
                                 """, Boolean.class));
                         if (waiting) break;
                         Thread.onSpinWait();

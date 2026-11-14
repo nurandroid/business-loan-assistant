@@ -85,6 +85,15 @@ public class ApplicationRepository {
                 """, (row, index) -> new EditResult(row.getInt("expected_version"), map(row, index)), id, key);
     }
 
+    public Optional<EditResult> findCompletedEdit(UUID id, UUID key) {
+        return jdbc.query("""
+                SELECT v.*, k.expected_version FROM application_edit_keys k
+                JOIN application_versions v ON v.id = k.application_id AND v.data_version = k.result_version
+                WHERE k.application_id = ? AND k.idempotency_key = ?
+                """, (row, index) -> new EditResult(row.getInt("expected_version"), map(row, index)), id, key)
+                .stream().findFirst();
+    }
+
     public Optional<ApplicationDraft> lock(UUID id) {
         jdbc.execute("SET LOCAL lock_timeout = '3s'");
         try {

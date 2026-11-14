@@ -6,14 +6,18 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class ApplicationService {
     private final ApplicationRepository repository;
     private final AiExtractionService extractions;
-    public ApplicationService(ApplicationRepository repository, AiExtractionService extractions) {
+    private final TransactionTemplate transactions;
+    public ApplicationService(ApplicationRepository repository, AiExtractionService extractions,
+            TransactionTemplate transactions) {
         this.repository = repository;
         this.extractions = extractions;
+        this.transactions = transactions;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -33,8 +37,30 @@ public class ApplicationService {
         return get(id);
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ApplicationDraft update(UUID id, UUID key, UpdateApplicationRequest input) {
+        int expected = input.expectedDataVersion().intValueExact();
+        var completed = repository.findCompletedEdit(id, key);
+        if (completed.isPresent()) {
+            var saved = completed.get();
+            if (saved.expectedVersion() != expected || !saved.result().request().equals(input.fields()))
+                throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_CONFLICT",
+                        "Idempotency key was already used for different data");
+            return saved.result();
+        }
+        while (true) {
+            // No application lock is retained when the edit/key reservation begins.
+            extractions.recoverExpired(id);
+            try {
+                return transactions.execute(tx -> updateAction(id, key, input));
+            } catch (ExpiredBetweenPhases ignored) {
+                // Roll back the edit key; recover in its own transaction, then retry.
+            }
+        }
+    }
+
+    private static final class ExpiredBetweenPhases extends RuntimeException {}
+
+    private ApplicationDraft updateAction(UUID id, UUID key, UpdateApplicationRequest input) {
         int expected = input.expectedDataVersion().intValueExact();
         boolean reserved = repository.reserveEdit(id, key, expected);
         repository.resetLockTimeout();
@@ -47,8 +73,8 @@ public class ApplicationService {
         }
         ApplicationDraft current = repository.lock(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
                 "APPLICATION_NOT_FOUND", "Application was not found"));
-        extractions.recoverLocked(id);
-        current = repository.find(id).orElseThrow();
+        if ("RUNNING".equals(current.aiStatus()) && extractions.expiredRunning(id))
+            throw new ExpiredBetweenPhases();
         if (!"DRAFT".equals(current.lifecycleStatus()) || !"IDLE".equals(current.aiStatus()))
             throw new ApiException(HttpStatus.CONFLICT, "INVALID_APPLICATION_STATE", "Application cannot be edited");
         if (expected != current.dataVersion())

@@ -13,18 +13,27 @@ to the immutable snapshot and a single-row `ai_budget` table. The latter is
 inserted once during migration with a $5 limit and is never overwritten on
 startup. V1–V3 are unchanged.
 
-For new work the first short transaction locks the application row, recovers
-any expired operation, checks the current version/state, then locks the budget
-row for REAL. It sums persisted SETTLED estimates plus RESERVED/UNKNOWN amounts,
-rejects insufficient capacity before inserting anything, and commits the
-RUNNING operation and application state together. The model runs only after
-commit, outside a DB transaction. Finalization takes the application lock,
+After request parsing and field validation, a short preflight transaction
+locks the application, compares any existing extraction key, and commits
+recovery of genuinely expired RUNNING work. A completed matching key replays
+its saved result. A new-key action begins only after the preflight has committed
+and released its locks. It locks and re-reads the current application, key and
+version, then locks the budget row for REAL. It sums persisted SETTLED estimates
+plus RESERVED/UNKNOWN amounts, rejects insufficient capacity before inserting
+anything, and commits the RUNNING operation and application state together.
+An action rejected for stale version or budget rolls back only its own writes;
+the earlier recovery stays committed. If expiry crosses the phase boundary,
+the action rolls back, recovery runs separately, and all action preconditions
+are read again. PUT follows the same recovery/action split after normalized
+field validation; completed PUT replays remain stable. The model runs only
+after the action commit, outside a DB transaction. Finalization takes the application lock,
 then the budget lock, then conditionally updates the same RUNNING operation
 only while `clock_timestamp() < created_at + interval '60 seconds'`. The
 application returns to IDLE in that same transaction. Recovery uses the inverse
 DB-time condition and saves FAILED/PROCESSING_INTERRUPTED. A late provider
 completion cannot change the terminal result, application state or accounting.
-All row waits are bounded by a three-second transaction-local lock timeout.
+All application/budget row waits are bounded by a three-second transaction-local
+lock timeout. No lock is retained across the recovery/action boundary.
 
 REAL reservation is $0.604608 per operation: two possible sends, each charged
 at the full published 400,000-token context-window input ceiling and 512

@@ -169,4 +169,103 @@ class AiExtractionRealHttpIntegrationTest {
         assertThat(failed.body()).doesNotContain("local stub", OpenAiMonthlyRevenueExtractor.TEST_KEY);
         assertThat(REQUESTS).hasSize(before + 2);
     }
+
+    private UUID seedRunning(String id, boolean expired) {
+        UUID operation = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO ai_extractions(operation_id,application_id,data_version,idempotency_key,mode,status,
+                    created_at,accounting_status,reserved_usd,pricing_version,input_usd_per_million,
+                    output_usd_per_million,model,instruction_version,schema_version,sends)
+                VALUES (?,?::uuid,1,?,'REAL','RUNNING',clock_timestamp() -
+                    (CASE WHEN ? THEN interval '61 seconds' ELSE interval '0 seconds' END),
+                    'RESERVED',0.604608,'gpt-5.4-mini-standard-2026-11-14',0.75,4.50,
+                    ?, 'v1','v1',0)
+                """, operation, id, UUID.randomUUID(), expired, OpenAiMonthlyRevenueExtractor.MODEL);
+        jdbc.update("UPDATE application_drafts SET ai_status='RUNNING' WHERE id=?::uuid", id);
+        return operation;
+    }
+
+    private void assertRecoveredWithoutNewArtifacts(String id, UUID operation, UUID rejectedKey, boolean edit) {
+        assertThat(jdbc.queryForObject("SELECT status FROM ai_extractions WHERE operation_id=?", String.class, operation))
+                .isEqualTo("FAILED");
+        assertThat(jdbc.queryForObject("SELECT error_code FROM ai_extractions WHERE operation_id=?", String.class, operation))
+                .isEqualTo("PROCESSING_INTERRUPTED");
+        assertThat(jdbc.queryForObject("SELECT accounting_status FROM ai_extractions WHERE operation_id=?", String.class, operation))
+                .isEqualTo("UNKNOWN");
+        assertThat(jdbc.queryForObject("SELECT reserved_usd FROM ai_extractions WHERE operation_id=?",
+                java.math.BigDecimal.class, operation)).isEqualByComparingTo("0.604608");
+        assertThat(jdbc.queryForObject("SELECT ai_status FROM application_drafts WHERE id=?::uuid", String.class, id))
+                .isEqualTo("IDLE");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ai_extractions WHERE application_id=?::uuid", Integer.class, id))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM application_versions WHERE id=?::uuid", Integer.class, id))
+                .isEqualTo(1);
+        if (edit) assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM application_edit_keys WHERE application_id=?::uuid AND idempotency_key=?
+                """, Integer.class, id, rejectedKey)).isZero();
+        else assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM ai_extractions WHERE application_id=?::uuid AND idempotency_key=?
+                """, Integer.class, id, rejectedKey)).isZero();
+    }
+
+    @Test void expiredRecoveryCommitsBeforeRejectedPutPostAndBudgetCheck() throws Exception {
+        int before = REQUESTS.size();
+        String putId = create("No explicit revenue");
+        UUID putOld = seedRunning(putId, true), putKey = UUID.randomUUID();
+        String edit = """
+                {"expectedDataVersion":2,"businessName":"Bakery","industry":"Food",
+                "businessAgeMonths":1,"requestedAmount":300000,"termMonths":6,
+                "loanPurpose":"Equipment","businessDescription":"No explicit revenue"}
+                """;
+        var stalePut = send("PUT", "/api/applications/" + putId, edit, putKey.toString());
+        assertThat(stalePut.statusCode()).isEqualTo(409);
+        assertThat(body(stalePut).path("code").asText()).isEqualTo("DATA_VERSION_CONFLICT");
+        assertRecoveredWithoutNewArtifacts(putId, putOld, putKey, true);
+        assertThat(REQUESTS).hasSize(before);
+
+        String postId = create("No explicit revenue");
+        UUID postOld = seedRunning(postId, true), postKey = UUID.randomUUID();
+        var stalePost = send("POST", "/api/applications/" + postId + "/ai-extractions",
+                "{\"dataVersion\":2}", postKey.toString());
+        assertThat(stalePost.statusCode()).isEqualTo(409);
+        assertThat(body(stalePost).path("code").asText()).isEqualTo("DATA_VERSION_CONFLICT");
+        assertRecoveredWithoutNewArtifacts(postId, postOld, postKey, false);
+        assertThat(REQUESTS).hasSize(before);
+
+        String budgetId = create("No explicit revenue");
+        UUID budgetOld = seedRunning(budgetId, true), budgetKey = UUID.randomUUID();
+        java.math.BigDecimal oldLimit = jdbc.queryForObject("SELECT limit_usd FROM ai_budget WHERE id=1",
+                java.math.BigDecimal.class);
+        try {
+            java.math.BigDecimal used = jdbc.queryForObject("""
+                    SELECT COALESCE(sum(CASE WHEN accounting_status='SETTLED' THEN estimated_usd ELSE reserved_usd END),0)
+                    FROM ai_extractions WHERE mode='REAL'
+                    """, java.math.BigDecimal.class);
+            jdbc.update("UPDATE ai_budget SET limit_usd=? WHERE id=1", used);
+            var denied = send("POST", "/api/applications/" + budgetId + "/ai-extractions",
+                    "{\"dataVersion\":1}", budgetKey.toString());
+            assertThat(denied.statusCode()).isEqualTo(409);
+            assertThat(body(denied).path("code").asText()).isEqualTo("AI_BUDGET_EXCEEDED");
+            assertThat(body(denied).path("fieldErrors").size()).isZero();
+            assertRecoveredWithoutNewArtifacts(budgetId, budgetOld, budgetKey, false);
+            assertThat(REQUESTS).hasSize(before);
+        } finally { jdbc.update("UPDATE ai_budget SET limit_usd=? WHERE id=1", oldLimit); }
+    }
+
+    @Test void liveOperationIsNotRecoveredOnRejectedAction() throws Exception {
+        String id = create("No explicit revenue");
+        UUID operation = seedRunning(id, false);
+        int before = REQUESTS.size();
+        var stale = send("POST", "/api/applications/" + id + "/ai-extractions",
+                "{\"dataVersion\":2}", UUID.randomUUID().toString());
+        assertThat(stale.statusCode()).isEqualTo(409);
+        assertThat(body(stale).path("code").asText()).isEqualTo("DATA_VERSION_CONFLICT");
+        assertThat(jdbc.queryForObject("SELECT status FROM ai_extractions WHERE operation_id=?", String.class, operation))
+                .isEqualTo("RUNNING");
+        assertThat(jdbc.queryForObject("SELECT accounting_status FROM ai_extractions WHERE operation_id=?", String.class, operation))
+                .isEqualTo("RESERVED");
+        assertThat(jdbc.queryForObject("SELECT ai_status FROM application_drafts WHERE id=?::uuid", String.class, id))
+                .isEqualTo("RUNNING");
+        assertThat(REQUESTS).hasSize(before);
+    }
 }
