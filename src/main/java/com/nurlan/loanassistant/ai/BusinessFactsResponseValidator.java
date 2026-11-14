@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import static com.nurlan.loanassistant.ai.BusinessFacts.*;
 
 /** Mechanical shape/provenance/claim checks cannot establish semantic truth. */
@@ -72,10 +73,19 @@ final class BusinessFactsResponseValidator {
             // Unresolved monetary wording (e.g. USD) remains a string, never becomes RUB.
             Candidate candidate = new Candidate(Origin.SOURCE_TEXT, input.dataVersion(), input.attemptId(),
                     null, quote, value, period);
-            require(!result.contains(candidate));
+            require(result.stream().noneMatch(existing -> sameCandidate(existing, candidate)));
             result.add(candidate);
         }
         return result;
+    }
+
+    /** JSON Schema uniqueItems compares numbers by value, while all other candidate fields remain exact. */
+    private static boolean sameCandidate(Candidate a, Candidate b) {
+        boolean equalValue = a.submittedValue() instanceof BigDecimal x && b.submittedValue() instanceof BigDecimal y
+                ? x.compareTo(y) == 0 : Objects.equals(a.submittedValue(), b.submittedValue());
+        return equalValue && a.origin() == b.origin() && a.dataVersion() == b.dataVersion()
+                && Objects.equals(a.attemptId(), b.attemptId()) && Objects.equals(a.round(), b.round())
+                && Objects.equals(a.quote(), b.quote()) && a.period() == b.period();
     }
 
     // Subject checks beyond JSON Schema: canonical state, compatible claims, trusted source links.

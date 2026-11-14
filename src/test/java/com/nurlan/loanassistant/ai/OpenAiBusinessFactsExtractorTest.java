@@ -182,6 +182,47 @@ class OpenAiBusinessFactsExtractorTest {
         root = full(); ((ObjectNode)root.get("monthlyRevenue")).put("period", "YEAR"); reject(root);
     }
 
+    static String conflictWithScaledThirdClaim(String number, boolean differentQuote) {
+        var root = conflict();
+        ((ObjectNode)root.get("monthlyRevenue")).withArray("candidates").add(candidate("scaled-number", "MONTH",
+                differentQuote ? "700000 RUB monthly" : "Revenue 700000 RUB monthly"));
+        // Keep raw number spelling: an ObjectMapper round-trip could normalize the regression away.
+        return root.toString().replace("\"scaled-number\"", number);
+    }
+
+    @Test void rejectsNumericallyDuplicateCandidatesAcrossScalesAndExponents() throws Exception {
+        var rejected = new ArrayList<Map<String,String>>();
+        for (String number : List.of("700000.0", "700000.00", "7e5", "7.00000e5", "7000000e-1")) {
+            String wire = conflictWithScaledThirdClaim(number, false);
+            int before = requests.size();
+            ok(wire);
+            assertThatThrownBy(() -> adapter().extract(input())).isInstanceOfSatisfying(ExtractionException.class, error -> {
+                assertThat(error.kind()).isEqualTo(INVALID_RESPONSE);
+                assertThat(error.metadata().sends()).isEqualTo(1);
+                assertThat(error.getCause()).isNull();
+                assertThat(error.toString()).doesNotContain(SOURCE, OpenAiExtractionCall.TEST_KEY, "700000");
+            });
+            assertThat(requests).hasSize(before + 1);
+            assertThat(active).hasValue(0);
+            rejected.add(Map.of("wire", wire, "error", "INVALID_RESPONSE"));
+        }
+        Files.createDirectories(Path.of("target"));
+        Files.writeString(Path.of("target/business-facts-rejected-samples.json"), JSON.writeValueAsString(rejected));
+    }
+
+    @Test void acceptsSameMoneyWithDifferentQuotesInsideGenuineConflictWithoutLosingPrecision() throws Exception {
+        for (String number : List.of("700000.0", "700000.00", "7e5", "7.00000e5", "7000000e-1")) {
+            ok(conflictWithScaledThirdClaim(number, true));
+            var fact = adapter().extract(input()).facts().monthlyRevenue();
+            assertThat(fact.state()).isEqualTo(State.CONFLICT);
+            assertThat(fact.candidates()).hasSize(3);
+            assertThat((BigDecimal)fact.candidates().get(0).submittedValue()).isEqualByComparingTo("9007199254740993.01");
+            assertThat((BigDecimal)fact.candidates().get(1).submittedValue()).isEqualByComparingTo("700000");
+            assertThat((BigDecimal)fact.candidates().get(2).submittedValue()).isEqualByComparingTo("700000");
+            assertThat(fact.candidates().get(2).quote()).isNotEqualTo(fact.candidates().get(1).quote());
+        }
+    }
+
     @Test void supportsAbsenceConflictsAndTextClaimsWhileRejectingFakeDifferences() throws Exception {
         var root = empty(); var f = (ObjectNode)root.get("existingObligationPayments");
         f.put("state", "CONFLICT").put("conflictDescription", "Absent obligations versus positive payments");
@@ -329,6 +370,9 @@ class OpenAiBusinessFactsExtractorTest {
             var result = extract(wire);
             samples.add(Map.of("wire",wire.toString(),"facts",JSON.writeValueAsString(result.facts())));
         }
+        String scaledWire = conflictWithScaledThirdClaim("7.00000e5", true);
+        ok(scaledWire);
+        samples.add(Map.of("wire",scaledWire,"facts",JSON.writeValueAsString(adapter().extract(input()).facts())));
         Files.createDirectories(Path.of("target"));
         Files.writeString(Path.of("target/business-facts-contract-samples.json"),JSON.writeValueAsString(samples));
     }

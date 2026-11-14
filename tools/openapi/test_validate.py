@@ -214,6 +214,35 @@ class BusinessFactsCompatibilityTest(unittest.TestCase):
                     self.assertIsNone(candidate.pop("round"))
             self.assertEqual(restored, wire)
 
+    def test_scale_duplicates_rejected_by_adapter_also_violate_contract_unique_items(self):
+        from jsonschema import Draft202012Validator
+        from decimal import localcontext
+        wire_validator = Draft202012Validator(load_spec(Path("src/main/resources/ai/business-facts-schema-v1.json")))
+        spec = load_spec(Path("docs/api/openapi.yaml"))
+        contract = Draft202012Validator({"$ref": "#/components/schemas/BusinessFacts",
+                                        "components": spec["components"]})
+        samples = json.loads(Path("target/business-facts-rejected-samples.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(samples), 5)
+        for sample in samples:
+            self.assertEqual(sample["error"], "INVALID_RESPONSE")
+            facts = json.loads(sample["wire"], parse_float=Decimal)
+            # Wire shape is valid; the adapter's additional check must reject numeric duplicates.
+            wire_validator.validate(facts)
+            claims = facts["monthlyRevenue"]["candidates"]
+            self.assertEqual(claims[0]["submittedValue"], Decimal("9007199254740993.01"))
+            self.assertEqual(claims[1], claims[2])
+            for fact in facts.values():
+                for candidate in fact["candidates"]:
+                    candidate.update(origin="SOURCE_TEXT", dataVersion=7,
+                                     attemptId="11111111-1111-4111-8111-111111111111", round=None)
+            with localcontext() as context:
+                context.prec = max(28, len(sample["wire"]))
+                errors = list(contract.iter_errors(facts))
+            self.assertTrue(errors)
+            self.assertTrue(all(error.validator == "uniqueItems" and
+                                list(error.absolute_path) == ["monthlyRevenue", "candidates"]
+                                for error in errors), errors)
+
     def test_wire_uses_supported_strict_shape_and_rejects_structural_errors(self):
         from jsonschema import Draft202012Validator
         schema = load_spec(Path("src/main/resources/ai/business-facts-schema-v1.json"))
