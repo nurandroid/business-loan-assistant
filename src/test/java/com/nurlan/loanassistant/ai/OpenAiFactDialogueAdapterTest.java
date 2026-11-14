@@ -119,7 +119,13 @@ class OpenAiFactDialogueAdapterTest {
  }
  @Test void requestLimitRejectsBeforeHttpTransmission() {
   var call=new OpenAiExtractionCall(OpenAiExtractionCall.TEST_KEY,stub.url,Duration.ofSeconds(2),Duration.ofSeconds(5),EventListener.NONE,"fact-dialogue-instruction-v1.txt","fact-dialogue-schema-v1.json","fact_dialogue_v1",32768);
-  assertThatThrownBy(()->call.execute("x".repeat(1048577),(text,metadata)->text)).isInstanceOf(ExtractionException.class);
+  assertThatThrownBy(()->call.execute("x".repeat(1048577),(text,metadata)->text))
+   .isInstanceOfSatisfying(ExtractionException.class,e->{
+    assertThat(e.kind()).isEqualTo(ExtractionException.Kind.INVALID_RESPONSE);
+    assertThat(e.getMessage()).contains("capacity exceeded");
+    assertThat(e.metadata().sends()).isEqualTo(1);
+    assertThat(e.getCause()).isNull();
+   });
   assertThat(stub.requests).isEmpty();
  }
 

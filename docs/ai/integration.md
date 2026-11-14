@@ -510,3 +510,18 @@ No new public error code or logging system is added. capacityExceeded=false is n
 proof of completeness. The JSON limit remains an independent protective bound,
 not mathematically unreachable through the output token cap. Future semantic
 assessment can find omissions on examples but cannot prove universal absence.
+
+
+### TASK-013-FIX-1 — sends accounting on request-size rejection
+
+The dialogue request-size check runs in the OkHttp network interceptor, after
+OpenAiExtractionCall increments sends and enters client.responses().create. It
+runs before chain.proceed, so no HTTP request reaches the loopback/server, but one
+SDK send attempt is already counted. sends conservatively counts SDK send attempts
+before network certainty, not confirmed server receipts. The oversized request
+error now records networkCalls.size() (one), never zero. This prevents
+AiExtractionService from treating a potentially sent attempt as proven zero-cost.
+Budget rules are unchanged: only explicit sends=0 settles at zero; unknown attempted
+cost remains UNKNOWN. The regression asserts INVALID_RESPONSE, safe capacity message,
+no cause, sends=1, zero loopback requests and no retry. Success and transport retry
+checks remain enabled.

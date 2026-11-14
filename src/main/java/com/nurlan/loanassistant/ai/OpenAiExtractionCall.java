@@ -101,7 +101,7 @@ final class OpenAiExtractionCall {
                     if ("fact_dialogue_v1".equals(formatName)) {
                         okio.Buffer buffer = new okio.Buffer();
                         chain.request().body().writeTo(buffer);
-                        if (buffer.size() > 1048576) throw ExtractionException.capacity(metadata(started, 0, null, null));
+                        if (buffer.size() > 1048576) throw ExtractionException.capacity(metadata(started, networkCalls.size(), null, null));
                     }
                     var response = chain.proceed(chain.request());
                     if ("fact_dialogue_v1".equals(formatName) && response.peekBody(2097153).contentLength() > 2097152) {

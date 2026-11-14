@@ -188,3 +188,18 @@ the final counts above are from that successful run. An intermediate attempt to
 reuse a log still owned by a running Maven process did not start another build.
 No check was disabled to obtain success. Python in PATH was a Windows Store
 alias; the existing bundled Python executable was used explicitly instead.
+
+
+### TASK-013-FIX-1 — sends accounting on request-size rejection
+
+The dialogue request-size check runs in the OkHttp network interceptor, after
+OpenAiExtractionCall increments sends and enters client.responses().create. It
+runs before chain.proceed, so no HTTP request reaches the loopback/server, but one
+SDK send attempt is already counted. sends conservatively counts SDK send attempts
+before network certainty, not confirmed server receipts. The oversized request
+error now records networkCalls.size() (one), never zero. This prevents
+AiExtractionService from treating a potentially sent attempt as proven zero-cost.
+Budget rules are unchanged: only explicit sends=0 settles at zero; unknown attempted
+cost remains UNKNOWN. The regression asserts INVALID_RESPONSE, safe capacity message,
+no cause, sends=1, zero loopback requests and no retry. Success and transport retry
+checks remain enabled.
