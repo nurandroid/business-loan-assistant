@@ -299,3 +299,121 @@ operation still RUNNING and before its DB-time deadline may update the terminal
 result, application state and reservation. A late completion after expiry or
 finalization changes none of them and cannot affect a later operation. Any
 unknown possible-send cost remains reserved.
+
+## Initial business-facts adapter (TASK-011)
+
+`BusinessFactsExtractor` now proposes the four TASK-010 facts from
+`BusinessFactsInput(attemptId, dataVersion, businessDescription)`. The caller
+must read the exact saved immutable version. No answers/edits, new REST route,
+Spring bean, operation purpose, persistence, dialogue or confirmation are wired
+in this task. `BusinessFactsResult` contains immutable contract-shaped facts and
+the existing safe metadata, without SDK types. The model never supplies trusted
+source references: the validator attaches SOURCE_TEXT, the input version/attempt
+and null round after checking exact quote membership. Future answering/editing
+needs separate trusted source resolution; it must not reuse this input as if it
+already supported USER_ANSWER or USER_EDIT.
+
+The SDK call/envelope/retry/resource lifecycle has moved intact to the narrow
+package-private `OpenAiExtractionCall`, used by both adapters. The monthly
+instruction, schema, 512-token limit, public errors, API, pricing and budget
+remain unchanged. The new path uses the same pinned SDK/model, Responses API,
+reasoning none, strict text.format, store=false, background=false, no tools or
+provider history, SDK logging OFF, at most two sends, 12s attempt / 25s logical
+network budget, native cancellation and resource cleanup. No paid call was made.
+
+### Schema and Java responsibilities
+
+`ai/business-facts-instruction-v1.txt` and `ai/business-facts-schema-v1.json`
+are independently versioned resources. Provider JSON Schema handles objects,
+required nullable fields, exact key sets, primitive types, state/period enums,
+candidate shape and a maximum of four candidates per fact. Java independently
+checks that structure with strict Jackson duplicate/trailing-token detection;
+there is no general-purpose runtime JSON Schema interpreter. JSON number tokens
+are read directly as BigDecimal, including submitted values, with no double
+conversion or rounding. Additional Java checks enforce nonnegative kopecks,
+state-dependent nullability, monthly revenue's MONTH period, citations, bounded
+safe Unicode, matching canonical/supporting claims and conflict requirements.
+
+The wire shape deliberately omits candidate origin/dataVersion/attemptId/round,
+which are restored solely from the trusted input. Every remaining claim, quote,
+period and conflict description is preserved. It does not contain the future
+FactModelResult question/sufficient wrapper: no dialogue or sufficiency decision
+is produced. The output `facts` is directly compatible with BusinessFacts.
+TASK-010's if/then/allOf/uniqueItems constraints are enforced in Java instead of
+being copied into the provider subset. The [official Structured Outputs guide](https://developers.openai.com/api/docs/guides/structured-outputs)
+was checked on 2026-11-14; strict required keys, closed objects, $defs/refs and
+anyOf are used. String length/blankness and cross-field rules remain server-side.
+
+KNOWN and NONE require supporting candidates; NONE is never inferred from an
+empty candidate set. KNOWN zero remains distinct. Unknown non-RUB/ambiguous
+wording may be a string candidate, but never a canonical RUB amount. Numeric
+claims compare by value, ignoring trailing zeros. Conflicts need a nonblank
+description and incompatible submitted claims, not just changed quotes. Numeric
+differences must concern the same stated period; explicit absence may contradict
+positive obligation payments. UNKNOWN cannot hide incompatible numeric claims.
+Text comparison ignores case and edge whitespace for detecting superficial
+changes, while preserving original strings in the returned result.
+
+Java cannot determine whether two different natural-language claims truly
+contradict, whether a null candidate really states absence, or whether the model
+omitted a claim. Those are semantic limitations; model instructions require
+incompatibility and explicit absence, and later entrepreneur review remains
+necessary. Substring membership proves only provenance, never interpretation or
+truth. Invalid output, refusal, incomplete output and provider failure become
+safe technical errors; there is no repair, unknown-facts fallback or correction
+call. The adapter never updates application data.
+
+### Bounds and later reservation
+
+Source remains the full saved description, nonblank and at most 10,000 UTF-16
+units with the draft's safe Unicode restrictions. Nothing is trimmed/truncated.
+There are at most four candidates per fact, quotes and text submitted/canonical
+values at most 256 UTF-16 units, conflict descriptions at most 512, and parsed
+JSON at most 65,536 UTF-16 units. These are internal resource bounds, not a change
+to the public TASK-010 contract. Too-large results fail rather than being repaired.
+
+The new max_output_tokens is **8192**, sixteen times the monthly limit: four
+fact objects, up to sixteen quotations/claims, descriptions and JSON overhead
+cannot reasonably share 512 tokens. This is a practical generation/cost cap,
+not proof that every maximally bounded Unicode payload fits or finishes in 12s.
+Escapes, large numbers and repeated multi-byte quotations can exceed it; an
+incomplete response must fail safely. At this revision the instruction is 2700
+UTF-8 bytes and pretty-printed schema 4712 bytes with LF; source adds at most
+30,000 UTF-8 bytes, plus serialization/request/schema overhead. Byte/character
+counts are not token counts or a billing bound.
+
+Before connecting a new REAL purpose, pin its model, instruction/schema revisions,
+maximum source/answer counts and sizes, tokenizer or provider input ceiling,
+request overhead, 8192 output tokens, two possible sends, endpoint/tier/rates,
+12s/25s transport limits and 60s durable expiry. Future answers will change these
+bounds and require another review. Recheck the [official model limits/prices](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+at integration time: checked 2026-11-14, context 400,000 tokens, output ceiling
+128,000, standard input/output $0.75/$4.50 per million tokens. The current result
+cap is below the output ceiling; the bounded text/schema is well below context
+in ordinary tokenization, but no new tokenizer upper-bound enforcement is claimed.
+
+A deliberately conservative *candidate* reserve using the full 400,000-token
+input ceiling independently of output is
+`2 * (400000 * 0.75 + 8192 * 4.50) / 1000000 = $0.673728`
+(round upward to at least $0.674). This overcounts simultaneous context capacity
+and is **not installed as an operation reservation**. Future integration must
+pin/revalidate the bound before persistence and reject insufficient budget,
+retain full UNKNOWN cost after any unaccounted send, and not settle two sends
+from last-response usage. Existing monthly reserve and budget code are untouched.
+
+### Local verification limits
+
+The real SDK targets only loopback HTTP with the fixed fictional credential.
+The fresh JVM logging test covers both paths with OPENAI_LOG=debug and cleared
+parent environment; source, provider error and key markers stay out of stdout
+and stderr. SDK tests check the actual request's separation of instruction and
+injection-bearing input. This does not prove injection resistance or semantic
+accuracy of the real model. There was no real-model smoke, paid traffic or live
+provider validation of the new schema.
+
+Java emits seven lossless wire/contract pairs under
+`target/business-facts-contract-samples.json`. OpenAPI self-test validates the
+wire schema, validates converted facts against the unchanged TASK-010 schema,
+and strips only trusted provenance to establish claim/quote/value preservation.
+This artifact is internal, not a fabricated HTTP capture. Fresh HTTP captures
+still cover only implemented routes. See [TASK-011](../tasks/TASK-011.md).

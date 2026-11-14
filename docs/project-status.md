@@ -73,3 +73,13 @@ call was repeated by the executor for this documentation update. The original
 two-send reserve was $0.011 against the $0.05 target; general application-wide
 budget accounting remains future work. See [AI integration](ai/integration.md)
 and [TASK-007](tasks/TASK-007.md) for provenance and Windows secret handling.
+
+## TASK-011 — initial internal business-facts adapter
+
+Implemented four-fact source extraction, immutable internal types, versioned
+instruction/schema, strict server validation and reuse of the bounded official
+SDK transport. No expanded public REAL launch, dialogue, persistence or
+confirmation is connected. Monthly extraction behavior and budget remain intact.
+Java 21 clean verify and OpenAPI self-test with fresh HTTP captures pass locally;
+exact results and limits are in [TASK-011](tasks/TASK-011.md). No paid call was
+made. Independent review and architect acceptance remain required.

@@ -4,7 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openai.core.LogLevel;
 import com.sun.net.httpserver.HttpServer;
 import okhttp3.EventListener;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.net.InetSocketAddress;
@@ -25,8 +26,9 @@ class OpenAiLoggingProcessTest {
     private static final String SOURCE = "Monthly revenue 900000 RUB. " + SOURCE_MARKER;
     @TempDir Path temporary;
 
-    @Test
-    void debugEnvironmentCannotLeakRequestsResponsesOrKeyInFreshJvm() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"monthly", "facts"})
+    void debugEnvironmentCannotLeakRequestsResponsesOrKeyInFreshJvm(String operation) throws Exception {
         AtomicInteger requests = new AtomicInteger();
         AtomicReference<String> receivedSource = new AtomicReference<>();
         AtomicReference<String> receivedAuthorization = new AtomicReference<>();
@@ -52,7 +54,7 @@ class OpenAiLoggingProcessTest {
                     System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java").toString();
             String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
             ProcessBuilder command = new ProcessBuilder(java, "-cp", classpath, Probe.class.getName(),
-                    "http://127.0.0.1:" + server.getAddress().getPort() + "/v1");
+                    "http://127.0.0.1:" + server.getAddress().getPort() + "/v1", operation);
             // Do not inherit credentials, JVM injection options, proxies or SDK settings.
             // Retain only basic OS paths needed by the Windows JVM.
             var environment = command.environment();
@@ -97,7 +99,10 @@ class OpenAiLoggingProcessTest {
             var adapter = OpenAiMonthlyRevenueExtractor.forLocalTests(args[0],
                     Duration.ofSeconds(2), Duration.ofSeconds(5), EventListener.NONE);
             try {
-                adapter.extract(SOURCE);
+                if ("facts".equals(args[1])) {
+                    OpenAiBusinessFactsExtractor.forLocalTests(args[0], Duration.ofSeconds(2), Duration.ofSeconds(5), EventListener.NONE)
+                            .extract(new BusinessFactsInput(java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"), 1, SOURCE));
+                } else adapter.extract(SOURCE);
                 throw new AssertionError("Expected authentication failure");
             } catch (ExtractionException error) {
                 System.out.println("ERROR=" + error.kind() + ";SENDS=" + error.metadata().sends()

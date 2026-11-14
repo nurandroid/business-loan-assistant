@@ -146,3 +146,16 @@ Completion or DB-time expiry takes the same
 application → budget → operation lock order and conditionally transitions only
 the still-current RUNNING operation. Saved creation/edit responses and
 historical snapshots remain IDLE. See [AI extraction](api/ai-extraction.md).
+
+## TASK-011 initial business-facts extraction
+
+`BusinessFactsExtractor` is an internal proposal boundary with immutable input
+references and SDK-free results. `OpenAiBusinessFactsExtractor` is explicitly
+constructed only and is not connected to Spring or public REAL operations.
+A shared narrow `OpenAiExtractionCall` owns the unchanged SDK transport, retries,
+response envelope and cleanup for monthly and expanded extraction. Separate
+versioned instruction/schema resources and `BusinessFactsResponseValidator`
+protect source provenance, exact money, states and claim consistency. No new
+routes, tables, dialogue or confirmation are implemented. See
+[TASK-011](tasks/TASK-011.md) and [integration](ai/integration.md) for the lossless
+wire mapping, resource bounds, semantic limitations and future budget gating.

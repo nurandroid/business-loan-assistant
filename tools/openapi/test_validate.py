@@ -182,3 +182,62 @@ class ValidatorRegressionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BusinessFactsCompatibilityTest(unittest.TestCase):
+    def test_actual_sdk_outputs_conform_to_wire_and_accepted_business_contract(self):
+        from jsonschema import Draft202012Validator
+        from decimal import localcontext
+        schema = load_spec(Path("src/main/resources/ai/business-facts-schema-v1.json"))
+        Draft202012Validator.check_schema(schema)
+        wire_validator = Draft202012Validator(schema)
+        spec = load_spec(Path("docs/api/openapi.yaml"))
+        contract = Draft202012Validator({"$ref": "#/components/schemas/BusinessFacts",
+                                        "components": spec["components"]},
+                                       format_checker=Draft202012Validator.FORMAT_CHECKER)
+        samples = json.loads(Path("target/business-facts-contract-samples.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(samples), 5)
+        for sample in samples:
+            wire = json.loads(sample["wire"], parse_float=Decimal)
+            facts = json.loads(sample["facts"], parse_float=Decimal)
+            with localcontext() as context:
+                context.prec = max(28, len(sample["facts"]))
+                wire_validator.validate(wire)
+                contract.validate(facts)
+            # The sole transform restores trusted provenance; no claims/quotes/numbers are lost.
+            restored = copy.deepcopy(facts)
+            for fact in restored.values():
+                for candidate in fact["candidates"]:
+                    self.assertEqual(candidate.pop("origin"), "SOURCE_TEXT")
+                    self.assertEqual(candidate.pop("dataVersion"), 7)
+                    self.assertEqual(candidate.pop("attemptId"), "11111111-1111-4111-8111-111111111111")
+                    self.assertIsNone(candidate.pop("round"))
+            self.assertEqual(restored, wire)
+
+    def test_wire_uses_supported_strict_shape_and_rejects_structural_errors(self):
+        from jsonschema import Draft202012Validator
+        schema = load_spec(Path("src/main/resources/ai/business-facts-schema-v1.json"))
+        def walk(node):
+            if isinstance(node, dict):
+                for unsupported in ("allOf", "if", "then", "else", "uniqueItems"):
+                    self.assertNotIn(unsupported, node)
+                if node.get("type") == "object":
+                    self.assertIs(node["additionalProperties"], False)
+                    self.assertEqual(set(node["required"]), set(node["properties"]))
+                for item in node.values(): walk(item)
+            elif isinstance(node, list):
+                for item in node: walk(item)
+        walk(schema)
+        sample = json.loads(Path("target/business-facts-contract-samples.json").read_text())[0]
+        valid = json.loads(sample["wire"])
+        validator = Draft202012Validator(schema)
+        for name in valid:
+            invalid = copy.deepcopy(valid)
+            del invalid[name]
+            self.assertFalse(validator.is_valid(invalid))
+        invalid = copy.deepcopy(valid)
+        invalid["monthlyRevenue"]["state"] = "NONE"
+        self.assertFalse(validator.is_valid(invalid))
+        invalid = copy.deepcopy(valid)
+        invalid["repaymentSource"]["period"] = None
+        self.assertFalse(validator.is_valid(invalid))

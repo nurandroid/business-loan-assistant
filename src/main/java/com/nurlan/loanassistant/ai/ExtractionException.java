@@ -11,7 +11,11 @@ public final class ExtractionException extends RuntimeException {
     private final ExtractionMetadata metadata;
 
     public ExtractionException(Kind kind, ExtractionMetadata metadata) {
-        super("Monthly revenue extraction failed: " + kind, null, false, true);
+        this(kind, metadata, false);
+    }
+
+    ExtractionException(Kind kind, ExtractionMetadata metadata, boolean businessFacts) {
+        super((businessFacts ? "Business facts" : "Monthly revenue") + " extraction failed: " + kind, null, false, true);
         this.kind = kind;
         this.metadata = metadata;
     }

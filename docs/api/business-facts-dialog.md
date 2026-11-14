@@ -1,6 +1,8 @@
 # Business facts and clarification dialogue contract
 
-Status: TASK-010 design only; these endpoints and persistence are not implemented.
+Status: TASK-010 accepted contract. TASK-011 implements only the initial internal
+source extraction adapter; these endpoints, dialogue and persistence are not implemented.
+See [TASK-011](../tasks/TASK-011.md) for the adapter boundary and wire mapping.
 
 ## Boundary and facts
 
