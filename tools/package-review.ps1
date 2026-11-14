@@ -132,7 +132,8 @@ function Test-SecretBytes([byte[]]$Bytes) {
     return $false
 }
 
-function Test-PathRule([string]$Path, [string]$Pattern) {
+function Test-PathRule([string]$Path, [string]$Pattern, [bool]$Glob = $true) {
+    if (-not $Glob) { return [string]::Equals($Path, $Pattern, [StringComparison]::Ordinal) }
     if ($Pattern -in @('.env.*', '**/.env.*') -and ($Path -eq '.env.example' -or $Path.EndsWith('/.env.example', [StringComparison]::Ordinal))) { return $false }
     if ($Path -like $Pattern) { return $true }
     if ($Pattern.StartsWith('**/', [StringComparison]::Ordinal) -and $Path -like $Pattern.Substring(3)) { return $true }
@@ -178,13 +179,22 @@ function Write-GitDiff([object[]]$Changes, [string]$Destination, [string]$Base, 
         $batch = [Collections.Generic.List[string]]::new()
         $length = 0
         foreach ($change in $Changes) {
+            $changeSpecs = [Collections.Generic.List[string]]::new()
+            $changeLength = 0
             foreach ($path in @($change.OldPath, $change.Path) | Where-Object { $_ }) {
                 $spec = ':(literal)' + $path
-                if ($length + $spec.Length -gt 9000 -and $batch.Count -gt 0) {
-                    Write-DiffBatch $output $Base $Head $batch.ToArray()
-                    $batch.Clear(); $length = 0
-                }
                 if ($spec.Length -gt 9000) { throw 'A changed path is too long for a safe Git argument.' }
+                if (-not $changeSpecs.Contains($spec) -and -not $batch.Contains($spec)) {
+                    $changeSpecs.Add($spec)
+                    $changeLength += $spec.Length + 1
+                }
+            }
+            if ($changeLength -gt 9000) { throw 'A single change exceeds the safe Git argument batch limit; no complete package was published.' }
+            if ($length + $changeLength -gt 9000 -and $batch.Count -gt 0) {
+                Write-DiffBatch $output $Base $Head $batch.ToArray()
+                $batch.Clear(); $length = 0
+            }
+            foreach ($spec in $changeSpecs) {
                 if (-not $batch.Contains($spec)) { $batch.Add($spec); $length += $spec.Length + 1 }
             }
         }
@@ -254,20 +264,32 @@ try {
         @('credentials.json', 'Local credential file'), @('**/credentials.json', 'Nested local credential file'),
         @('*.pem', 'Private-key or certificate material'), @('*.p12', 'Private-key or certificate material'),
         @('*.pfx', 'Private-key or certificate material'), @('*.key', 'Private-key material'),
-        @('id_rsa*', 'Private-key material'), @('id_ed25519*', 'Private-key material'),
+        @('id_rsa*', 'Private-key material'), @('**/id_rsa*', 'Nested private-key material'),
+        @('id_ed25519*', 'Private-key material'), @('**/id_ed25519*', 'Nested private-key material'),
         @('.idea/**', 'IDE-local files'), @('**/.idea/**', 'Nested IDE-local files'),
         @('.vscode/**', 'IDE-local files'), @('**/.vscode/**', 'Nested IDE-local files')
-    )) { $rules.Add([pscustomobject]@{ Pattern = $rule[0]; Reason = $rule[1]; User = $false }) }
+    )) { $rules.Add([pscustomobject]@{ Pattern = $rule[0]; Reason = $rule[1]; User = $false; Glob = $true; RuleKey = 'default:' + $rule[0] }) }
     foreach ($item in $Exclude) {
         if (Test-SecretBytes ([Text.Encoding]::UTF8.GetBytes($item))) { throw 'An exclusion value contains probable secret-like material; it was not displayed.' }
         $separator = $item.IndexOf('=')
-        if ($separator -le 0 -or $separator -eq ($item.Length - 1)) { throw "Each -Exclude value must be 'path-or-glob=reason'." }
-        $pattern = $item.Substring(0, $separator)
+        if ($separator -le 0 -or $separator -eq ($item.Length - 1)) { throw "Each -Exclude value must be 'literal:path=reason' or 'glob:pattern=reason'." }
+        $ruleText = $item.Substring(0, $separator)
         $reason = $item.Substring($separator + 1)
+        $glob = $true
+        if ($ruleText.StartsWith('literal:', [StringComparison]::Ordinal)) {
+            $glob = $false
+            $pattern = $ruleText.Substring(8)
+        } elseif ($ruleText.StartsWith('glob:', [StringComparison]::Ordinal)) {
+            $pattern = $ruleText.Substring(5)
+        } else {
+            throw "Each -Exclude rule must start with 'literal:' or 'glob:'."
+        }
+        if ([string]::IsNullOrEmpty($pattern)) { throw 'An exclusion path or glob cannot be empty.' }
         if ($pattern.StartsWith('/') -or $pattern.Contains('\') -or $pattern.Split('/').Contains('..')) {
             throw "Unsafe exclusion pattern: '$pattern'."
         }
-        $rules.Add([pscustomobject]@{ Pattern = $pattern; Reason = $reason; User = $true })
+        $ruleKey = $(if ($glob) { 'glob:' } else { 'literal:' }) + $pattern
+        $rules.Add([pscustomobject]@{ Pattern = $pattern; Reason = $reason; User = $true; Glob = $glob; RuleKey = $ruleKey })
     }
 
     $baseEntries = Get-TreeEntries $baseFull
@@ -275,7 +297,7 @@ try {
     $allByPath = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
     foreach ($entry in @($baseEntries) + @($headEntries)) { if (-not $allByPath.ContainsKey($entry.Path)) { $allByPath.Add($entry.Path, $entry) } }
     $userMatches = @{}
-    foreach ($rule in $rules) { if ($rule.User) { $userMatches[$rule.Pattern] = 0 } }
+    foreach ($rule in $rules) { if ($rule.User) { $userMatches[$rule.RuleKey] = 0 } }
     $excluded = [Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
     $blobBytesByKey = [Collections.Generic.Dictionary[string,byte[]]]::new([StringComparer]::Ordinal)
     $totalBlobBytes = 0L
@@ -287,9 +309,9 @@ try {
             if (-not $excluded.ContainsKey($entry.Path)) { $excluded.Add($entry.Path, 'Secret-like material in path; path redacted') }
         }
         foreach ($rule in $rules) {
-            if (Test-PathRule $entry.Path $rule.Pattern) {
+            if (Test-PathRule $entry.Path $rule.Pattern $rule.Glob) {
                 if (-not $excluded.ContainsKey($entry.Path)) { $excluded.Add($entry.Path, $rule.Reason) }
-                if ($rule.User) { $userMatches[$rule.Pattern]++ }
+                if ($rule.User) { $userMatches[$rule.RuleKey]++ }
             }
         }
         if (-not $excluded.ContainsKey($entry.Path)) {
@@ -304,7 +326,7 @@ try {
             if (Test-SecretBytes $blobBytesByKey[$key]) { $excluded.Add($entry.Path, 'Probable secret detected; source and diff excluded') }
         }
     }
-    foreach ($pattern in $userMatches.Keys) { if ($userMatches[$pattern] -eq 0) { throw "Requested exclusion matched no paths: '$pattern'." } }
+    foreach ($ruleKey in $userMatches.Keys) { if ($userMatches[$ruleKey] -eq 0) { throw "Requested exclusion matched no paths: '$ruleKey'." } }
 
     $headIncluded = @($headEntries | Where-Object { -not $excluded.ContainsKey($_.Path) } | Sort-Object -Property Path)
     if ($headIncluded.Count -eq 0) { throw 'No source files remain after exclusions; package was not created.' }
@@ -359,8 +381,8 @@ try {
     }
     $exclusionManifest = [Collections.Generic.List[object]]::new()
     foreach ($rule in $rules) {
-        $matchedPaths = @($allByPath.Keys | Where-Object { (Test-PathRule $_ $rule.Pattern) -or ($rule.Pattern -eq $_) } | Sort-Object -Unique | ForEach-Object { Get-SafeManifestPath $_ })
-        if ($matchedPaths.Count -gt 0) { $exclusionManifest.Add([pscustomobject]@{ pattern = $rule.Pattern; reason = $rule.Reason; paths = $matchedPaths }) }
+        $matchedPaths = @($allByPath.Keys | Where-Object { Test-PathRule $_ $rule.Pattern $rule.Glob } | Sort-Object -Unique | ForEach-Object { Get-SafeManifestPath $_ })
+        if ($matchedPaths.Count -gt 0) { $exclusionManifest.Add([pscustomobject]@{ mode = $(if ($rule.Glob) { 'glob' } else { 'literal' }); pattern = $rule.Pattern; reason = $rule.Reason; paths = $matchedPaths }) }
     }
     foreach ($path in $excluded.Keys | Sort-Object) {
         if ($excluded[$path] -like 'Probable secret*' -or $excluded[$path] -like 'Secret-like material in path*') {
