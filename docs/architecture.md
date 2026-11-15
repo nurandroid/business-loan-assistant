@@ -1,5 +1,24 @@
 # Architecture
 
+## TASK-020 correction chains and eligibility
+
+V10 extends fact_confirmations with an immutable nullable predecessor link,
+partial root/successor/key uniqueness, composite chain binding and insert guards.
+FactCorrectionService validates immutable intent/provenance, replays before live
+checks and serializes new successors through the shared application row lock.
+It has no provider/recovery/budget dependency and permits existing RUNNING analysis.
+FactConfirmationRepository and the recursive live view separate root/current
+identity from saved HTTP bytes. Old attempt confirmationId remains the root.
+
+ConfirmationContextService reconstructs unanalyzed successors and advisory launch
+availability. Manager projections add eligibility and linked successful reviews;
+review status and dataVersion scope remain independent of supersededness.
+AnalysisCapability and DemoAnalysisAdapter share the exact prepared matcher.
+Production DEMO launches recheck support before reservation. Existing analysis
+finalization remains unchanged so in-flight ancestors finish into history.
+See [contract](api/fact-corrections.md); no new correction editor is included.
+
+
 ## TASK-019 same-origin interface
 
 Spring serves buildless HTML/CSS/ES modules alongside the existing REST controllers.

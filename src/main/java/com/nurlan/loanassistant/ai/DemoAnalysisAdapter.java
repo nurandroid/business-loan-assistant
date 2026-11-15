@@ -9,6 +9,13 @@ public final class DemoAnalysisAdapter implements AnalysisAdapter {
     public static final class Unsupported extends RuntimeException {}
     private final ObjectMapper json=new ObjectMapper();
     public AnalysisResult analyze(AnalysisInput input) {
+        var fixture=match(input);
+        if(fixture==null)throw new Unsupported();
+        var metadata=new ExtractionMetadata(null,null,null,Duration.ZERO,0,null,null);
+        return AnalysisResponseValidator.validate(fixture.get("wire").toString(),input,metadata);
+    }
+    @Override public boolean supports(AnalysisInput input) {return match(input)!=null;}
+    private JsonNode match(AnalysisInput input) {
         try(var stream=getClass().getResourceAsStream("/ai/credit-analysis-demo-v1.json")) {
             var cases=json.readTree(stream);
             for(var fixture:cases) {
@@ -21,10 +28,9 @@ public final class DemoAnalysisAdapter implements AnalysisAdapter {
                 }
                 // Numeric representation is normalized to compare exact mathematical values.
                 if(!same(canonical,fixture.get("facts")))continue;
-                var metadata=new ExtractionMetadata(null,null,null,Duration.ZERO,0,null,null);
-                return AnalysisResponseValidator.validate(json.writeValueAsString(fixture.get("wire")),input,metadata);
+                return fixture;
             }
-            throw new Unsupported();
+            return null;
         } catch(Unsupported e){throw e;} catch(java.io.IOException e){throw new IllegalStateException("Invalid demo resource",e);}
     }
     private boolean same(JsonNode a,JsonNode b) {

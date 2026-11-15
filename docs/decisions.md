@@ -1,5 +1,22 @@
 # Project Decisions
 
+## TASK-020: replace facts through immutable successors
+
+Keep one root per attempt, explicitly link successors, and retain the source AI
+operation. Do not create fake attempts or mutate old responses. Reconcile
+correction intent against immutable confirmed candidates through its own parse
+entry point, including inherited server USER_EDIT. Copy unchanged facts and bound
+changed active evidence; audit stays in ancestors.
+
+Correction commit is the cut-off for new manager actions and analysis reservations
+on ancestors, independent of review status or product. Share the application row
+lock and reinforce eligibility in PostgreSQL. Permit in-flight analysis to finish;
+never cancel/release its mutex, budget or accounting as a side effect of correction.
+Use read-only context and POST capability preview; unsupported DEMO corrections
+are still valid replacements. The actual DEMO reservation repeats the same matcher.
+See [contract](api/fact-corrections.md).
+
+
 ## TASK-018: review saved analyses and derive state from immutable actions
 
 One review identifies one successful CREDIT_ANALYSIS, including pre-V9 operations

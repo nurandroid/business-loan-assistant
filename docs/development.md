@@ -1,5 +1,19 @@
 # Development
 
+## TASK-020 verification additions
+
+The normal script and CI require fresh http-fact-correction-samples.json alongside
+all prior captures. It includes correction POST/preview/context, eligibility,
+DEMO rejection and populated V9-to-V10/restart responses. Run the existing
+verification script first, then the separate ui-e2e profile; do not clean between
+capture generation and validation. PostgreSQL test containers and browser use
+random ports and isolated data. No owner Compose service/volume is modified.
+The manager upgrade test compares every original confirmation column separately
+from V10's newly added nullable link; manager product assertions inspect top-level
+rows because eligibility now contains related reviews. Browser edge-case providers
+use supported prepared inputs so capability gating is exercised honestly.
+
+
 ## Web UI checks (TASK-019)
 
 The ordinary verification below deliberately excludes `*E2ETest.java` from

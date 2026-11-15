@@ -40,6 +40,8 @@ class ManagerReviewUpgradeIntegrationTest {
         var tables=new TreeMap<String,List<Map<String,Object>>>();
         for(String table:List.of("application_drafts","application_versions","application_creation_keys","fact_attempts","fact_questions","fact_answers","fact_advance_keys","fact_confirmations","ai_extractions","ai_budget","analysis_http_results","loan_product_versions"))
             tables.put(table,jdbc.queryForList("SELECT * FROM "+table));
+        // V10 adds a nullable link; compare every pre-existing column unchanged.
+        tables.get("fact_confirmations").forEach(row->row.remove("supersedes_confirmation_id"));
         return tables;
     }
     @Test void populatedV8MigrationRestartExactReplayAndIndependentReports()throws Exception {
@@ -69,7 +71,7 @@ class ManagerReviewUpgradeIntegrationTest {
             String nextPath="/api/manager/applications/"+h.body(second).path("applicationId").asText()+"/reviews/"+h.body(second).path("operationId").asText();
             assertThat(h.body(h.send("GET",nextPath,null,null)).path("reviewStatus").asText()).isEqualTo("NEW");
             var list=h.body(h.send("GET","/api/manager/reviews",null,null));assertThat(list).hasSize(2);
-            assertThat(list.findValuesAsText("productVersion")).containsExactly("working-capital-demo-v1","manager-demo-v2");
+            assertThat(java.util.stream.StreamSupport.stream(list.spliterator(),false).map(r->r.path("productVersion").asText()).toList()).containsExactly("working-capital-demo-v1","manager-demo-v2");
             // Active product change does not prevent closing the old saved report.
             assertThat(h.send("POST",path+"/close","{\"expectedDataVersion\":1,\"expectedReviewStatus\":\"IN_PROGRESS\",\"comment\":\"finished\"}",AnalysisHttpIntegrationTest.key()).statusCode()).isEqualTo(201);
             var edit=FactAttemptHttpIntegrationTest.draft().put("expectedDataVersion",1).put("industry","After restart");

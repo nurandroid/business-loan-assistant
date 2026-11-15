@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Business Loan Assistant Application Draft API
-  version: 1.4.0
+  version: 1.5.0
   description: >-
     Draft creation/edit/read/history and monthly revenue extraction are implemented.
     Fact attempt create/list/get are implemented by TASK-012; TASK-015 implements advance and answers;
@@ -9,6 +9,7 @@ info:
     TASK-017 SPEC-REVISION 2 implements credit analysis with immutable product terms and repayment plans.
     TASK-018 adds analysis-scoped manager review, immutable actions and exact replay.
     TASK-019 adds a read-only server mode projection for the same-origin web interface.
+    TASK-020 adds immutable correction chains, live eligibility and analysis capability preview.
 servers:
   - url: http://localhost:8080
 paths:
@@ -28,12 +29,14 @@ paths:
       summary: List one review per successful CREDIT_ANALYSIS across all verdicts
       description: >-
         Default scope=current selects current application dataVersion; all includes history.
+        confirmationScope defaults to all for compatibility; active excludes replaced confirmations independently of review status.
         Without status all three review states are returned. Ordered by analysisCompletedAt ASC,
         analysisOperationId ASC; empty result is 200 []. Unknown or repeated query names produce
         INVALID_REQUEST; empty or invalid values produce VALIDATION_FAILED with fieldErrors.
         No AI, recovery, registration or writes. Business fields come from immutable versions.
       parameters:
         - {name: scope, in: query, schema: {type: string, enum: [current, all], default: current}}
+        - {name: confirmationScope, in: query, schema: {type: string, enum: [active, all], default: all}}
         - {name: status, in: query, schema: {$ref: '#/components/schemas/ReviewStatus'}}
       responses:
         '200':
@@ -707,6 +710,21 @@ paths:
         '415': {$ref: '#/components/responses/UnsupportedMediaType'}
         '500': {$ref: '#/components/responses/InternalError'}
   /api/applications/{id}/fact-attempts/{attemptId}/confirmations:
+    get:
+      summary: Read the live confirmation chain and analysis launch availability
+      description: Read-only REPEATABLE_READ. Attempt confirmationId remains the root. No provider, recovery or reservation. Availability is advisory; reservation rechecks live state and DEMO support. An expired RUNNING operation remains unavailable until a separate command performs recovery. No successful review is invented for an unanalyzed current node.
+      parameters:
+        - {$ref: '#/components/parameters/ApplicationId'}
+        - {$ref: '#/components/parameters/FactAttemptId'}
+      responses:
+        '200':
+          description: Root/current identity, ordered nodes, analyses and launch reasons
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConfirmationContext'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/FactNotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
     post:
       summary: Confirm an edited immutable fact snapshot
       operationId: confirmFacts
@@ -737,6 +755,72 @@ paths:
         '409': {$ref: '#/components/responses/ConfirmationConflict'}
         '415': {$ref: '#/components/responses/UnsupportedMediaType'}
         '500': {$ref: '#/components/responses/InternalError'}
+  /api/applications/{id}/fact-attempts/{attemptId}/confirmations/{baseConfirmationId}/corrections:
+    parameters:
+      - {$ref: '#/components/parameters/ApplicationId'}
+      - {$ref: '#/components/parameters/FactAttemptId'}
+      - {name: baseConfirmationId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      summary: Confirm a complete correction intent against an immutable live parent
+      description: >-
+        Requires UUID Idempotency-Key in application + FACT_CORRECTION namespace across attempts/bases.
+        Shape/provenance validation precedes terminal replay; replay precedes application lock/live checks.
+        Identity includes attempt/base path, expectedDataVersion and canonical request (numeric scale and evidence order ignored).
+        Matching replay returns original status/Location/body even after replacement, PUT and restart.
+        New request to superseded base is CONFIRMATION_SUPERSEDED; no-op is NO_FACT_CHANGES and occupies no key.
+        No rebase, AI call, recovery, budget lock or automatic analysis. RUNNING analysis is preserved.
+        Unchanged facts are copied; changed facts contain one current server USER_EDIT and at most 16 supporting source/answer references.
+      parameters:
+        - {$ref: '#/components/parameters/CorrectionIdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FactCorrectionRequest'}
+      responses:
+        '201':
+          description: Immutable successor and exact durable response committed atomically
+          headers:
+            Location: {required: true, schema: {type: string}}
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/FactConfirmation'}
+                  - {required: [supersedesConfirmationId]}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/FactNotFound'}
+        '409': {$ref: '#/components/responses/FactCorrectionConflict'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/applications/{id}/fact-attempts/{attemptId}/confirmations/{baseConfirmationId}/corrections/preview:
+    parameters:
+      - {$ref: '#/components/parameters/ApplicationId'}
+      - {$ref: '#/components/parameters/FactAttemptId'}
+      - {name: baseConfirmationId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      summary: Preview correction changes and future analysis capability without side effects
+      description: >-
+        Same intent/provenance validation and reconciliation as correction. No key required. Read-only snapshot;
+        no provider, recovery, budget or operation reservation, and no DB writes. Does not make a promise about
+        later launch availability. Uses the authoritative DEMO matcher; REAL is not restricted to fixtures.
+        Unsupported DEMO input may still be saved as a correction; replacement then takes effect without an analysis.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FactCorrectionRequest'}
+      responses:
+        '200':
+          description: Changes and mode/product-specific capability; no saved node
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FactCorrectionPreview'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/FactNotFound'}
+        '409': {$ref: '#/components/responses/FactCorrectionConflict'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '500': {$ref: '#/components/responses/InternalError'}
   /api/applications/{id}/fact-attempts/{attemptId}/confirmations/{confirmationId}:
     get:
       summary: Read an immutable fact confirmation
@@ -761,6 +845,12 @@ components:
       description: Stable URI of the saved attempt or confirmation identified by this action.
       schema: {type: string, format: uri-reference}
   parameters:
+    CorrectionIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, format: uuid}
+      description: Single UUID in application + FACT_CORRECTION namespace across all attempts and bases. Same-key matching terminal replay returns exact stored 201, Location and body; different intent conflicts. Shape/provenance validation precedes replay and replay precedes live eligibility.
     ManagerOperationId:
       name: operationId
       in: path
@@ -882,8 +972,9 @@ components:
     ManagerReviewSummary:
       type: object
       additionalProperties: false
-      required: [applicationId, dataVersion, currentDataVersion, isCurrentDataVersion, analysisOperationId, confirmationId, productVersion, analysisCompletedAt, businessName, requestedAmount, termMonths, currency, verdict, reviewStatus, lastActionAt]
+      required: [applicationId, dataVersion, currentDataVersion, isCurrentDataVersion, analysisOperationId, confirmationId, productVersion, analysisCompletedAt, businessName, requestedAmount, termMonths, currency, verdict, reviewStatus, lastActionAt, eligibility]
       properties:
+        eligibility: {$ref: '#/components/schemas/MaterialEligibility'}
         applicationId: {type: string, format: uuid}
         dataVersion: {type: integer, minimum: 1, maximum: 2147483647}
         currentDataVersion: {type: integer, minimum: 1, maximum: 2147483647}
@@ -902,8 +993,9 @@ components:
     ManagerReviewMaterials:
       type: object
       additionalProperties: false
-      required: [applicationVersion, attempt, confirmation, analysis, reviewStatus, actions, currentDataVersion, isCurrentDataVersion]
+      required: [applicationVersion, attempt, confirmation, analysis, reviewStatus, actions, currentDataVersion, isCurrentDataVersion, eligibility]
       properties:
+        eligibility: {$ref: '#/components/schemas/MaterialEligibility'}
         applicationVersion: {$ref: '#/components/schemas/ApplicationDraft'}
         attempt: {$ref: '#/components/schemas/FactAttempt'}
         confirmation: {$ref: '#/components/schemas/FactConfirmation'}
@@ -945,6 +1037,96 @@ components:
           description: >-
             Original before strip() is at most 10000 UTF-16 units (Java String.length()), checked before key lookup; nonblank after String.strip().
             U+0000 and unpaired surrogates forbidden in original. Original first accepted text retained and sent to adapter; normalized replay never replaces it. Invalid originals return VALIDATION_FAILED with answer field error before replay. JSON Schema maxLength does not express this UTF-16 bound.
+    FactCorrectionRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedDataVersion, facts]
+      properties:
+        expectedDataVersion: {$ref: '#/components/schemas/FactDataVersion'}
+        facts: {$ref: '#/components/schemas/ConfirmedBusinessFacts'}
+      description: Four full fact intentions. References must exactly match immutable candidates of the specified base, including inherited server USER_EDIT. New client evidence is forbidden. String meaning is preserved; UNKNOWN, NONE and KNOWN zero differ. At most 17 inherited candidates; changed active facts retain at most 16 source/answer references plus one current edit.
+    AnalysisCapability:
+      type: object
+      additionalProperties: false
+      required: [mode, productVersion, supported, reason]
+      properties:
+        mode: {type: string, enum: [DEMO, REAL]}
+        productVersion: {type: string}
+        supported: {type: boolean}
+        reason: {type: [string, 'null'], enum: [DEMO_UNSUPPORTED_INPUT, null]}
+    FactCorrectionPreview:
+      type: object
+      additionalProperties: false
+      required: [baseConfirmationId, changedFacts, hasChanges, analysisCapability]
+      properties:
+        baseConfirmationId: {type: string, format: uuid}
+        changedFacts: {type: array, uniqueItems: true, items: {type: string, enum: [monthlyRevenue, operatingExpenses, existingObligationPayments, repaymentSource]}}
+        hasChanges: {type: boolean}
+        analysisCapability: {$ref: '#/components/schemas/AnalysisCapability'}
+    ConfirmationAnalysis:
+      type: object
+      additionalProperties: false
+      required: [analysisOperationId, confirmationId, status, productVersion, reviewStatus]
+      properties:
+        analysisOperationId: {type: string, format: uuid}
+        confirmationId: {type: string, format: uuid}
+        status: {type: string, enum: [RUNNING, SUCCEEDED, FAILED]}
+        productVersion: {type: string}
+        reviewStatus: {type: [string, 'null'], enum: [NEW, IN_PROGRESS, CLOSED, null]}
+    ConfirmationLaunch:
+      type: object
+      additionalProperties: false
+      required: [available, reasons, capability]
+      properties:
+        available: {type: boolean}
+        reasons: {type: array, uniqueItems: true, items: {type: string, enum: [DATA_VERSION_CONFLICT, CONFIRMATION_SUPERSEDED, INVALID_APPLICATION_STATE, OPERATION_IN_PROGRESS, ANALYSIS_ALREADY_COMPLETED, DEMO_UNSUPPORTED_INPUT, AI_BUDGET_EXCEEDED]}}
+        capability: {$ref: '#/components/schemas/AnalysisCapability'}
+    ConfirmationNode:
+      type: object
+      additionalProperties: false
+      required: [confirmationId, supersedesConfirmationId, immediateSuccessorId, superseded, analyses, analysisLaunch]
+      properties:
+        confirmationId: {type: string, format: uuid}
+        supersedesConfirmationId: {type: [string, 'null'], format: uuid}
+        immediateSuccessorId: {type: [string, 'null'], format: uuid}
+        superseded: {type: boolean}
+        analyses: {type: array, items: {$ref: '#/components/schemas/ConfirmationAnalysis'}}
+        analysisLaunch: {$ref: '#/components/schemas/ConfirmationLaunch'}
+    ConfirmationContext:
+      type: object
+      additionalProperties: false
+      required: [applicationId, attemptId, dataVersion, currentDataVersion, isCurrentDataVersion, rootConfirmationId, currentConfirmationId, nodes]
+      properties:
+        applicationId: {type: string, format: uuid}
+        attemptId: {type: string, format: uuid}
+        dataVersion: {$ref: '#/components/schemas/FactDataVersion'}
+        currentDataVersion: {$ref: '#/components/schemas/FactDataVersion'}
+        isCurrentDataVersion: {type: boolean}
+        rootConfirmationId: {type: [string, 'null'], format: uuid}
+        currentConfirmationId: {type: [string, 'null'], format: uuid}
+        nodes: {type: array, items: {$ref: '#/components/schemas/ConfirmationNode'}}
+    LinkedSuccessfulReview:
+      type: object
+      additionalProperties: false
+      required: [analysisOperationId, confirmationId, productVersion, reviewStatus]
+      properties:
+        analysisOperationId: {type: string, format: uuid}
+        confirmationId: {type: string, format: uuid}
+        productVersion: {type: string}
+        reviewStatus: {$ref: '#/components/schemas/ReviewStatus'}
+    MaterialEligibility:
+      type: object
+      additionalProperties: false
+      required: [confirmationSuperseded, immediateSuccessorId, currentSuccessorId, takeAvailable, closeAvailable, takeUnavailableReasons, closeUnavailableReasons, linkedSuccessfulReviews]
+      properties:
+        confirmationSuperseded: {type: boolean}
+        immediateSuccessorId: {type: [string, 'null'], format: uuid}
+        currentSuccessorId: {type: [string, 'null'], format: uuid}
+        takeAvailable: {type: boolean}
+        closeAvailable: {type: boolean}
+        takeUnavailableReasons: {type: array, items: {type: string, enum: [DATA_VERSION_CONFLICT, CONFIRMATION_SUPERSEDED, REVIEW_STATE_CONFLICT]}}
+        closeUnavailableReasons: {type: array, items: {type: string, enum: [DATA_VERSION_CONFLICT, CONFIRMATION_SUPERSEDED, REVIEW_STATE_CONFLICT]}}
+        linkedSuccessfulReviews: {type: array, items: {$ref: '#/components/schemas/LinkedSuccessfulReview'}}
     ConfirmFactsRequest:
       type: object
       additionalProperties: false
@@ -965,7 +1147,7 @@ components:
       additionalProperties: false
       required: [attemptId, applicationId, dataVersion, createdAt, state, completedRounds, processedRounds, dialogue, facts, operations]
       properties:
-        confirmationId: {type: string, format: uuid, description: Present only for CONFIRMED.}
+        confirmationId: {type: string, format: uuid, description: Present only for CONFIRMED; always the root confirmation, never the live successor.}
         attemptId: {type: string, format: uuid}
         applicationId: {type: string, format: uuid}
         dataVersion: {$ref: '#/components/schemas/FactDataVersion'}
@@ -1437,6 +1619,7 @@ components:
       additionalProperties: false
       required: [confirmationId, applicationId, attemptId, dataVersion, processedRounds, confirmedAt, facts]
       properties:
+        supersedesConfirmationId: {type: string, format: uuid, description: Present only on correction nodes; old stored bodies are untouched.}
         processedRounds: {type: integer, minimum: 0, maximum: 5}
         confirmationId: {type: string, format: uuid}
         applicationId: {type: string, format: uuid}
@@ -1996,6 +2179,9 @@ components:
             - REVIEW_STATE_CONFLICT
             - PRODUCT_VERSION_CONFLICT
             - ANALYSIS_ALREADY_COMPLETED
+            - CONFIRMATION_SUPERSEDED
+            - NO_FACT_CHANGES
+            - DEMO_UNSUPPORTED_INPUT
             - DIALOG_STATE_CONFLICT
             - UNSUPPORTED_MEDIA_TYPE
             - INTERNAL_ERROR
@@ -2007,6 +2193,11 @@ components:
           items:
             $ref: '#/components/schemas/FieldError'
   responses:
+    FactCorrectionConflict:
+      description: DATA_VERSION_CONFLICT, CONFIRMATION_SUPERSEDED, NO_FACT_CHANGES, INVALID_APPLICATION_STATE, IDEMPOTENCY_KEY_CONFLICT or OPERATION_IN_PROGRESS. No key is occupied on failure.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
     ManagerActionCreated:
       description: Immutable command result or exact completed replay (original status, Location and body)
       headers:
@@ -2032,14 +2223,14 @@ components:
           schema:
             allOf:
               - {$ref: '#/components/schemas/ApiError'}
-              - {properties: {code: {enum: [IDEMPOTENCY_KEY_CONFLICT, DATA_VERSION_CONFLICT, REVIEW_STATE_CONFLICT, OPERATION_IN_PROGRESS]}}}
+              - {properties: {code: {enum: [IDEMPOTENCY_KEY_CONFLICT, DATA_VERSION_CONFLICT, REVIEW_STATE_CONFLICT, CONFIRMATION_SUPERSEDED, OPERATION_IN_PROGRESS]}}}
     AnalysisNotFound:
       description: APPLICATION_NOT_FOUND, FACT_CONFIRMATION_NOT_FOUND or ANALYSIS_NOT_FOUND
       content:
         application/json:
           schema: {$ref: '#/components/schemas/ApiError'}
     AnalysisConflict:
-      description: DATA_VERSION_CONFLICT, PRODUCT_VERSION_CONFLICT, INVALID_APPLICATION_STATE, OPERATION_IN_PROGRESS, IDEMPOTENCY_KEY_CONFLICT, ANALYSIS_ALREADY_COMPLETED or AI_BUDGET_EXCEEDED
+      description: DATA_VERSION_CONFLICT, PRODUCT_VERSION_CONFLICT, INVALID_APPLICATION_STATE, OPERATION_IN_PROGRESS, IDEMPOTENCY_KEY_CONFLICT, ANALYSIS_ALREADY_COMPLETED, CONFIRMATION_SUPERSEDED, DEMO_UNSUPPORTED_INPUT or AI_BUDGET_EXCEEDED
       content:
         application/json:
           schema: {$ref: '#/components/schemas/ApiError'}

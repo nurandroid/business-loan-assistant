@@ -21,11 +21,16 @@ public final class ManagerReview {
             boolean isCurrentDataVersion, UUID analysisOperationId, UUID confirmationId,
             String productVersion, Instant analysisCompletedAt, String businessName,
             BigDecimal requestedAmount, int termMonths, String currency, String verdict,
-            String reviewStatus, Instant lastActionAt) {}
+            String reviewStatus, Instant lastActionAt, Eligibility eligibility) {}
 
     public record Materials(ApplicationDraft applicationVersion, FactAttempt attempt,
             JsonNode confirmation, AnalysisOperation analysis, String reviewStatus,
-            List<Action> actions, int currentDataVersion, boolean isCurrentDataVersion) {}
+            List<Action> actions, int currentDataVersion, boolean isCurrentDataVersion, Eligibility eligibility) {}
+
+    public record LinkedReview(UUID analysisOperationId,UUID confirmationId,String productVersion,String reviewStatus) {}
+    public record Eligibility(boolean confirmationSuperseded,UUID immediateSuccessorId,UUID currentSuccessorId,
+            boolean takeAvailable,boolean closeAvailable,List<String> takeUnavailableReasons,List<String> closeUnavailableReasons,
+            List<LinkedReview> linkedSuccessfulReviews) {}
 
     public record Command(int expectedDataVersion, String expectedReviewStatus, String comment) {}
     public record Saved(int status, String location, String body) {}

@@ -1,5 +1,17 @@
 # Project Status
 
+## TASK-020 local implementation — awaiting independent review
+
+Immutable fact correction chains, V10 PostgreSQL guards, correction preview/live
+context and manager eligibility are implemented. The existing UI reads current
+confirmation identity and action availability. The correction editor and
+TASK-021–023 remain out of scope. See [TASK-020](tasks/TASK-020.md).
+The external handoff records actual verification and exact commit/tree; this is
+not an acceptance, closure, merge or publication statement. TASK-019 was already
+closed/published at the supplied base; its historical implementation section below
+is not a request to repeat acceptance.
+
+
 ## TASK-019 local implementation
 
 The Russian entrepreneur and manager web interface is implemented in Spring static

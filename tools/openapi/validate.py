@@ -149,6 +149,10 @@ def validate_sample(spec, sample):
         path = "/api/applications/{id}/analyses/{operationId}"
     elif path.endswith("/analyses"):
         path = "/api/applications/{id}/analyses"
+    elif "/fact-attempts/" in path and path.endswith("/corrections/preview"):
+        path = "/api/applications/{id}/fact-attempts/{attemptId}/confirmations/{baseConfirmationId}/corrections/preview"
+    elif "/fact-attempts/" in path and path.endswith("/corrections"):
+        path = "/api/applications/{id}/fact-attempts/{attemptId}/confirmations/{baseConfirmationId}/corrections"
     elif "/fact-attempts/" in path and "/confirmations/" in path:
         path = "/api/applications/{id}/fact-attempts/{attemptId}/confirmations/{confirmationId}"
     elif "/fact-attempts/" in path and path.endswith("/confirmations"):

@@ -1,0 +1,66 @@
+package com.nurlan.loanassistant.facts;
+
+import com.fasterxml.jackson.databind.*;
+import com.fasterxml.jackson.databind.node.*;
+import com.nurlan.loanassistant.application.ApiException;
+import java.math.BigDecimal;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.*;
+
+class FactCorrectionValidatorTest {
+    final FactConfirmationValidator validator=new FactConfirmationValidator();
+    final FactConfirmationValidatorTest fixture=new FactConfirmationValidatorTest();
+    ObjectNode request(JsonNode facts){return fixture.json.createObjectNode().put("expectedDataVersion",1).set("facts",facts.deepCopy());}
+    @Test void inheritedEditAndUnchangedFactAreCopiedExactlyAndActiveAuditIsBounded() {
+        var initial=fixture.request();var original=initial.path("facts").deepCopy();
+        fixture.revenue(initial).put("state","KNOWN").put("value",new BigDecimal("9007199254740993.27")).put("period","MONTH");
+        var base=validator.reconcile(validator.parse(initial),original,fixture.attempt).facts();
+        var r=request(base);((ObjectNode)r.path("facts").path("operatingExpenses")).put("state","KNOWN").put("value",10).put("period","YEAR");
+        var result=validator.correct(validator.parseCorrection(r),base,fixture.attempt);
+        assertThat(result.changed()).containsExactly("operatingExpenses");assertThat(result.facts().get("monthlyRevenue")).isEqualTo(base.get("monthlyRevenue"));
+        assertThat(result.facts().path("monthlyRevenue").path("value").decimalValue()).isEqualByComparingTo("9007199254740993.27");
+        for(int i=0;i<40;i++) {
+            r=request(base);fixture.revenue(r).put("value",i);
+            base=validator.correct(validator.parseCorrection(r),base,fixture.attempt).facts();
+            assertThat(base.path("monthlyRevenue").path("candidates")).hasSize(1);
+        }
+        var forged=request(base);((ObjectNode)forged.path("facts").path("monthlyRevenue").path("candidates").get(0)).put("submittedValue",999);
+        final var pool=base;
+        assertThatThrownBy(()->validator.correct(validator.parseCorrection(forged),pool,fixture.attempt)).isInstanceOf(ApiException.class);
+    }
+    @Test void scaleAndOrderAreNoOpButPeriodConflictAndEvidenceChangesAreEdits() {
+        var r=fixture.request();var f=fixture.revenue(r);f.put("state","CONFLICT").put("conflictDescription","Different");
+        f.withArray("candidates").add(fixture.candidate(1,"one")).add(fixture.candidate(2,"two"));var base=r.path("facts").deepCopy();
+        var first=f.withArray("candidates").remove(0);((ObjectNode)first).put("submittedValue",new BigDecimal("1.00"));f.withArray("candidates").add(first);
+        assertThat(validator.correct(validator.parseCorrection(r),base,fixture.attempt).changed()).isEmpty();
+        f.put("conflictDescription"," Different");assertThat(validator.correct(validator.parseCorrection(r),base,fixture.attempt).changed()).containsExactly("monthlyRevenue");
+        r=fixture.request();var expenses=(ObjectNode)r.path("facts").path("operatingExpenses");expenses.put("state","KNOWN").put("value",0).put("period","MONTH");
+        expenses.withArray("candidates").add(fixture.candidate(0,"one")).add(fixture.candidate(0,"two"));base=r.path("facts").deepCopy();
+        expenses.withArray("candidates").remove(0);assertThat(validator.correct(validator.parseCorrection(r),base,fixture.attempt).changed()).containsExactly("operatingExpenses");
+        r=request(base);((ObjectNode)r.path("facts").path("operatingExpenses")).put("period","YEAR");
+        assertThat(validator.correct(validator.parseCorrection(r),base,fixture.attempt).changed()).containsExactly("operatingExpenses");
+    }
+    @Test void unknownNoneAndKnownZeroAndTextWhitespaceRemainDistinct() {
+        var base=fixture.request().path("facts");
+        for(String state:List.of("NONE","KNOWN","UNKNOWN")) {
+            var r=request(base);var f=(ObjectNode)r.path("facts").path("existingObligationPayments");f.put("state",state);
+            if(state.equals("KNOWN"))f.put("value",0).put("period","MONTH");else f.putNull("value").putNull("period");
+            var result=validator.correct(validator.parseCorrection(r),base,fixture.attempt);assertThat(result.changed()).containsExactly("existingObligationPayments");base=result.facts();
+        }
+        var r=request(base);((ObjectNode)r.path("facts").path("repaymentSource")).put("state","KNOWN").put("value","Business");
+        base=validator.correct(validator.parseCorrection(r),base,fixture.attempt).facts();
+        r=request(base);((ObjectNode)r.path("facts").path("repaymentSource")).put("value"," Business");
+        assertThat(validator.correct(validator.parseCorrection(r),base,fixture.attempt).changed()).containsExactly("repaymentSource");
+    }
+    @Test void unchangedLegacyTextSupportIsNeverRebuiltAndUnknownEditIsNotNoneEvidence() {
+        var r=fixture.request();var f=(ObjectNode)r.path("facts").path("repaymentSource");f.put("state","KNOWN").put("value","Business");
+        f.withArray("candidates").add(fixture.candidate(1,"original").put("submittedValue","business").putNull("period"));
+        var proposal=r.path("facts").deepCopy();f.put("value","BUSINESS");var base=validator.reconcile(validator.parse(r),proposal,fixture.attempt).facts();
+        var result=validator.correct(validator.parseCorrection(request(base)),base,fixture.attempt);assertThat(result.changed()).isEmpty();assertThat(result.facts()).isEqualTo(base);
+        r=fixture.request();var obligations=(ObjectNode)r.path("facts").path("existingObligationPayments");obligations.withArray("candidates").add(fixture.candidate(5,"payment"));
+        // Build a valid old UNKNOWN fact whose USER_EDIT carries no submitted claim.
+        obligations.withArray("candidates").add(fixture.candidate(1,"edit").put("origin","USER_EDIT").putNull("quote").putNull("submittedValue").putNull("period"));
+        base=r.path("facts").deepCopy();assertThat(validator.correct(validator.parseCorrection(r),base,fixture.attempt).changed()).isEmpty();
+    }
+}

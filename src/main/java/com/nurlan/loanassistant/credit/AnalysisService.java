@@ -60,6 +60,7 @@ public class AnalysisService {
         if(rows.isEmpty())throw error(HttpStatus.NOT_FOUND,"FACT_CONFIRMATION_NOT_FOUND");
         JsonNode c;try{c=json.readTree((String)rows.getFirst().get("response_body"));}catch(java.io.IOException e){throw new IllegalStateException(e);}
         if(current.dataVersion()!=r.expectedDataVersion() || c.path("dataVersion").asInt()!=r.expectedDataVersion())throw error(HttpStatus.CONFLICT,"DATA_VERSION_CONFLICT");
+        if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM fact_confirmations c WHERE to_jsonb(c)->>'supersedes_confirmation_id'=?::text)",Boolean.class,r.confirmationId())))throw error(HttpStatus.CONFLICT,"CONFIRMATION_SUPERSEDED");
         if(!active.productVersion().equals(r.expectedProductVersion()))throw error(HttpStatus.CONFLICT,"PRODUCT_VERSION_CONFLICT");
         var running=operations.running(app);if(running.isPresent()){if(operations.expired(running.get().operationId()))return null;throw error(HttpStatus.CONFLICT,"OPERATION_IN_PROGRESS");}
         if(!"DRAFT".equals(current.lifecycleStatus())||!"IDLE".equals(current.aiStatus()))throw error(HttpStatus.CONFLICT,"INVALID_APPLICATION_STATE");
@@ -67,6 +68,8 @@ public class AnalysisService {
         var terms=products.get(active.productVersion());var version=applications.findVersion(app,r.expectedDataVersion()).orElseThrow();
         var plan=calculator.calculate(version.requestedAmount(),version.termMonths(),terms);
         boolean real="REAL".equals(mode);
+        var input=new AnalysisInput(version.request(),new AnalysisInput.Confirmation(r.confirmationId(),UUID.fromString(c.path("attemptId").asText()),r.expectedDataVersion(),c.path("processedRounds").asInt(),c.path("confirmedAt").asText(),c.get("facts")),terms,plan);
+        if(!real && !adapter.supports(input))throw error(HttpStatus.CONFLICT,"DEMO_UNSUPPORTED_INPUT");
         if(real && operations.lockBudget().subtract(operations.usedBudget()).compareTo(FactAdvanceService.RESERVE_USD)<0)throw error(HttpStatus.CONFLICT,"AI_BUDGET_EXCEEDED");
         UUID op=UUID.randomUUID();
         jdbc.update("""
@@ -77,7 +80,7 @@ public class AnalysisService {
             real?"RESERVED":"NOT_APPLICABLE",real?FactAdvanceService.RESERVE_USD:null,real?"gpt-5.4-mini-analysis-2026-11-15":null,
             real?new BigDecimal("0.75"):null,real?new BigDecimal("4.50"):null,real?OpenAiMonthlyRevenueExtractor.MODEL:null);
         jdbc.update("UPDATE application_drafts SET ai_status='RUNNING' WHERE id=?",app);
-        return new Prepared(op,new AnalysisInput(version.request(),new AnalysisInput.Confirmation(r.confirmationId(),UUID.fromString(c.path("attemptId").asText()),r.expectedDataVersion(),c.path("processedRounds").asInt(),c.path("confirmedAt").asText(),c.get("facts")),terms,plan),null);
+        return new Prepared(op,input,null);
     }
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public List<AnalysisOperation> list(UUID app){exists(app);return analyses.list(app);}

@@ -32,7 +32,7 @@ public class ManagerReviewService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public List<Summary> list(String scope, String status) { return reviews.list(scope, status); }
+    public List<Summary> list(String scope, String status, String confirmationScope) { return reviews.list(scope, status, confirmationScope); }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Materials get(UUID app, UUID op) {
@@ -46,7 +46,8 @@ public class ManagerReviewService {
             var history = reviews.history(app, op);
             return new Materials(applications.findVersion(app, analysis.dataVersion()).orElseThrow(), attempt,
                     c, analysis, history.isEmpty() ? "NEW" : history.getLast().toStatus(), history,
-                    current.dataVersion(), current.dataVersion() == analysis.dataVersion());
+                    current.dataVersion(), current.dataVersion() == analysis.dataVersion(),
+                    reviews.eligibility(analysis.confirmationId(),current.dataVersion()==analysis.dataVersion(),history.isEmpty()?"NEW":history.getLast().toStatus()));
         } catch (java.io.IOException ex) { throw new IllegalStateException("Invalid stored confirmation", ex); }
     }
 
@@ -67,6 +68,8 @@ public class ManagerReviewService {
         var analysis = analysis(app, op);
         if (analysis.dataVersion() != command.expectedDataVersion() || current.dataVersion() != command.expectedDataVersion())
             throw error(HttpStatus.CONFLICT, "DATA_VERSION_CONFLICT");
+        if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM fact_confirmations c WHERE to_jsonb(c)->>'supersedes_confirmation_id'=?::text)",Boolean.class,analysis.confirmationId())))
+            throw error(HttpStatus.CONFLICT,"CONFIRMATION_SUPERSEDED");
         String status = reviews.status(app, op);
         if (!status.equals(command.expectedReviewStatus()) || "CLOSED".equals(status)
                 || ("TAKE".equals(action) && !"NEW".equals(status)))

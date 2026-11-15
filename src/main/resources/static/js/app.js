@@ -36,7 +36,7 @@ async function command(spec,form){
   const buttons=[...form.querySelectorAll('button')].map(b=>[b,b.disabled]);buttons.forEach(([b])=>b.disabled=true);
   notice('Отправляем: '+spec.context.label+'… Отмена ожидания не отменяет серверную операцию.');
   try{const result=await execute(spec);await completed(result,hash);}
-  catch(error){showError(error,form);if(['DATA_VERSION_CONFLICT','REVIEW_STATE_CONFLICT','DIALOG_STATE_CONFLICT','ANALYSIS_ALREADY_COMPLETED'].includes(error.body?.code)&&location.hash===hash)await render();}
+  catch(error){showError(error,form);if(['CONFIRMATION_SUPERSEDED','DATA_VERSION_CONFLICT','REVIEW_STATE_CONFLICT','DIALOG_STATE_CONFLICT','ANALYSIS_ALREADY_COMPLETED'].includes(error.body?.code)&&location.hash===hash)await render();}
   finally{mutating=false;buttons.forEach(([b,disabled])=>b.disabled=disabled);recoveryView();}
 }
 async function completed(result,startedHash){

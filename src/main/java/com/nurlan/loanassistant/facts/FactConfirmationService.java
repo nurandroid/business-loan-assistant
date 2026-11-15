@@ -51,7 +51,7 @@ public class FactConfirmationService {
         return new FactAnswerService.Saved(201,location,saved);
     }
     private FactAnswerService.Saved replay(UUID app,UUID attempt,UUID key,String normalized) {
-        var rows=jdbc.query("SELECT normalized_request,response_location,response_body FROM fact_confirmations WHERE application_id=? AND attempt_id=? AND idempotency_key=?",
+        var rows=jdbc.query("SELECT normalized_request,response_location,response_body FROM fact_confirmations c WHERE application_id=? AND attempt_id=? AND idempotency_key=? AND to_jsonb(c)->>'supersedes_confirmation_id' IS NULL",
             (r,n)->{if(!r.getString(1).equals(normalized))throw error(HttpStatus.CONFLICT,"IDEMPOTENCY_KEY_CONFLICT");return new FactAnswerService.Saved(201,r.getString(2),r.getString(3));},app,attempt,key);
         return rows.isEmpty()?null:rows.getFirst();
     }

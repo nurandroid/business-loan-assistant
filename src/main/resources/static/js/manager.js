@@ -15,13 +15,14 @@ export async function details(env,id,operationId) {
   const base='/api/manager/applications/'+encodeURIComponent(id)+'/reviews/'+encodeURIComponent(operationId),m=await get(base);
   const root=el('div',{},link('← К списку', '#/manager'),el('div',{class:'row between'},el('h1',{},m.applicationVersion.businessName),button('Обновить материалы',env.refresh,{class:'secondary',id:'refresh-materials'})),badge(m.reviewStatus));
   if(!m.isCurrentDataVersion)root.append(el('div',{class:'info',id:'historical-review'},'Историческая версия '+raw(m.applicationVersion.dataVersion)+'. Текущая версия '+raw(m.currentDataVersion)+'. Новые действия недоступны.'));
+  if(m.eligibility.confirmationSuperseded)root.append(el('div',{class:'info'},'Финансовые сведения заменены. Этот анализ сохранён в истории; новые действия недоступны.'));
   root.append(card(el('h2',{},'Сохранённая версия заявки'),applicationView(m.applicationVersion)),card(el('h2',{},'Диалог соответствующей попытки'),text('Попытка '+m.attempt.attemptId+' · версия '+raw(m.attempt.dataVersion)),dialogue(m.attempt)),card(el('details',{},el('summary',{},'Исходное предложение AI'),factsView(m.attempt.facts))),card(el('details',{},el('summary',{},'Подтверждённый предпринимателем снимок'),text('Подтверждение '+m.confirmation.confirmationId),factsView(m.confirmation.facts))),card(el('h2',{},'Сохранённый анализ и график'),analysisView(m.analysis)));
   const key='manager.'+operationId,saved=readDraft(key);
   let expected=saved?.expectedReviewStatus || m.reviewStatus;
   const form=el('form',{},field('comment','Комментарий менеджера (обязателен для закрытия)',saved?.comment || '',{area:true,maxlength:2000}));
   const persist=()=>writeDraft(key,{comment:form.elements.comment.value,expectedReviewStatus:expected});form.addEventListener('input',persist);
   const actions=el('div',{class:'row'});
-  if(m.isCurrentDataVersion&&m.reviewStatus!=='CLOSED'){
+  if(m.eligibility.closeAvailable){
     if(expected!==m.reviewStatus)form.append(el('div',{class:'info'},text('Серверный статус изменился на «'+label(m.reviewStatus)+'». Комментарий сохранён. Проверьте историю.'),button('Использовать текущий статус',e=>{expected=m.reviewStatus;persist();e.currentTarget.parentElement.replaceChildren(text('Выбран текущий статус. Действие отправляется отдельной кнопкой.'));},{id:'accept-review-status',class:'secondary'})));
     const take=button('Взять в работу',()=>act('take'),{id:'take-review',disabled:m.reviewStatus!=='NEW'}),close=button('Закрыть рассмотрение',()=>act('close'),{id:'close-review',disabled:!form.elements.comment.value.trim()});
     form.addEventListener('input',()=>close.disabled=!form.elements.comment.value.trim());actions.append(take,close);form.append(actions);

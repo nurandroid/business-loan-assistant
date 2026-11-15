@@ -47,6 +47,7 @@ class ManagerReviewHttpIntegrationTest {
     @BeforeEach void setup() {
         h=new AnalysisHttpIntegrationTest();h.port=port;h.active=active;
         reset(adapter);
+        when(adapter.supports(any())).thenReturn(true); // explicit unrestricted test provider
         when(adapter.analyze(any())).thenReturn(new AnalysisResult(AnalysisHttpIntegrationTest.report(),AnalysisHttpIntegrationTest.usage(0,null,null)));
     }
     record Review(AnalysisHttpIntegrationTest.Confirmed confirmed, UUID app, UUID op, String path, JsonNode analysis) {}

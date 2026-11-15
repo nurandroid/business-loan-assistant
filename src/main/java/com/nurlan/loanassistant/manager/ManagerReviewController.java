@@ -19,12 +19,14 @@ public class ManagerReviewController {
 
     @GetMapping(value = "/reviews", produces = "application/json")
     public List<Summary> list(@RequestParam MultiValueMap<String, String> query) {
-        if (!Set.of("scope", "status").containsAll(query.keySet()) || query.values().stream().anyMatch(v -> v.size() != 1)) throw invalid();
+        if (!Set.of("scope", "status", "confirmationScope").containsAll(query.keySet()) || query.values().stream().anyMatch(v -> v.size() != 1)) throw invalid();
         String scope = query.getFirst("scope"), status = query.getFirst("status");
         if (scope == null) scope = "current";
         if (!Set.of("current", "all").contains(scope)) throw validation("scope", "must be current or all");
         if (status != null && !STATUSES.contains(status)) throw validation("status", "must be NEW, IN_PROGRESS or CLOSED");
-        return service.list(scope, status);
+        String confirmationScope=query.getFirst("confirmationScope");if(confirmationScope==null)confirmationScope="all";
+        if(!Set.of("active","all").contains(confirmationScope))throw validation("confirmationScope","must be active or all");
+        return service.list(scope, status, confirmationScope);
     }
 
     @GetMapping(value = "/applications/{id}/reviews/{operationId}", produces = "application/json")

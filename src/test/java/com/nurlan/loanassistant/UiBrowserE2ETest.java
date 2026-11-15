@@ -106,6 +106,24 @@ class UiBrowserE2ETest {
     String attemptId(){return new Select(find("attempt-select")).getFirstSelectedOption().getAttribute("value");}
     String reportId(){return new Select(find("report-select")).getFirstSelectedOption().getAttribute("value");}
     void editDetails(){driver.findElement(By.xpath("//summary[normalize-space()='Редактировать заявку']")).click();}
+    void confirmPreparedSummary(){
+        type("monthlyRevenue-value","1500000");type("operatingExpenses-value","1000000");
+        choose("existingObligationPayments-state","NONE");type("repaymentSource-value","Доход бизнеса");changes("confirm-facts");
+    }
+    void preparedConfirmation(){createDemo();start();answer(DemoFactDialogueAdapter.ANSWER);changes("advance-attempt");confirmPreparedSummary();}
+
+    @Test @Order(9) void correctedUnanalyzedContextSurvivesWithoutBrowserJournal()throws Exception {
+        preparedConfirmation();String id=currentApp(),attempt=attemptId();changes("start-analysis");String op=reportId();
+        var root=get("/api/applications/"+id+"/fact-attempts/"+attempt).path("confirmationId").asText();
+        String path="/api/applications/"+id+"/fact-attempts/"+attempt+"/confirmations/"+root;
+        ObjectNode facts=get(path).path("facts").deepCopy();((ObjectNode)facts.path("monthlyRevenue")).put("value",1500001);
+        var response=send("POST",path+"/corrections",JSON.createObjectNode().put("expectedDataVersion",1).set("facts",facts).toString());
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(201);String current=JSON.readTree(response.body()).path("confirmationId").asText();
+        driver.executeScript("localStorage.clear();sessionStorage.clear()");driver.navigate().refresh();ready();
+        bodyContains("Исправления подтверждены. Нового успешного анализа ещё нет.");bodyContains(current);assertThat(find("start-analysis").isEnabled()).isFalse();
+        assertThat(get("/api/applications/"+id+"/fact-attempts/"+attempt).path("confirmationId").asText()).isEqualTo(root);
+        go("#/manager/"+id+"/"+op);bodyContains("Финансовые сведения заменены");assertThat(driver.findElements(By.id("take-review"))).isEmpty();assertThat(driver.findElements(By.id("close-review"))).isEmpty();
+    }
 
     @Test @Order(1) void emptyManagerAndFullPreparedDemo()throws Exception {
         go("#/manager");find("empty-reviews");
@@ -219,7 +237,8 @@ class UiBrowserE2ETest {
     }
 
     @Test @Order(5) void failedAnalysisIsTechnicalAndAllVerdictsAreVisible()throws Exception {
-        createDemo();start();answer(DemoFactDialogueAdapter.ANSWER);changes("advance-attempt");changes("confirm-facts");changes("start-analysis");
+        doThrow(new ExtractionException(ExtractionException.Kind.INVALID_RESPONSE,new ExtractionMetadata(null,"v1","v1",Duration.ZERO,0,null,null))).when(analysis).analyze(any());
+        preparedConfirmation();changes("start-analysis");
         assertThat(driver.findElement(By.cssSelector("[data-analysis-status]")).getAttribute("data-analysis-status")).isEqualTo("FAILED");
         assertThat(driver.findElements(By.cssSelector("[data-verdict]"))).isEmpty();bodyContains("Техническая ошибка");
         // Explicit test provider returns contract-valid saved reports through the real analysis service.
@@ -228,7 +247,7 @@ class UiBrowserE2ETest {
             var stops=verdict==AnalysisReport.Verdict.NOT_RECOMMENDED?List.of(new AnalysisReport.StopFactor(AnalysisReport.StopKind.PERSONAL_CONSUMER_PURPOSE,"Учебная личная цель",List.of("/application/loanPurpose"))):List.<AnalysisReport.StopFactor>of();
             var missing=verdict==AnalysisReport.Verdict.INSUFFICIENT_INFORMATION?List.of(new AnalysisReport.Finding("Тестовый пробел",List.of("/application/businessDescription"))):List.<AnalysisReport.Finding>of();
             doReturn(new AnalysisResult(new AnalysisReport(verdict,original.summary(),original.rationale(),List.of(),List.of(),List.of(),missing,stops,original.limitations()),new ExtractionMetadata(null,"v1","v1",Duration.ZERO,0,null,null))).when(analysis).analyze(any());
-            String id=createByHttp(DemoFactDialogueAdapter.COMPLETE);go("#/entrepreneur/"+id);start();changes("confirm-facts");changes("start-analysis");
+            go("#/entrepreneur");preparedConfirmation();String id=currentApp();changes("start-analysis");
             assertThat(driver.findElement(By.cssSelector("[data-verdict]")).getAttribute("data-verdict")).isEqualTo(verdict.name());
             String op=reportId();go("#/manager/"+id+"/"+op);
             assertThat(driver.findElement(By.cssSelector("[data-verdict]")).getAttribute("data-verdict")).isEqualTo(verdict.name());
@@ -257,7 +276,7 @@ class UiBrowserE2ETest {
 
     @Test @Order(7) void managerConflictRetainsCommentAndReplayTakeDoesNotUndoClose()throws Exception {
         doReturn(new AnalysisResult(AnalysisHttpIntegrationTest.report(),new ExtractionMetadata(null,"v1","v1",Duration.ZERO,0,null,null))).when(analysis).analyze(any());
-        String id=createByHttp(DemoFactDialogueAdapter.COMPLETE);go("#/entrepreneur/"+id);start();changes("confirm-facts");changes("start-analysis");String op=reportId();
+        preparedConfirmation();String id=currentApp();changes("start-analysis");String op=reportId();
         go("#/manager/"+id+"/"+op);type("comment","Сохранить мой комментарий");
         String base="/api/manager/applications/"+id+"/reviews/"+op;
         assertThat(send("POST",base+"/take","{\"expectedDataVersion\":1,\"expectedReviewStatus\":\"NEW\",\"comment\":null}").statusCode()).isEqualTo(201);
@@ -265,7 +284,7 @@ class UiBrowserE2ETest {
         assertThat(find("comment").getAttribute("value")).isEqualTo("Сохранить мой комментарий");
         click("accept-review-status");changes("close-review");bodyContains("Рассмотрение закрыто");
         // A second review loses TAKE's response after commit, then closes externally before explicit replay.
-        go("#/entrepreneur/"+id);changes("start-attempt");changes("advance-attempt");changes("confirm-facts");changes("start-analysis");op=reportId();base="/api/manager/applications/"+id+"/reviews/"+op;
+        go("#/entrepreneur/"+id);start();answer(DemoFactDialogueAdapter.ANSWER);changes("advance-attempt");confirmPreparedSummary();changes("start-analysis");op=reportId();base="/api/manager/applications/"+id+"/reviews/"+op;
         go("#/manager/"+id+"/"+op);loseNext(base+"/take");click("take-review");bodyContains("Повторить сохранённый запрос");
         assertThat(send("POST",base+"/close","{\"expectedDataVersion\":1,\"expectedReviewStatus\":\"IN_PROGRESS\",\"comment\":\"Закрыто извне\"}").statusCode()).isEqualTo(201);
         driver.navigate().refresh();ready();driver.findElement(By.cssSelector("[data-replay]")).click();bodyContains("Рассмотрение закрыто");

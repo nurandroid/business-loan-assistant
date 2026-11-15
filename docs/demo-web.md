@@ -1,5 +1,17 @@
 # Reproducible web DEMO
 
+## TASK-020 capability boundary
+
+The TASK-019 prepared fixture and walkthrough below are unchanged. Existing pages
+now load current confirmation context and manager eligibility. After an API
+correction they can show confirmed changes without a new successful analysis and
+keep replaced analyses read-only. No correction editor is added in this stage.
+Preview unsupported DEMO intent through the read-only POST described in
+[the correction contract](api/fact-corrections.md). Unsupported values may be
+confirmed, but there is no prepared analysis for them; REAL never falls back to
+DEMO. The full new teaching scenario belongs to TASK-023.
+
+
 Start with `docker compose up --build -d` in DEMO (the default), then open
 http://localhost:8080. No API key is needed. This is a fictional preliminary review,
 not a bank decision. Use the default product `working-capital-demo-v1`, 18% annual.

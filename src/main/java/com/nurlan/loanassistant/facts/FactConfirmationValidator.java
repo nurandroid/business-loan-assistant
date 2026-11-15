@@ -16,17 +16,24 @@ public final class FactConfirmationValidator {
     public record Result(ObjectNode facts,List<String> changed) {}
 
     public Request parse(JsonNode body) {
+        return parse(body,false);
+    }
+    /** Correction references immutable confirmed evidence, including saved USER_EDIT. */
+    public Request parseCorrection(JsonNode body) {
+        return parse(body,true);
+    }
+    private Request parse(JsonNode body,boolean correction) {
         fields(body,"expectedDataVersion","facts");
         type(body.get("expectedDataVersion").isIntegralNumber());
         var version=body.get("expectedDataVersion").bigIntegerValue();
         valid(version.signum()>0 && version.bitLength()<32,"expectedDataVersion");
         JsonNode facts=body.get("facts");fields(facts,NAMES.toArray(String[]::new));
-        for(String name:NAMES) validateFact(facts.get(name),name);
+        for(String name:NAMES) validateFact(facts.get(name),name,correction);
         ObjectNode normalized=JSON.createObjectNode().put("expectedDataVersion",version.intValueExact());
         normalized.set("facts",normalize(facts));
         return new Request(version.intValueExact(),(ObjectNode)facts.deepCopy(),normalized.toString());
     }
-    private void validateFact(JsonNode f,String name) {
+    private void validateFact(JsonNode f,String name,boolean correction) {
         boolean text=name.equals("repaymentSource"),none=text||name.equals("existingObligationPayments");
         if(text) fields(f,"state","value","candidates","conflictDescription");
         else fields(f,"state","value","period","candidates","conflictDescription");
@@ -40,18 +47,19 @@ public final class FactConfirmationValidator {
         } else valid(f.get("value").isNull() && (text||f.get("period").isNull()),name);
         valid(state.equals("CONFLICT") != f.get("conflictDescription").isNull(),name);
         valid(!state.equals("NONE")||none,name);
-        JsonNode refs=f.get("candidates");type(refs.isArray());valid(refs.size()<=16,name);
+        JsonNode refs=f.get("candidates");type(refs.isArray());valid(refs.size()<=(correction?17:16),name);
         Set<String> seen=new HashSet<>();
         for(JsonNode c:refs) {
             fields(c,"origin","dataVersion","attemptId","round","quote","submittedValue","period");
             type(c.get("origin").isTextual());
-            String origin=c.get("origin").asText();valid(Set.of("SOURCE_TEXT","USER_ANSWER").contains(origin),name);
+            String origin=c.get("origin").asText();valid(Set.of("SOURCE_TEXT","USER_ANSWER").contains(origin)||(correction&&origin.equals("USER_EDIT")),name);
             type(c.get("dataVersion").isIntegralNumber());
             valid(c.get("dataVersion").bigIntegerValue().signum()>0 && c.get("dataVersion").bigIntegerValue().bitLength()<32,name);
             type(c.get("attemptId").isTextual());referenceUuid(c.get("attemptId").asText(),name);
             type(c.get("round").isNull()||c.get("round").isIntegralNumber());
-            valid(origin.equals("SOURCE_TEXT")?c.get("round").isNull():c.get("round").isIntegralNumber()&&c.get("round").bigIntegerValue().signum()>0&&c.get("round").bigIntegerValue().compareTo(java.math.BigInteger.valueOf(5))<=0,name);
-            type(c.get("quote").isTextual());safe(c.get("quote").asText(),256,name);
+            valid(!origin.equals("USER_ANSWER")?c.get("round").isNull():c.get("round").isIntegralNumber()&&c.get("round").bigIntegerValue().signum()>0&&c.get("round").bigIntegerValue().compareTo(java.math.BigInteger.valueOf(5))<=0,name);
+            if(origin.equals("USER_EDIT"))type(c.get("quote").isNull());
+            else {type(c.get("quote").isTextual());safe(c.get("quote").asText(),256,name);}
             JsonNode v=c.get("submittedValue");type(v.isNull()||v.isTextual()||v.isNumber());
             if(v.isTextual()) safe(v.asText(),256,name);if(v.isNumber()) money(v,name);
             period(c.get("period"),name);
@@ -90,6 +98,39 @@ public final class FactConfirmationValidator {
         }
         return new Result(result,List.copyOf(changed));
     }
+    public Result correct(Request request,JsonNode base,UUID attempt) {
+        references(request,base);
+        ObjectNode result=request.facts().deepCopy();List<String> changed=new ArrayList<>();
+        for(String name:NAMES) {
+            ObjectNode f=(ObjectNode)result.get(name);String state=f.path("state").asText();boolean text=name.equals("repaymentSource");
+            // Legacy confirmations may contain text evidence accepted by the
+            // primary validator's case-insensitive support rule. Never rebuild
+            // an unchanged saved fact under correction's stricter text semantics.
+            if(normalize(f).equals(normalize(base.get(name)))) {
+                result.set(name,base.get(name).deepCopy());continue;
+            }
+            ArrayNode evidence=JSON.createArrayNode();
+            for(JsonNode c:f.path("candidates")) {
+                boolean support=state.equals("KNOWN")?normalize(f.get("value")).equals(normalize(c.get("submittedValue")))&&(text||f.get("period").equals(c.get("period"))):
+                    !state.equals("NONE")||(c.get("submittedValue").isNull()&&c.get("period").isNull());
+                if(support)evidence.add(c.deepCopy());
+            }
+            f.set("candidates",evidence);
+            if(normalize(f).equals(normalize(base.get(name)))) {
+                result.set(name,base.get(name).deepCopy());continue;
+            }
+            changed.add(name);
+            // Old edits remain in ancestors. Only the current edit and up to 16
+            // immutable supporting source/answer references enter the next AI input.
+            ArrayNode active=JSON.createArrayNode();
+            for(JsonNode c:evidence)if(!c.path("origin").asText().equals("USER_EDIT"))active.add(c);
+            valid(active.size()<=16,name);
+            ObjectNode edit=JSON.createObjectNode().put("origin","USER_EDIT").put("dataVersion",request.version()).put("attemptId",attempt.toString());
+            edit.putNull("round");edit.putNull("quote");edit.set("submittedValue",state.equals("KNOWN")?f.get("value"):NullNode.instance);
+            edit.set("period",state.equals("KNOWN")&&!text?f.get("period"):NullNode.instance);active.add(edit);f.set("candidates",active);
+        }
+        return new Result(result,List.copyOf(changed));
+    }
     private static boolean supports(JsonNode a,JsonNode b) {
         if(a.isTextual()&&b.isTextual())return a.asText().strip().equalsIgnoreCase(b.asText().strip());
         return normalize(a).equals(normalize(b));
@@ -99,7 +140,7 @@ public final class FactConfirmationValidator {
             JsonNode x=a.get("submittedValue"),y=b.get("submittedValue");
             if(text&&a.get("period").equals(b.get("period"))&&!supports(x,y))return true;
             if(!text&&x.isNumber()&&y.isNumber()&&!a.get("period").isNull()&&a.get("period").equals(b.get("period"))&&x.decimalValue().compareTo(y.decimalValue())!=0)return true;
-            if(!text&&none&&x.isNull()&&y.isNumber()&&y.decimalValue().signum()>0&&!b.get("period").isNull())return true;
+            if(!text&&none&&x.isNull()&&!a.path("origin").asText().equals("USER_EDIT")&&y.isNumber()&&y.decimalValue().signum()>0&&!b.get("period").isNull())return true;
         }return false;
     }
     /** Canonical comparison only: original strings and request evidence remain untouched. */
