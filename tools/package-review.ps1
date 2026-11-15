@@ -158,10 +158,66 @@ function Test-SecretBytes([byte[]]$Bytes) {
         '-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----',
         '\bAKIA[0-9A-Z]{16}\b',
         '\bgh[pousr]_[A-Za-z0-9_]{20,}\b',
-        '\bsk-(?:proj-)?[A-Za-z0-9_-]{24,}\b',
-        '(?im)(?:["'']?(?:api[_-]?key|client[_-]?secret|access[_-]?token|secret[_-]?access[_-]?key|aws_secret_access_key|password|passwd)["'']?)\s*[:=]\s*["''](?<value>[^"'']{20,})["'']'
+        '\bsk-(?:proj-)?[A-Za-z0-9_-]{24,}\b'
     )
     foreach ($pattern in $patterns) { if ([regex]::IsMatch($text, $pattern)) { return $true } }
+
+    # Rule 5: inspect each assignment prefix separately. A full regex match can
+    # swallow a neighboring assignment when a source-code closing quote is
+    # mistaken for the opening quote of a multiline credential value.
+    function Get-QuotedLiteral([int]$Start) {
+        $quote = $text[$Start]
+        $triple = [string]::new($quote, 3)
+        if ($Start + 3 -le $text.Length -and $text.Substring($Start, 3) -ceq $triple) {
+            $end = $text.IndexOf($triple, $Start + 3, [StringComparison]::Ordinal)
+            if ($end -ge 0) { return @{ End = $end + 2; Length = $end - $Start - 3 } }
+            return $null
+        }
+        for ($i = $Start + 1; $i -lt $text.Length; $i++) {
+            if ($text[$i] -eq '\') { $i++; continue }
+            if ($text[$i] -eq $quote) { return @{ End = $i; Length = $i - $Start - 1 } }
+        }
+        return $null
+    }
+
+    function Test-ConcatenatedLiteral([int]$Start) {
+        # Look only at literals in this concatenation, outside method arguments.
+        # Delimiters end the expression; no getter or filename is exempted.
+        $depth = 0
+        for ($i = $Start; $i -lt $text.Length; $i++) {
+            $c = $text[$i]
+            if ($c -eq '"' -or $c -eq "'") {
+                $literal = Get-QuotedLiteral $i
+                if ($null -eq $literal) { return $false }
+                if ($depth -eq 0 -and $literal.Length -ge 20) { return $true }
+                $i = $literal.End
+            } elseif ($c -eq '(') { $depth++
+            } elseif ($c -eq ')') {
+                if ($depth -eq 0) { return $false }
+                $depth--
+            } elseif ($depth -eq 0 -and ($c -eq ',' -or $c -eq ';')) { return $false }
+        }
+        return $false
+    }
+
+    $assignments = '(?im)(?:["'']?(?:api[_-]?key|client[_-]?secret|access[_-]?token|secret[_-]?access[_-]?key|aws_secret_access_key|password|passwd)["'']?)\s*[:=]\s*(?<quote>["''])'
+    foreach ($match in [regex]::Matches($text, $assignments)) {
+        $at = $match.Groups['quote'].Index
+        $lineStart = $text.LastIndexOf("`n", $at) + 1
+        $prefix = $text.Substring($lineStart, $at - $lineStart)
+        $argument = [regex]::Match($prefix, '(?<quote>["''])(?:--)?[A-Za-z0-9_.-]+[:=]\s*$')
+        $tail = $text.Substring($at + 1)
+        if ($argument.Success -and $argument.Groups['quote'].Value -ceq [string]$text[$at] -and
+                $tail -match '^\s*\+') {
+            # A closed, empty property-name literal followed by concatenation is
+            # not a quoted credential value. Still inspect concatenated literals
+            # and every later assignment, including on the next source line.
+            if (Test-ConcatenatedLiteral ($at + 1)) { return $true }
+            continue
+        }
+        $literal = Get-QuotedLiteral $at
+        if ($null -ne $literal -and $literal.Length -ge 20) { return $true }
+    }
     return $false
 }
 

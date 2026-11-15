@@ -24,6 +24,14 @@ From the repository root or a Git worktree, run:
 
 The script checks Git, Java 21, Maven Wrapper/cache and Docker CLI/Engine, then runs `mvnw.cmd -B clean verify`. That clean build generates the HTTP captures and fixtures under `target/`. The script checks that every required file exists, is non-empty and was written during this run, builds the existing validator image from `tools/openapi`, and runs its self-tests and HTTP response validation against the captures.
 
+It also runs `tools/test-package-review-secrets.ps1` against the actual exporter's
+secret-filter function before Maven. These checks run in CI with PowerShell and
+cover quoted credential literals, multiline values, neighboring literals and
+source concatenations, without printing fixture credential values. Rule 5 treats
+the closing quote of an empty property-name literal followed by concatenation as
+source syntax; it still checks literal segments and later assignments. There are
+no filename, test-file or password-getter exemptions. Other secret rules remain active.
+
 For troubleshooting one stage, the underlying commands are:
 
 ```powershell

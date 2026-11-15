@@ -109,6 +109,9 @@ try {
     }
     Write-Host "Docker Engine: $engineText"
 
+    Write-Host 'Checking review-package secret detection...'
+    & (Join-Path $repoRoot 'tools/test-package-review-secrets.ps1')
+
     $requiredCaptures = @(
         'http-contract-samples.json', 'http-ai-samples.json',
         'http-ai-real-samples.json', 'http-ai-race-samples.json',

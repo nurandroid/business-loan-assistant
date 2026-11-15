@@ -24,3 +24,10 @@ The external verification report records actual commands, tested state, final
 SHAs, counts and limitations. After checks the existing tools/package-review.ps1
 exports Text format from exact Git objects with explicit unchanged context.
 The final handoff supplies commit, verification report and review package paths.
+
+During handoff the owner explicitly authorized correcting rule 5's false positive
+for Java property-name concatenations in the existing exporter. Raw-byte checks
+covered all three affected sources before changing detection. The correction and
+its PowerShell regressions are included in this task's diff and review package;
+no rule is disabled and no file/getter exemption is used. The same checks run in
+tools/verify.ps1 and CI, including multiline and neighboring credential literals.
