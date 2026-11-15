@@ -8,7 +8,7 @@ The real OpenAI integration is mandatory and must return data conforming to JSON
 
 ## Product and roles
 
-The fictional product is a working-capital loan for sole proprietors and LLCs, in RUB only: 300,000–5,000,000 rubles for 6–36 months.
+The fictional product is a working-capital loan for sole proprietors and LLCs, in RUB only: 300,000–5,000,000 rubles for 6–36 months. TASK-017 SPEC-REVISION 2 adds nominal 18.00% annual demo interest, monthly annuity repayment without fees or grace, immutable product versions and a saved Java-calculated schedule. Financial calculation is separate from the AI verdict. See [credit analysis](api/credit-analysis.md).
 
 - The entrepreneur enters, clarifies, edits, and confirms application information.
 - The manager views completed applications, dialogue, and the report; can take an application into work or close it.

@@ -1,5 +1,10 @@
 # Architecture
 
+## Current credit-analysis extension (TASK-017 SPEC-REVISION 2)
+
+The credit package separates product policy/configuration, immutable version registry, pure BigDecimal annuity calculation and analysis orchestration/persistence. The ai package owns SDK-free analysis input/report, strict validator and REAL/explicit DEMO adapters. V8 binds each operation to confirmation/version, immutable product and saved plan; one shared RUNNING index and budget cover all purposes. Explicit analysis finalization participates in existing recovery without circular service dependencies. GET never recalculates or recovers. Earlier milestone descriptions below are historical. See [contract](api/credit-analysis.md).
+
+
 ## Runtime and persistence
 
 One Java 21 / Spring Boot 3.5.16 application runs with PostgreSQL 17.12.

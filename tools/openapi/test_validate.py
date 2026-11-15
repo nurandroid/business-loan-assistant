@@ -361,3 +361,36 @@ class FactDialogueCompatibilityTest(unittest.TestCase):
         value = json.loads(Path("target/fact-dialogue-overflow.json").read_text(), parse_float=Decimal)
         Draft202012Validator(load_spec(Path("src/main/resources/ai/fact-dialogue-schema-v1.json"))).validate(value)
         self.assertEqual(value, {"capacityExceeded": True, "result": None})
+
+class CreditAnalysisCompatibilityTest(unittest.TestCase):
+    def test_analysis_routes_locations_and_saved_plan_schema(self):
+        spec = load_spec(Path('docs/api/openapi.yaml'))
+        samples = json.loads(Path('target/http-analysis-samples.json').read_text(encoding='utf-8'))
+        selected = [s for s in samples if '/analyses' in s['path'] or s['path'] == '/api/loan-product']
+        self.assertTrue(selected)
+        self.assertTrue(any(s['status'] == 202 for s in selected))
+        for sample in selected:
+            validate_sample(spec, sample)
+        terminal = next(s for s in selected if s['status'] == 201 and '/analyses' in s['path'])
+        bad = dict(terminal)
+        body = json.loads(bad['body'])
+        del body['repaymentPlan']
+        bad['body'] = json.dumps(body)
+        with self.assertRaises(Exception):
+            validate_sample(spec, bad)
+        bad = dict(terminal)
+        bad['location'] = '/api/applications/wrong/analyses/wrong'
+        with self.assertRaises(AssertionError):
+            validate_sample(spec, bad)
+
+    def test_analysis_wire_schema_and_thirteen_references(self):
+        from jsonschema import Draft202012Validator
+        schema = load_spec(Path('src/main/resources/ai/credit-analysis-schema-v1.json'))
+        Draft202012Validator.check_schema(schema)
+        validator = Draft202012Validator(schema)
+        fixtures = json.loads(Path('src/main/resources/ai/credit-analysis-demo-v1.json').read_text(encoding='utf-8'))
+        for fixture in fixtures:
+            validator.validate(fixture['wire'])
+        refs = schema['properties']['report']['anyOf'][0]['properties']['riskFactors']['items']['properties']['inputRefs']
+        self.assertEqual(len(refs['items']['enum']), 13)
+        self.assertTrue(refs['uniqueItems'])

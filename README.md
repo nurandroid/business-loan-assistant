@@ -1,5 +1,10 @@
 # Business Loan Assistant
 
+## TASK-017 current capability (SPEC-REVISION 2)
+
+Confirmed facts can now be analyzed with POST/list/get analyses. GET /api/loan-product provides current fictional loan terms. Default nominal annual rate is 18%, monthly rate 1.5%, ANNUITY/MONTHLY. Java saves the period-based schedule and conditions beside the preliminary AI report. Configure LOAN_PRODUCT_VERSION and LOAN_PRODUCT_ANNUAL_RATE_PERCENT together when changing rate; never reuse a version for different terms. Algorithm/bound changes also require coordinated code/API/migration changes. See [credit-analysis contract](docs/api/credit-analysis.md). Earlier milestone descriptions below are historical.
+
+
 A local Spring Boot application that creates and edits fictional business loan drafts, keeps immutable version history, persists fact collection attempts, and extracts explicit monthly revenue from a saved version.
 
 ## Requirements

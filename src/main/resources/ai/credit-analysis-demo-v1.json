@@ -1,0 +1,487 @@
+[
+  {
+    "loanTerms": {
+      "maxAmount": 5000000,
+      "annualRatePercent": 18,
+      "calculationVersion": "annuity-monthly-v1",
+      "paymentFrequency": "MONTHLY",
+      "productVersion": "working-capital-demo-v1",
+      "maxTermMonths": 36,
+      "minAmount": 300000,
+      "repaymentType": "ANNUITY",
+      "currency": "RUB",
+      "minTermMonths": 6
+    },
+    "wire": {
+      "report": {
+        "verdict": "RECOMMEND_FOR_REVIEW",
+        "summary": "Подтверждённые сведения позволяют передать заявку на рассмотрение.",
+        "rationale": "Рекомендация учитывает согласованные сведения и рассчитанный график учебного кредита.",
+        "positiveFactors": [
+          {
+            "inputRefs": [
+              "/application/loanPurpose",
+              "/confirmation/facts/monthlyRevenue",
+              "/repaymentPlan"
+            ],
+            "text": "Понятная деловая цель и подтверждённые сведения."
+          }
+        ],
+        "riskFactors": [],
+        "contradictions": [],
+        "missingInformation": [],
+        "stopFactors": [],
+        "limitations": [
+          "Предварительная рекомендация не является решением банка. Достоверность сведений не проверялась во внешних источниках."
+        ]
+      },
+      "capacityExceeded": false
+    },
+    "application": {
+      "businessName": "TASK-017 Bakery",
+      "industry": "Food production",
+      "businessAgeMonths": 18,
+      "requestedAmount": 600000.0,
+      "termMonths": 12,
+      "loanPurpose": "Inventory",
+      "businessDescription": "Учебная пекарня. Сведения подтверждены."
+    },
+    "facts": {
+      "monthlyRevenue": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "period": "MONTH",
+        "value": 1500000
+      },
+      "operatingExpenses": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "period": "MONTH",
+        "value": 1000000
+      },
+      "existingObligationPayments": {
+        "conflictDescription": null,
+        "state": "NONE",
+        "period": null,
+        "value": null
+      },
+      "repaymentSource": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "value": "Доход бизнеса"
+      }
+    },
+    "name": "complete"
+  },
+  {
+    "loanTerms": {
+      "maxAmount": 5000000,
+      "annualRatePercent": 18,
+      "calculationVersion": "annuity-monthly-v1",
+      "paymentFrequency": "MONTHLY",
+      "productVersion": "working-capital-demo-v1",
+      "maxTermMonths": 36,
+      "minAmount": 300000,
+      "repaymentType": "ANNUITY",
+      "currency": "RUB",
+      "minTermMonths": 6
+    },
+    "wire": {
+      "report": {
+        "verdict": "RECOMMEND_FOR_REVIEW",
+        "summary": "Подтверждённые сведения позволяют передать заявку на рассмотрение.",
+        "rationale": "Рекомендация учитывает согласованные сведения и рассчитанный график учебного кредита.",
+        "positiveFactors": [
+          {
+            "inputRefs": [
+              "/application/loanPurpose",
+              "/confirmation/facts/monthlyRevenue",
+              "/repaymentPlan"
+            ],
+            "text": "Понятная деловая цель и подтверждённые сведения."
+          }
+        ],
+        "riskFactors": [
+          {
+            "inputRefs": [
+              "/application/businessAgeMonths"
+            ],
+            "text": "Малый срок работы требует внимания; возраст сам по себе не означает отказ."
+          }
+        ],
+        "contradictions": [],
+        "missingInformation": [],
+        "stopFactors": [],
+        "limitations": [
+          "Предварительная рекомендация не является решением банка. Достоверность сведений не проверялась во внешних источниках."
+        ]
+      },
+      "capacityExceeded": false
+    },
+    "application": {
+      "businessName": "TASK-017 Bakery",
+      "industry": "Food production",
+      "businessAgeMonths": 2,
+      "requestedAmount": 600000.0,
+      "termMonths": 12,
+      "loanPurpose": "Inventory",
+      "businessDescription": "Учебная пекарня. Сведения подтверждены."
+    },
+    "facts": {
+      "monthlyRevenue": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "period": "MONTH",
+        "value": 1500000
+      },
+      "operatingExpenses": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "period": "MONTH",
+        "value": 1000000
+      },
+      "existingObligationPayments": {
+        "conflictDescription": null,
+        "state": "NONE",
+        "period": null,
+        "value": null
+      },
+      "repaymentSource": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "value": "Доход бизнеса"
+      }
+    },
+    "name": "young"
+  },
+  {
+    "loanTerms": {
+      "maxAmount": 5000000,
+      "annualRatePercent": 18,
+      "calculationVersion": "annuity-monthly-v1",
+      "paymentFrequency": "MONTHLY",
+      "productVersion": "working-capital-demo-v1",
+      "maxTermMonths": 36,
+      "minAmount": 300000,
+      "repaymentType": "ANNUITY",
+      "currency": "RUB",
+      "minTermMonths": 6
+    },
+    "wire": {
+      "report": {
+        "verdict": "RECOMMEND_FOR_REVIEW",
+        "summary": "Подтверждённые сведения позволяют передать заявку на рассмотрение.",
+        "rationale": "Рекомендация учитывает согласованные сведения и рассчитанный график учебного кредита.",
+        "positiveFactors": [
+          {
+            "inputRefs": [
+              "/application/loanPurpose",
+              "/confirmation/facts/monthlyRevenue",
+              "/repaymentPlan"
+            ],
+            "text": "Понятная деловая цель и подтверждённые сведения."
+          }
+        ],
+        "riskFactors": [
+          {
+            "inputRefs": [
+              "/application/businessAgeMonths"
+            ],
+            "text": "Возраст бизнеса от трёх до шести месяцев — фактор внимания."
+          }
+        ],
+        "contradictions": [],
+        "missingInformation": [],
+        "stopFactors": [],
+        "limitations": [
+          "Предварительная рекомендация не является решением банка. Достоверность сведений не проверялась во внешних источниках."
+        ]
+      },
+      "capacityExceeded": false
+    },
+    "application": {
+      "businessName": "TASK-017 Bakery",
+      "industry": "Food production",
+      "businessAgeMonths": 4,
+      "requestedAmount": 600000.0,
+      "termMonths": 12,
+      "loanPurpose": "Inventory",
+      "businessDescription": "Учебная пекарня. Сведения подтверждены."
+    },
+    "facts": {
+      "monthlyRevenue": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "period": "MONTH",
+        "value": 1500000
+      },
+      "operatingExpenses": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "period": "MONTH",
+        "value": 1000000
+      },
+      "existingObligationPayments": {
+        "conflictDescription": null,
+        "state": "NONE",
+        "period": null,
+        "value": null
+      },
+      "repaymentSource": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "value": "Доход бизнеса"
+      }
+    },
+    "name": "attention"
+  },
+  {
+    "loanTerms": {
+      "maxAmount": 5000000,
+      "annualRatePercent": 18,
+      "calculationVersion": "annuity-monthly-v1",
+      "paymentFrequency": "MONTHLY",
+      "productVersion": "working-capital-demo-v1",
+      "maxTermMonths": 36,
+      "minAmount": 300000,
+      "repaymentType": "ANNUITY",
+      "currency": "RUB",
+      "minTermMonths": 6
+    },
+    "wire": {
+      "report": {
+        "verdict": "NOT_RECOMMENDED",
+        "summary": "Подтверждена личная потребительская цель.",
+        "rationale": "Рекомендация учитывает согласованные сведения и рассчитанный график учебного кредита.",
+        "positiveFactors": [
+          {
+            "inputRefs": [
+              "/application/loanPurpose",
+              "/confirmation/facts/monthlyRevenue",
+              "/repaymentPlan"
+            ],
+            "text": "Понятная деловая цель и подтверждённые сведения."
+          }
+        ],
+        "riskFactors": [],
+        "contradictions": [],
+        "missingInformation": [],
+        "stopFactors": [
+          {
+            "text": "Личный отпуск не является оборотной целью бизнеса.",
+            "kind": "PERSONAL_CONSUMER_PURPOSE",
+            "inputRefs": [
+              "/application/loanPurpose"
+            ]
+          }
+        ],
+        "limitations": [
+          "Предварительная рекомендация не является решением банка. Достоверность сведений не проверялась во внешних источниках."
+        ]
+      },
+      "capacityExceeded": false
+    },
+    "application": {
+      "businessName": "TASK-017 Bakery",
+      "industry": "Food production",
+      "businessAgeMonths": 18,
+      "requestedAmount": 600000.0,
+      "termMonths": 12,
+      "loanPurpose": "Личный отпуск",
+      "businessDescription": "Учебная пекарня. Сведения подтверждены."
+    },
+    "facts": {
+      "monthlyRevenue": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "period": "MONTH",
+        "value": 1500000
+      },
+      "operatingExpenses": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "period": "MONTH",
+        "value": 1000000
+      },
+      "existingObligationPayments": {
+        "conflictDescription": null,
+        "state": "NONE",
+        "period": null,
+        "value": null
+      },
+      "repaymentSource": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "value": "Доход бизнеса"
+      }
+    },
+    "name": "personal"
+  },
+  {
+    "loanTerms": {
+      "maxAmount": 5000000,
+      "annualRatePercent": 18,
+      "calculationVersion": "annuity-monthly-v1",
+      "paymentFrequency": "MONTHLY",
+      "productVersion": "working-capital-demo-v1",
+      "maxTermMonths": 36,
+      "minAmount": 300000,
+      "repaymentType": "ANNUITY",
+      "currency": "RUB",
+      "minTermMonths": 6
+    },
+    "wire": {
+      "report": {
+        "verdict": "NOT_RECOMMENDED",
+        "summary": "Запрос крайне несоразмерен подтверждённым источникам.",
+        "rationale": "Рекомендация учитывает согласованные сведения и рассчитанный график учебного кредита.",
+        "positiveFactors": [
+          {
+            "inputRefs": [
+              "/application/loanPurpose",
+              "/confirmation/facts/monthlyRevenue",
+              "/repaymentPlan"
+            ],
+            "text": "Понятная деловая цель и подтверждённые сведения."
+          }
+        ],
+        "riskFactors": [],
+        "contradictions": [],
+        "missingInformation": [],
+        "stopFactors": [
+          {
+            "text": "Запрос и рассчитанный график несоразмерны подтверждённой выручке при отсутствии других источников.",
+            "kind": "EXTREME_DISPROPORTIONALITY",
+            "inputRefs": [
+              "/application/requestedAmount",
+              "/confirmation/facts/monthlyRevenue",
+              "/confirmation/facts/repaymentSource",
+              "/loanTerms",
+              "/repaymentPlan"
+            ]
+          }
+        ],
+        "limitations": [
+          "Предварительная рекомендация не является решением банка. Достоверность сведений не проверялась во внешних источниках."
+        ]
+      },
+      "capacityExceeded": false
+    },
+    "application": {
+      "businessName": "TASK-017 Bakery",
+      "industry": "Food production",
+      "businessAgeMonths": 18,
+      "requestedAmount": 5000000,
+      "termMonths": 12,
+      "loanPurpose": "Inventory",
+      "businessDescription": "Учебная пекарня. Сведения подтверждены."
+    },
+    "facts": {
+      "monthlyRevenue": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "period": "MONTH",
+        "value": 50000
+      },
+      "operatingExpenses": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "period": "MONTH",
+        "value": 40000
+      },
+      "existingObligationPayments": {
+        "conflictDescription": null,
+        "state": "NONE",
+        "period": null,
+        "value": null
+      },
+      "repaymentSource": {
+        "conflictDescription": null,
+        "state": "NONE",
+        "value": null
+      }
+    },
+    "name": "disproportionate"
+  },
+  {
+    "loanTerms": {
+      "maxAmount": 5000000,
+      "annualRatePercent": 18,
+      "calculationVersion": "annuity-monthly-v1",
+      "paymentFrequency": "MONTHLY",
+      "productVersion": "working-capital-demo-v1",
+      "maxTermMonths": 36,
+      "minAmount": 300000,
+      "repaymentType": "ANNUITY",
+      "currency": "RUB",
+      "minTermMonths": 6
+    },
+    "wire": {
+      "report": {
+        "verdict": "INSUFFICIENT_INFORMATION",
+        "summary": "Не хватает сведений об источнике погашения.",
+        "rationale": "Рекомендация учитывает согласованные сведения и рассчитанный график учебного кредита.",
+        "positiveFactors": [
+          {
+            "inputRefs": [
+              "/application/loanPurpose",
+              "/confirmation/facts/monthlyRevenue",
+              "/repaymentPlan"
+            ],
+            "text": "Понятная деловая цель и подтверждённые сведения."
+          }
+        ],
+        "riskFactors": [],
+        "contradictions": [],
+        "missingInformation": [
+          {
+            "inputRefs": [
+              "/confirmation/facts/repaymentSource"
+            ],
+            "text": "Источник погашения не подтверждён."
+          }
+        ],
+        "stopFactors": [],
+        "limitations": [
+          "Предварительная рекомендация не является решением банка. Достоверность сведений не проверялась во внешних источниках."
+        ]
+      },
+      "capacityExceeded": false
+    },
+    "application": {
+      "businessName": "TASK-017 Bakery",
+      "industry": "Food production",
+      "businessAgeMonths": 18,
+      "requestedAmount": 600000.0,
+      "termMonths": 12,
+      "loanPurpose": "Inventory",
+      "businessDescription": "Учебная пекарня. Сведения подтверждены."
+    },
+    "facts": {
+      "monthlyRevenue": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "period": "MONTH",
+        "value": 1500000
+      },
+      "operatingExpenses": {
+        "conflictDescription": null,
+        "state": "KNOWN",
+        "period": "MONTH",
+        "value": 1000000
+      },
+      "existingObligationPayments": {
+        "conflictDescription": null,
+        "state": "NONE",
+        "period": null,
+        "value": null
+      },
+      "repaymentSource": {
+        "conflictDescription": null,
+        "state": "UNKNOWN",
+        "value": null
+      }
+    },
+    "name": "incomplete"
+  }
+]

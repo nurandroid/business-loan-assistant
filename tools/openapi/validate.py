@@ -133,7 +133,11 @@ def validate_spec(spec):
 
 def validate_sample(spec, sample):
     path = sample["path"]
-    if "/fact-attempts/" in path and "/confirmations/" in path:
+    if "/analyses/" in path:
+        path = "/api/applications/{id}/analyses/{operationId}"
+    elif path.endswith("/analyses"):
+        path = "/api/applications/{id}/analyses"
+    elif "/fact-attempts/" in path and "/confirmations/" in path:
         path = "/api/applications/{id}/fact-attempts/{attemptId}/confirmations/{confirmationId}"
     elif "/fact-attempts/" in path and path.endswith("/confirmations"):
         path = "/api/applications/{id}/fact-attempts/{attemptId}/confirmations"
@@ -176,7 +180,8 @@ def validate_sample(spec, sample):
             if "confirmationId" in body:
                 expected += "/confirmations/" + body["confirmationId"]
         elif "operationId" in body:
-            expected = "/api/applications/" + body["applicationId"] + "/ai-extractions/" + body["operationId"]
+            segment = "/analyses/" if body.get("purpose") == "CREDIT_ANALYSIS" else "/ai-extractions/"
+            expected = "/api/applications/" + body["applicationId"] + segment + body["operationId"]
         else:
             expected = "/api/applications/" + body["id"]
         assert sample["location"] == expected

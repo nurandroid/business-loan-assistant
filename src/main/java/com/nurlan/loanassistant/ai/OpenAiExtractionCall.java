@@ -98,13 +98,13 @@ final class OpenAiExtractionCall {
                     synchronized (networkCalls) {
                         if (!networkCalls.add(chain.call())) throw new IOException("HTTP follow-up disabled");
                     }
-                    if ("fact_dialogue_v1".equals(formatName)) {
+                    if (boundedFormat()) {
                         okio.Buffer buffer = new okio.Buffer();
                         chain.request().body().writeTo(buffer);
                         if (buffer.size() > 1048576) throw ExtractionException.capacity(metadata(started, networkCalls.size(), null, null));
                     }
                     var response = chain.proceed(chain.request());
-                    if ("fact_dialogue_v1".equals(formatName) && response.peekBody(2097153).contentLength() > 2097152) {
+                    if (boundedFormat() && response.peekBody(2097153).contentLength() > 2097152) {
                         response.close();
                         throw ExtractionException.capacity(metadata(started, networkCalls.size(), null, null));
                     }
@@ -192,6 +192,7 @@ final class OpenAiExtractionCall {
     }
 
     private static Duration min(Duration a, Duration b) { return a.compareTo(b) < 0 ? a : b; }
+    private boolean boundedFormat() {return "fact_dialogue_v1".equals(formatName) || "credit_analysis_v1".equals(formatName);}
 
     private static String resource(String name) throws IOException {
         try (var stream = OpenAiExtractionCall.class.getResourceAsStream("/ai/" + name)) {

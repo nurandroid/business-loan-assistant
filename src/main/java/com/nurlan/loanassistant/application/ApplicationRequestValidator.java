@@ -1,6 +1,7 @@
 package com.nurlan.loanassistant.application;
 
 import java.math.BigDecimal;
+import com.nurlan.loanassistant.credit.LoanProductPolicy;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -15,12 +16,11 @@ public class ApplicationRequestValidator {
         String purpose = text(input.loanPurpose(), "loanPurpose", 1000, errors);
         String description = text(input.businessDescription(), "businessDescription", 10000, errors);
         range(input.businessAgeMonths(), "businessAgeMonths", 0, Integer.MAX_VALUE, errors);
-        range(input.termMonths(), "termMonths", 6, 36, errors);
+        range(input.termMonths(), "termMonths", LoanProductPolicy.MIN_TERM_MONTHS,
+                LoanProductPolicy.MAX_TERM_MONTHS, errors);
         BigDecimal amount = input.requestedAmount();
         if (amount == null) errors.add(new ApiError.FieldError("requestedAmount", "is required"));
-        else if (amount.compareTo(new BigDecimal("300000")) < 0
-                || amount.compareTo(new BigDecimal("5000000")) > 0
-                || amount.stripTrailingZeros().scale() > 2) {
+        else if (!LoanProductPolicy.validAmount(amount)) {
             errors.add(new ApiError.FieldError("requestedAmount", "must be between 300000 and 5000000 RUB with kopeck precision"));
         }
         if (!errors.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST,

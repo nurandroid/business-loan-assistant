@@ -1,5 +1,10 @@
 # Project Decisions
 
+## TASK-017 SPEC-REVISION 2
+
+Use nominal 18.00% annual demo interest, monthly annuity payments and Java DECIMAL128/HALF_UP calculation. Pin immutable productVersion/calculationVersion and saved terms/plan at reservation; rate changes require a new productVersion. Three-field request includes expectedProductVersion; success is unique per confirmation/product pair. This financial calculation does not decide the AI verdict. No DSCR/scoring or numeric rejection threshold. See [contract](api/credit-analysis.md).
+
+
 This document records the agreed decisions and why they were chosen. Product behavior is specified in [requirements](requirements.md); the implemented and planned system shape is in [architecture](architecture.md).
 
 ## Product and delivery

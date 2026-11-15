@@ -1,14 +1,89 @@
 openapi: 3.1.0
 info:
   title: Business Loan Assistant Application Draft API
-  version: 1.1.0
+  version: 1.2.0
   description: >-
     Draft creation/edit/read/history and monthly revenue extraction are implemented.
     Fact attempt create/list/get are implemented by TASK-012; TASK-015 implements advance and answers;
     TASK-016 implements immutable confirmations and summary corrections.
+    TASK-017 SPEC-REVISION 2 implements credit analysis with immutable product terms and repayment plans.
 servers:
   - url: http://localhost:8080
 paths:
+  /api/loan-product:
+    get:
+      summary: Read active immutable product terms (TASK-017 SPEC-REVISION 2)
+      responses:
+        '200':
+          description: Active configured terms; no writes, AI or recovery
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LoanTerms'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/applications/{id}/analyses:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      summary: Start or replay preliminary analysis of confirmed facts
+      description: >-
+        Strict validation precedes key recognition. Matching terminal replay precedes current
+        product/version/state/budget checks. New work requires the current confirmation version,
+        active expectedProductVersion, DRAFT/IDLE and no shared RUNNING operation.
+        One success per confirmationId/productVersion. Errors after reservation are saved FAILED
+        operations with 201. Timeout recovery commits separately; GET is read only.
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AnalysisRequest'}
+      responses:
+        '201':
+          description: Saved terminal outcome or exact matching replay
+          headers:
+            Location: {schema: {type: string}, description: Stable analysis operation URI}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AnalysisOperation'}
+        '202':
+          description: Matching operation still RUNNING
+          headers:
+            Location: {schema: {type: string}, description: Stable analysis operation URI}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AnalysisOperation'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/AnalysisNotFound'}
+        '409': {$ref: '#/components/responses/AnalysisConflict'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '500': {$ref: '#/components/responses/InternalError'}
+    get:
+      summary: Read complete analysis history ordered by createdAt/operationId
+      responses:
+        '200':
+          description: All versions, successes and failures; no recovery or writes
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AnalysisOperation'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/AnalysisNotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/applications/{id}/analyses/{operationId}:
+    get:
+      summary: Read one application-scoped saved analysis without recalculation
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: operationId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Saved operation including immutable terms and schedule
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AnalysisOperation'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/AnalysisNotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
   /api/applications:
     post:
       summary: Create an application draft
@@ -614,6 +689,12 @@ components:
         type: string
         format: uuid
   schemas:
+    LoanTerms: {"additionalProperties":false,"properties":{"currency":{"const":"RUB"},"minTermMonths":{"const":6},"maxTermMonths":{"const":36},"calculationVersion":{"const":"annuity-monthly-v1"},"paymentFrequency":{"const":"MONTHLY"},"annualRatePercent":{"minimum":0,"type":"number"},"repaymentType":{"const":"ANNUITY"},"minAmount":{"const":300000},"productVersion":{"pattern":"^[A-Za-z0-9._-]{1,64}$","type":"string"},"maxAmount":{"const":5000000}},"type":"object","required":["productVersion","calculationVersion","currency","annualRatePercent","repaymentType","paymentFrequency","minAmount","maxAmount","minTermMonths","maxTermMonths"]}
+    RepaymentPlan: {"additionalProperties":false,"properties":{"totalRepayment":{"minimum":0,"type":"number","multipleOf":0.01},"totalInterest":{"minimum":0,"type":"number","multipleOf":0.01},"regularPayment":{"minimum":0,"type":"number","multipleOf":0.01},"lastPayment":{"minimum":0,"type":"number","multipleOf":0.01},"schedule":{"maxItems":36,"items":{"additionalProperties":false,"properties":{"period":{"minimum":1,"type":"integer","maximum":36},"principalPart":{"minimum":0,"type":"number","multipleOf":0.01},"payment":{"minimum":0,"type":"number","multipleOf":0.01},"closingPrincipal":{"minimum":0,"type":"number","multipleOf":0.01},"openingPrincipal":{"minimum":0,"type":"number","multipleOf":0.01},"interest":{"minimum":0,"type":"number","multipleOf":0.01}},"type":"object","required":["period","principalPart","payment","closingPrincipal","openingPrincipal","interest"]},"type":"array","minItems":6},"monthlyRate":{"minimum":0,"type":"number"}},"type":"object","required":["totalRepayment","totalInterest","regularPayment","lastPayment","schedule","monthlyRate"]}
+    AnalysisReport: {"additionalProperties":false,"properties":{"verdict":{"type":"string","enum":["RECOMMEND_FOR_REVIEW","NOT_RECOMMENDED","INSUFFICIENT_INFORMATION"]},"summary":{"minLength":1,"type":"string","maxLength":1500},"rationale":{"minLength":1,"type":"string","maxLength":2000},"positiveFactors":{"items":{"additionalProperties":false,"properties":{"inputRefs":{"items":{"type":"string","enum":["/application/businessName","/application/industry","/application/businessAgeMonths","/application/requestedAmount","/application/termMonths","/application/loanPurpose","/application/businessDescription","/confirmation/facts/monthlyRevenue","/confirmation/facts/operatingExpenses","/confirmation/facts/existingObligationPayments","/confirmation/facts/repaymentSource","/loanTerms","/repaymentPlan"]},"minItems":1,"uniqueItems":true,"maxItems":13,"type":"array"},"text":{"minLength":1,"type":"string","maxLength":768}},"type":"object","required":["text","inputRefs"]},"minItems":0,"maxItems":8,"type":"array"},"riskFactors":{"items":{"additionalProperties":false,"properties":{"inputRefs":{"items":{"type":"string","enum":["/application/businessName","/application/industry","/application/businessAgeMonths","/application/requestedAmount","/application/termMonths","/application/loanPurpose","/application/businessDescription","/confirmation/facts/monthlyRevenue","/confirmation/facts/operatingExpenses","/confirmation/facts/existingObligationPayments","/confirmation/facts/repaymentSource","/loanTerms","/repaymentPlan"]},"minItems":1,"uniqueItems":true,"maxItems":13,"type":"array"},"text":{"minLength":1,"type":"string","maxLength":768}},"type":"object","required":["text","inputRefs"]},"minItems":0,"maxItems":8,"type":"array"},"contradictions":{"items":{"additionalProperties":false,"properties":{"inputRefs":{"items":{"type":"string","enum":["/application/businessName","/application/industry","/application/businessAgeMonths","/application/requestedAmount","/application/termMonths","/application/loanPurpose","/application/businessDescription","/confirmation/facts/monthlyRevenue","/confirmation/facts/operatingExpenses","/confirmation/facts/existingObligationPayments","/confirmation/facts/repaymentSource","/loanTerms","/repaymentPlan"]},"minItems":1,"uniqueItems":true,"maxItems":13,"type":"array"},"text":{"minLength":1,"type":"string","maxLength":768}},"type":"object","required":["text","inputRefs"]},"minItems":0,"maxItems":8,"type":"array"},"missingInformation":{"items":{"additionalProperties":false,"properties":{"inputRefs":{"items":{"type":"string","enum":["/application/businessName","/application/industry","/application/businessAgeMonths","/application/requestedAmount","/application/termMonths","/application/loanPurpose","/application/businessDescription","/confirmation/facts/monthlyRevenue","/confirmation/facts/operatingExpenses","/confirmation/facts/existingObligationPayments","/confirmation/facts/repaymentSource","/loanTerms","/repaymentPlan"]},"minItems":1,"uniqueItems":true,"maxItems":13,"type":"array"},"text":{"minLength":1,"type":"string","maxLength":768}},"type":"object","required":["text","inputRefs"]},"minItems":0,"maxItems":8,"type":"array"},"stopFactors":{"items":{"additionalProperties":false,"properties":{"text":{"minLength":1,"type":"string","maxLength":1000},"kind":{"type":"string","enum":["PERSONAL_CONSUMER_PURPOSE","EXTREME_DISPROPORTIONALITY"]},"inputRefs":{"items":{"type":"string","enum":["/application/businessName","/application/industry","/application/businessAgeMonths","/application/requestedAmount","/application/termMonths","/application/loanPurpose","/application/businessDescription","/confirmation/facts/monthlyRevenue","/confirmation/facts/operatingExpenses","/confirmation/facts/existingObligationPayments","/confirmation/facts/repaymentSource","/loanTerms","/repaymentPlan"]},"minItems":1,"uniqueItems":true,"maxItems":13,"type":"array"}},"type":"object","required":["kind","text","inputRefs"]},"minItems":0,"maxItems":2,"type":"array"},"limitations":{"items":{"minLength":1,"type":"string","maxLength":512},"minItems":1,"maxItems":5,"type":"array"}},"type":"object","required":["verdict","summary","rationale","positiveFactors","riskFactors","contradictions","missingInformation","stopFactors","limitations"]}
+    AnalysisRequest: {"additionalProperties":false,"properties":{"expectedDataVersion":{"minimum":1,"type":"integer","maximum":2147483647},"confirmationId":{"format":"uuid","type":"string"},"expectedProductVersion":{"pattern":"^[A-Za-z0-9._-]{1,64}$","type":"string"}},"type":"object","required":["expectedDataVersion","confirmationId","expectedProductVersion"]}
+    AnalysisOperation: {"additionalProperties":false,"properties":{"durationMillis":{"minimum":0,"type":["integer","null"]},"operationId":{"format":"uuid","type":"string"},"status":{"enum":["RUNNING","SUCCEEDED","FAILED"]},"createdAt":{"format":"date-time","type":"string"},"confirmationId":{"format":"uuid","type":"string"},"cost":{"$ref":"#/components/schemas/AiExtractionCost"},"error":{"anyOf":[{"$ref":"#/components/schemas/AiExtractionError"},{"type":"null"}]},"repaymentPlan":{"$ref":"#/components/schemas/RepaymentPlan"},"mode":{"enum":["DEMO","REAL"]},"completedAt":{"format":"date-time","type":["string","null"]},"loanTerms":{"$ref":"#/components/schemas/LoanTerms"},"dataVersion":{"minimum":1,"type":"integer","maximum":2147483647},"metadata":{"$ref":"#/components/schemas/AiExtractionMetadata"},"purpose":{"const":"CREDIT_ANALYSIS"},"applicationId":{"format":"uuid","type":"string"},"report":{"anyOf":[{"$ref":"#/components/schemas/AnalysisReport"},{"type":"null"}]}},"allOf":[{"if":{"properties":{"status":{"const":"RUNNING"}}},"then":{"properties":{"report":{"type":"null"},"completedAt":{"type":"null"},"error":{"type":"null"}}}},{"if":{"properties":{"status":{"const":"SUCCEEDED"}}},"then":{"properties":{"report":{"$ref":"#/components/schemas/AnalysisReport"},"completedAt":{"type":"string"},"error":{"type":"null"}}}},{"if":{"properties":{"status":{"const":"FAILED"}}},"then":{"properties":{"report":{"type":"null"},"completedAt":{"type":"string"},"error":{"$ref":"#/components/schemas/AiExtractionError"}}}}],"type":"object","required":["durationMillis","operationId","status","createdAt","confirmationId","cost","error","repaymentPlan","mode","completedAt","loanTerms","dataVersion","metadata","purpose","applicationId","report"]}
+
     StartFactAttemptRequest:
       type: object
       additionalProperties: false
@@ -1683,6 +1764,9 @@ components:
             - AI_BUDGET_EXCEEDED
             - FACT_ATTEMPT_NOT_FOUND
             - FACT_CONFIRMATION_NOT_FOUND
+            - ANALYSIS_NOT_FOUND
+            - PRODUCT_VERSION_CONFLICT
+            - ANALYSIS_ALREADY_COMPLETED
             - DIALOG_STATE_CONFLICT
             - UNSUPPORTED_MEDIA_TYPE
             - INTERNAL_ERROR
@@ -1694,6 +1778,16 @@ components:
           items:
             $ref: '#/components/schemas/FieldError'
   responses:
+    AnalysisNotFound:
+      description: APPLICATION_NOT_FOUND, FACT_CONFIRMATION_NOT_FOUND or ANALYSIS_NOT_FOUND
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+    AnalysisConflict:
+      description: DATA_VERSION_CONFLICT, PRODUCT_VERSION_CONFLICT, INVALID_APPLICATION_STATE, OPERATION_IN_PROGRESS, IDEMPOTENCY_KEY_CONFLICT, ANALYSIS_ALREADY_COMPLETED or AI_BUDGET_EXCEEDED
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
     ConfirmationConflict:
       description: DATA_VERSION_CONFLICT, INVALID_APPLICATION_STATE, DIALOG_STATE_CONFLICT, IDEMPOTENCY_KEY_CONFLICT or OPERATION_IN_PROGRESS. Confirmation never reserves AI budget.
       content:

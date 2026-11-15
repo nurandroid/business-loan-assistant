@@ -1,5 +1,10 @@
 # Project Status
 
+## Current TASK-017 status (SPEC-REVISION 2)
+
+Credit analysis now has POST/list/get, REAL/DEMO adapters, saved product terms and Java repayment schedules, V8 persistence, shared recovery/budget and exact replay. Manager actions, UI and real-model semantic evaluation remain pending. See [credit analysis](api/credit-analysis.md). Statements under the earlier milestone sections below describe those historical stages.
+
+
 ## Implemented
 
 TASK-001 established Java 21, Spring Boot 3.5.16, PostgreSQL 17.12, Maven Wrapper,

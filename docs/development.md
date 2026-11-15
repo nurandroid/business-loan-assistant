@@ -29,7 +29,7 @@ For troubleshooting one stage, the underlying commands are:
 ```powershell
 .\mvnw.cmd -B clean verify
 docker build -t loan-assistant-openapi-validator tools/openapi
-docker run --rm --mount "type=bind,source=$((Get-Location).Path),target=/workspace,readonly" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json --responses target/http-ai-samples.json --responses target/http-ai-real-samples.json --responses target/http-ai-race-samples.json --responses target/http-fact-attempt-samples.json --responses target/http-fact-upgrade-samples.json --responses target/http-fact-dialogue-samples.json --responses target/http-fact-confirmation-samples.json
+docker run --rm --mount "type=bind,source=$((Get-Location).Path),target=/workspace,readonly" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json --responses target/http-ai-samples.json --responses target/http-ai-real-samples.json --responses target/http-ai-race-samples.json --responses target/http-fact-attempt-samples.json --responses target/http-fact-upgrade-samples.json --responses target/http-fact-dialogue-samples.json --responses target/http-fact-confirmation-samples.json --responses target/http-analysis-samples.json
 ```
 
 Run the validator after `clean verify`: it consumes generated captures and regression fixtures. Running it alone against an old `target/` can validate stale output. GitHub Actions uses the same Maven-then-validator order.
@@ -73,3 +73,7 @@ $head = (git rev-parse HEAD).Trim()
 ```
 
 Create the output parent directory beforehand. Each section has a JSON header with its kind, original repository path (or metadata/report name), byte count and SHA-256, followed by its exact bytes and a boundary footer. Read the declared byte count before interpreting the footer; source content is never escaped, recoded or shortened. Text mode supports strict UTF-8 (including ASCII, optional UTF-8 BOM and CRLF), rejects invalid UTF-8 and binary/control data, and validates both sides of changed files, including deletions. `-MaxFileBytes` applies to each section; `-MaxTotalBytes` also caps the final text including headers. Unsupported data, exceeded limits and export errors fail before publication and remove staging/partial files. An excluded changed file sets `completeForChangedFiles` to `false` and remains explicitly listed; that output is incomplete for reviewing that file. The existing heuristic secret filter still applies and is not a guarantee of detecting every secret. Verification claims belong to the supplied report: distinguish earlier runs and their tested state from checks of the new head. This command does not generate reviewer instructions.
+
+## TASK-017 product configuration
+
+See docs/api/credit-analysis.md (SPEC-REVISION 2). Default LOAN_PRODUCT_VERSION=working-capital-demo-v1 and LOAN_PRODUCT_ANNUAL_RATE_PERCENT=18.00. A rate change requires a new version. Startup registers immutable terms after Flyway and rejects version reuse with different terms. The calculator uses annuity-monthly-v1 and saves period-based plans; GET does not recalculate. Shared amount/term limits remain fixed by API/DB contracts.

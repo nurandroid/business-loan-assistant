@@ -24,9 +24,11 @@ public class FactAdvanceService {
     private final ObjectMapper json;
     private final TransactionTemplate tx;
     private final String mode;
+    private final com.nurlan.loanassistant.credit.AnalysisFinalization analysisFinalization;
     public FactAdvanceService(JdbcTemplate jdbc,ApplicationRepository applications,FactAttemptRepository attempts,
             AiExtractionRepository operations,FactDialogueAdapter adapter,ObjectMapper json,TransactionTemplate tx,
-            @Value("${loan.ai.mode:DEMO}") String mode) {
+            @Value("${loan.ai.mode:DEMO}") String mode, com.nurlan.loanassistant.credit.AnalysisFinalization analysisFinalization) {
+        this.analysisFinalization=analysisFinalization;
         this.jdbc=jdbc;this.applications=applications;this.attempts=attempts;this.operations=operations;
         this.adapter=adapter;this.json=json;this.tx=tx;this.mode=mode;
         if(!Set.of("DEMO","REAL").contains(mode)) throw new IllegalArgumentException("Invalid AI mode");
@@ -108,6 +110,7 @@ public class FactAdvanceService {
         if(rows.isEmpty()) return;
         var row=rows.getFirst();UUID op=(UUID)row.get("operation_id");
         if(!operations.expired(op)) return;
+        if("CREDIT_ANALYSIS".equals(row.get("purpose"))) {analysisFinalization.recoverLocked(app);return;}
         if(row.get("attempt_id")==null) {
             if("REAL".equals(row.get("mode"))) operations.lockBudget();
             operations.finish(app,op,"FAILED",null,new AiExtractionOperation.Error("PROCESSING_INTERRUPTED","Processing was interrupted"),null,

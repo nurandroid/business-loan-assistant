@@ -30,7 +30,13 @@ class FactAttemptUpgradeIntegrationTest {
             args.removeIf(a -> a.startsWith(prefix));
             args.add(arg);
         }
-        var ctx = new SpringApplicationBuilder(BusinessLoanAssistantApplication.class).run(args.toArray(String[]::new));
+        var builder = new SpringApplicationBuilder(BusinessLoanAssistantApplication.class);
+        // These legacy contexts intentionally stop before the product table exists.
+        if(args.stream().anyMatch(a -> a.startsWith("--spring.flyway.target=")))
+            builder.initializers(ctx -> ((org.springframework.beans.factory.support.BeanDefinitionRegistry)ctx.getBeanFactory())
+                .registerBeanDefinition("loanProductRegistration",org.springframework.beans.factory.support.BeanDefinitionBuilder
+                    .genericBeanDefinition(org.springframework.beans.factory.SmartInitializingSingleton.class, () -> () -> {}).getBeanDefinition()));
+        var ctx = builder.run(args.toArray(String[]::new));
         port = ((ServletWebServerApplicationContext) ctx).getWebServer().getPort();
         return ctx;
     }
@@ -79,7 +85,7 @@ class FactAttemptUpgradeIntegrationTest {
         }
         try (var ctx = start()) {
             var jdbc = ctx.getBean(JdbcTemplate.class);
-            assertThat(jdbc.queryForObject("SELECT max(version::int) FROM flyway_schema_history", Integer.class)).isEqualTo(7);
+            assertThat(jdbc.queryForObject("SELECT max(version::int) FROM flyway_schema_history", Integer.class)).isEqualTo(8);
             assertThat(jdbc.queryForList("SELECT * FROM application_versions ORDER BY data_version")).isEqualTo(oldVersions);
             assertThat(jdbc.queryForList("SELECT * FROM ai_extractions").stream().map(row -> { var oldColumns = new java.util.HashMap<String,Object>(); for(var column : oldMonthly.getFirst().keySet()) oldColumns.put(column,row.get(column)); return oldColumns; }).toList()).isEqualTo(oldMonthly);
             assertThat(jdbc.queryForList("SELECT * FROM application_creation_keys")).isEqualTo(oldCreateKeys);
@@ -132,7 +138,10 @@ class FactAttemptUpgradeIntegrationTest {
         try(var ctx=start(properties)) {
             same(creation,send("POST",path+"/fact-attempts","{\"dataVersion\":1}",createKey));
             same(advanced,send("POST",attemptPath+"/advance","{\"expectedDataVersion\":1}",advanceKey));
-            assertThat(ctx.getBean(JdbcTemplate.class).queryForList("SELECT * FROM ai_extractions")).isEqualTo(history);
+            assertThat(ctx.getBean(JdbcTemplate.class).queryForList("SELECT * FROM ai_extractions").stream().map(row -> {
+                var original=new HashMap<String,Object>();for(var col:history.getFirst().keySet())original.put(col,row.get(col));return original;
+            }).toList()).isEqualTo(history);
+            assertThat(ctx.getBean(JdbcTemplate.class).queryForObject("SELECT count(*) FROM ai_extractions WHERE confirmation_id IS NOT NULL OR product_version IS NOT NULL OR repayment_plan IS NOT NULL OR analysis_result IS NOT NULL",Integer.class)).isZero();
             var json=FactAttemptHttpIntegrationTest.JSON;
             var request=json.createObjectNode().put("expectedDataVersion",1).set("facts",json.readTree(advanced.body()).path("facts"));
             assertThat(send("POST",attemptPath+"/confirmations",request.toString(),UUID.randomUUID().toString()).statusCode()).isEqualTo(201);
@@ -160,7 +169,7 @@ class FactAttemptUpgradeIntegrationTest {
             });
         }
         try(var ctx=start(properties)) {
-            assertThat(ctx.getBean(JdbcTemplate.class).queryForObject("SELECT max(version::int) FROM flyway_schema_history",Integer.class)).isEqualTo(7);
+            assertThat(ctx.getBean(JdbcTemplate.class).queryForObject("SELECT max(version::int) FROM flyway_schema_history",Integer.class)).isEqualTo(8);
             assertThat(send("GET",location,null,null).body()).isEqualTo(saved);
             var replay=send("POST",path+"/fact-attempts","{\"dataVersion\":1}",k.toString());
             assertThat(replay.statusCode()).isEqualTo(201);assertThat(replay.body()).isEqualTo(saved);
