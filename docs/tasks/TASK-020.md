@@ -5,6 +5,30 @@ are pending. Not merged, pushed, published, accepted or closed by this task.
 
 Base: `6299abd45f68493918e70c6d81abffbbb149604d`.
 
+## FIX-1 — material no-op and SQL evidence
+
+Fix base: `6c99cab0353ec8eb4c56b5c4c03c242abc7d2b9c` (preserved).
+The validator compares the fully assembled effective fact with the base again,
+so rebuilding an omitted inherited USER_EDIT cannot create a material correction
+or claim new audit ownership. Unit and real HTTP/PostgreSQL regressions cover
+source-plus-edit and edit-only bases, key reuse, unchanged eligibility and mixed
+corrections, including exact `9007199254740993.27` carried into the next node.
+
+Direct SQL fixtures now construct coherent response IDs, bindings, facts, time
+and Location, with a committed positive control. Negative cases assert SQLSTATE
+and the expected guard/constraint diagnostic for missing parent, cross-binding,
+self-reference, fork, immutable cycle rewiring, historical version, source
+operation and processed-round mismatches. Production guards/migrations are unchanged.
+A separate test gates the actual reservation while application/budget locks are
+held, observes the correction waiting in PostgreSQL before provider invocation,
+then permits reservation commit and correction during the provider call.
+
+Unsupported DEMO launch rejection (409 before operation/key reservation) is an
+intentional API behavior change accepted for TASK-020; old stored responses and
+replay remain unchanged. F2 query/index restructuring is deferred. The final
+executed test counts/tree and new fix SHA belong to the external FIX-1 report;
+previous review results do not approve this fix commit.
+
 Scope: immutable post-confirmation corrections for the four financial facts,
 root/current semantics, live context, manager material eligibility, authoritative
 DEMO capability preview and PostgreSQL/concurrency protection. See the

@@ -49,6 +49,14 @@ UNKNOWN, NONE and KNOWN zero remain distinct. Incompatible selected claims must
 still satisfy conflict rules. An unchanged fact is copied as saved, including
 its inherited edit and original evidence representation.
 
+After rebuilding the server audit, the complete effective fact is compared again
+using the same scale/order-independent comparison. Omitting an inherited
+USER_EDIT is not a material change when the rebuilt fact is equivalent to the
+base. The whole unchanged base fact is copied and is excluded from changed_facts;
+its audit ownership stays with the ancestor. A pure audit rebuild returns
+NO_FACT_CHANGES without a successor/key or loss of material eligibility. Actual
+source/answer evidence changes still count, even when the selected value is equal.
+
 A changed fact receives one new server USER_EDIT, plus at most 16 selected
 supporting SOURCE_TEXT/USER_ANSWER candidates. Older edits and rejected evidence
 remain reachable through immutable ancestors; repeated corrections do not grow
@@ -102,6 +110,11 @@ production DEMO matcher implements preview support, the authoritative check
 before a new DEMO analysis reservation, and selection by DemoAnalysisAdapter.
 Unsupported new DEMO launches return 409 `DEMO_UNSUPPORTED_INPUT` without an
 operation or key; existing saved terminal replays retain their earlier behavior.
+This is an intentional API behavior change: earlier unsupported DEMO launches
+reserved an operation and returned a stored failed-analysis result (201). New
+unsupported launches are rejected before reservation. It is not a claim that
+the entire earlier API behavior is unchanged; old stored responses/replay remain
+untouched. The authoritative matcher and absence of REAL-to-DEMO fallback remain.
 REAL is not limited to fixtures and has no DEMO fallback. Correcting unsupported
 DEMO values still supersedes old materials at commit.
 

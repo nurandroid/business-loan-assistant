@@ -154,6 +154,9 @@ paths:
         active expectedProductVersion, DRAFT/IDLE and no shared RUNNING operation.
         One success per confirmationId/productVersion. Errors after reservation are saved FAILED
         operations with 201. Timeout recovery commits separately; GET is read only.
+        Intentional TASK-020 behavior change: unsupported new DEMO input now returns
+        409 DEMO_UNSUPPORTED_INPUT before reservation, without operation/key, rather than
+        the earlier stored FAILED 201 result. Existing stored responses/replay are unchanged.
       parameters:
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
@@ -768,6 +771,8 @@ paths:
         Identity includes attempt/base path, expectedDataVersion and canonical request (numeric scale and evidence order ignored).
         Matching replay returns original status/Location/body even after replacement, PUT and restart.
         New request to superseded base is CONFIRMATION_SUPERSEDED; no-op is NO_FACT_CHANGES and occupies no key.
+        Rebuilding an omitted inherited USER_EDIT alone is a no-op when the assembled effective fact
+        is equivalent under scale/order-independent comparison; the unchanged base fact and audit ownership are retained.
         No rebase, AI call, recovery, budget lock or automatic analysis. RUNNING analysis is preserved.
         Unchanged facts are copied; changed facts contain one current server USER_EDIT and at most 16 supporting source/answer references.
       parameters:

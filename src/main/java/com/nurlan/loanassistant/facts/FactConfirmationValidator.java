@@ -119,7 +119,6 @@ public final class FactConfirmationValidator {
             if(normalize(f).equals(normalize(base.get(name)))) {
                 result.set(name,base.get(name).deepCopy());continue;
             }
-            changed.add(name);
             // Old edits remain in ancestors. Only the current edit and up to 16
             // immutable supporting source/answer references enter the next AI input.
             ArrayNode active=JSON.createArrayNode();
@@ -128,6 +127,10 @@ public final class FactConfirmationValidator {
             ObjectNode edit=JSON.createObjectNode().put("origin","USER_EDIT").put("dataVersion",request.version()).put("attemptId",attempt.toString());
             edit.putNull("round");edit.putNull("quote");edit.set("submittedValue",state.equals("KNOWN")?f.get("value"):NullNode.instance);
             edit.set("period",state.equals("KNOWN")&&!text?f.get("period"):NullNode.instance);active.add(edit);f.set("candidates",active);
+            // Omitting an inherited audit can rebuild the very same fact. Audit
+            // maintenance alone must not supersede materials or claim ownership.
+            if(normalize(f).equals(normalize(base.get(name))))result.set(name,base.get(name).deepCopy());
+            else changed.add(name);
         }
         return new Result(result,List.copyOf(changed));
     }

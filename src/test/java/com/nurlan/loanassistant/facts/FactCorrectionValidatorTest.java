@@ -12,6 +12,34 @@ class FactCorrectionValidatorTest {
     final FactConfirmationValidator validator=new FactConfirmationValidator();
     final FactConfirmationValidatorTest fixture=new FactConfirmationValidatorTest();
     ObjectNode request(JsonNode facts){return fixture.json.createObjectNode().put("expectedDataVersion",1).set("facts",facts.deepCopy());}
+    ObjectNode auditBase(boolean source,String amount) {
+        var base=(ObjectNode)fixture.request().path("facts");var f=(ObjectNode)base.path("monthlyRevenue");
+        f.put("state","KNOWN").put("value",new BigDecimal(amount)).put("period","MONTH");
+        if(source)f.withArray("candidates").add(fixture.candidate(100,"source").put("submittedValue",new BigDecimal(amount)));
+        f.withArray("candidates").add(fixture.candidate(100,"audit").put("origin","USER_EDIT").putNull("quote").put("submittedValue",new BigDecimal(amount)));
+        return base;
+    }
+    ObjectNode withoutAudit(JsonNode base) {
+        var r=request(base);var f=(ObjectNode)r.path("facts").path("monthlyRevenue");
+        var selected=fixture.json.createArrayNode();for(JsonNode c:f.path("candidates"))if(!c.path("origin").asText().equals("USER_EDIT"))selected.add(c.deepCopy());
+        f.set("candidates",selected);return r;
+    }
+    void omittedAuditNoOp(boolean source) {
+        var base=auditBase(source,"100");var r=withoutAudit(base);fixture.revenue(r).put("value",new BigDecimal("100.00"));
+        var result=validator.correct(validator.parseCorrection(r),base,fixture.attempt);
+        assertThat(result.changed()).isEmpty();assertThat(result.facts()).isEqualTo(base);
+    }
+    @Test void omittedAuditWithSupportingSourceIsMaterialNoOp(){omittedAuditNoOp(true);}
+    @Test void omittedOnlyAuditIsMaterialNoOp(){omittedAuditNoOp(false);}
+    @Test void mixedCorrectionCopiesOmittedAuditAndExactLargeUnchangedFact() {
+        for(boolean source:List.of(false,true)) {
+            var base=auditBase(source,"9007199254740993.27");var r=withoutAudit(base);
+            ((ObjectNode)r.path("facts").path("operatingExpenses")).put("state","KNOWN").put("value",50).put("period","YEAR");
+            var result=validator.correct(validator.parseCorrection(r),base,fixture.attempt);
+            assertThat(result.changed()).containsExactly("operatingExpenses");assertThat(result.facts().get("monthlyRevenue")).isEqualTo(base.get("monthlyRevenue"));
+            assertThat(result.facts().path("monthlyRevenue").path("value").decimalValue()).isEqualByComparingTo("9007199254740993.27");
+        }
+    }
     @Test void inheritedEditAndUnchangedFactAreCopiedExactlyAndActiveAuditIsBounded() {
         var initial=fixture.request();var original=initial.path("facts").deepCopy();
         fixture.revenue(initial).put("state","KNOWN").put("value",new BigDecimal("9007199254740993.27")).put("period","MONTH");
