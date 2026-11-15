@@ -27,12 +27,15 @@ class ManagerReviewUpgradeIntegrationTest {
     AnalysisHttpIntegrationTest helper(ConfigurableApplicationContext ctx) {
         var h=new AnalysisHttpIntegrationTest() {
             @Override java.net.http.HttpResponse<String> send(String method,String path,String body,String key)throws Exception {
-                var r=super.send(method,path,body,key);FactAttemptHttpIntegrationTest.capture(CAPTURES,method,path,r);return r;
+                var r=super.send(method,path,body,key);FactAttemptHttpIntegrationTest.capture(ManagerReviewUpgradeIntegrationTest.CAPTURES,method,path,r);return r;
             }
         };
         h.port=((ServletWebServerApplicationContext)ctx).getWebServer().getPort();h.active=ctx.getBean(LoanTerms.class);return h;
     }
-    @AfterAll static void captures()throws Exception {AnalysisHttpIntegrationTest.JSON.writerWithDefaultPrettyPrinter().writeValue(java.nio.file.Path.of("target/http-manager-upgrade-samples.json").toFile(),CAPTURES);}
+    @AfterAll static void captures()throws Exception {
+        assertThat(CAPTURES).isNotEmpty();
+        AnalysisHttpIntegrationTest.JSON.writerWithDefaultPrettyPrinter().writeValue(java.nio.file.Path.of("target/http-manager-upgrade-samples.json").toFile(),CAPTURES);
+    }
     Map<String,List<Map<String,Object>>> preserved(JdbcTemplate jdbc) {
         var tables=new TreeMap<String,List<Map<String,Object>>>();
         for(String table:List.of("application_drafts","application_versions","application_creation_keys","fact_attempts","fact_questions","fact_answers","fact_advance_keys","fact_confirmations","ai_extractions","ai_budget","analysis_http_results","loan_product_versions"))
