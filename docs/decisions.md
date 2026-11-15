@@ -190,3 +190,16 @@ implementation awaits independent review.
   deliberately overestimates ordinary 10,000-unit descriptions. Retain all
   possible-send uncertainty as UNKNOWN; settle only complete single-send usage
   or a proven zero-send failure. Never rewrite historical limit or pricing.
+# TASK-019 interface choices
+
+- Keep one Spring origin and buildless vanilla JavaScript; no CORS/SPA/npm server.
+- Vendor lossless-json 4.3.3 (MIT) to preserve JSON number values in all nested facts.
+- Read the actual server AI mode through a minimal mode-only endpoint; unknown mode
+  blocks AI actions and the client cannot select DEMO/REAL.
+- Persist a concrete immutable request before sending. Recovery is an explicit
+  same-key/body replay, with bounded read-only polling and no background writes.
+- Keep confirmation and analysis separate, proposals and confirmations distinguishable,
+  and historical materials readable with manager actions restricted by the server.
+- Isolate Selenium Docker E2E execution in Maven profile ui-e2e and its own CI job.
+  Ordinary verify retains backend/HTTP/OpenAPI checks. Both runs are required.
+- Use one exact named DEMO fixture instead of adding interpretation/scoring rules.

@@ -1,5 +1,31 @@
 # Architecture
 
+## TASK-019 same-origin interface
+
+Spring serves buildless HTML/CSS/ES modules alongside the existing REST controllers.
+The only added endpoint, GET /api/ui/config, projects loan.ai.mode without provider,
+database or recovery dependencies. The role selector is navigation, not authorization.
+Hash routes retain application/attempt/report identity; render generations discard
+late reads from a previously selected screen, including canonical URL changes.
+
+The API module reads response.text() through vendored lossless-json. Financial
+values/candidates remain exact objects and text decimal inputs; only bounded known
+integers are converted to Number. Reports/terms/schedules render saved server data.
+DOM nodes use textContent/text nodes, never user-controlled HTML.
+
+Before a mutation, the command module persists method, relative URL, UUID key,
+serialized body and screen context. Uncertain outcomes remain explicitly replayable
+after refresh, including 202 operation linkage. There is no background mutation
+queue or automatic POST retry. Limited read-only polling only observes saved state.
+After terminal replay the UI rereads live materials, so replaying TAKE after CLOSE
+cannot roll the screen back. Storage failure before reservation prevents sending.
+
+Proposals, editable review forms and immutable confirmations are distinct. Confirmation
+and analysis are separate human actions. Draft and manager conflict refreshes preserve
+input and require explicit acknowledgement before rebasing expectations. Original
+answer text is submitted without trim. PostgreSQL invariants and business algorithms
+are unchanged; one named exact DEMO analysis case connects the prepared walkthrough.
+
 ## TASK-018 manager review
 
 ManagerReviewController/Service/Repository read successful analyses and their saved

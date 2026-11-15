@@ -483,5 +483,79 @@
       }
     },
     "name": "incomplete"
-  }
+  },
+{
+  "loanTerms": {
+    "maxAmount": 5000000,
+    "annualRatePercent": 18,
+    "calculationVersion": "annuity-monthly-v1",
+    "paymentFrequency": "MONTHLY",
+    "productVersion": "working-capital-demo-v1",
+    "maxTermMonths": 36,
+    "minAmount": 300000,
+    "repaymentType": "ANNUITY",
+    "currency": "RUB",
+    "minTermMonths": 6
+  },
+  "wire": {
+    "report": {
+      "verdict": "RECOMMEND_FOR_REVIEW",
+      "summary": "Подтверждённые сведения позволяют передать заявку на рассмотрение.",
+      "rationale": "Рекомендация учитывает согласованные сведения и рассчитанный график учебного кредита.",
+      "positiveFactors": [
+        {
+          "inputRefs": [
+            "/application/loanPurpose",
+            "/confirmation/facts/monthlyRevenue",
+            "/repaymentPlan"
+          ],
+          "text": "Понятная деловая цель и подтверждённые сведения."
+        }
+      ],
+      "riskFactors": [],
+      "contradictions": [],
+      "missingInformation": [],
+      "stopFactors": [],
+      "limitations": [
+        "Предварительная рекомендация не является решением банка. Достоверность сведений не проверялась во внешних источниках."
+      ]
+    },
+    "capacityExceeded": false
+  },
+  "application": {
+    "businessName": "Учебная пекарня",
+    "industry": "Производство продуктов",
+    "businessAgeMonths": 18,
+    "requestedAmount": 600000.0,
+    "termMonths": 12,
+    "loanPurpose": "Пополнение запасов",
+    "businessDescription": "Выручка 900000 рублей в месяц. Расходы 600000 рублей в месяц. Платежи 50000 рублей в месяц."
+  },
+  "facts": {
+    "monthlyRevenue": {
+      "conflictDescription": null,
+      "state": "KNOWN",
+      "period": "MONTH",
+      "value": 1500000
+    },
+    "operatingExpenses": {
+      "conflictDescription": null,
+      "state": "KNOWN",
+      "period": "MONTH",
+      "value": 1000000
+    },
+    "existingObligationPayments": {
+      "conflictDescription": null,
+      "state": "NONE",
+      "period": null,
+      "value": null
+    },
+    "repaymentSource": {
+      "conflictDescription": null,
+      "state": "KNOWN",
+      "value": "Доход бизнеса"
+    }
+  },
+  "name": "task019-dialogue-edited"
+}
 ]

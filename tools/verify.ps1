@@ -113,6 +113,7 @@ try {
     & (Join-Path $repoRoot 'tools/test-package-review-secrets.ps1')
 
     $requiredCaptures = @(
+        'http-ui-demo-samples.json', 'http-ui-real-samples.json',
         'http-contract-samples.json', 'http-ai-samples.json',
         'http-ai-real-samples.json', 'http-ai-race-samples.json',
         'http-fact-attempt-samples.json', 'http-fact-upgrade-samples.json', 'http-fact-dialogue-samples.json', 'http-fact-confirmation-samples.json', 'http-analysis-samples.json', 'http-manager-review-samples.json', 'http-manager-upgrade-samples.json',
@@ -145,6 +146,7 @@ try {
         if ($LASTEXITCODE -ne 0) { Stop-Verification "OpenAPI validator image build failed with exit code $LASTEXITCODE." }
 
         $responseFiles = @(
+            'http-ui-demo-samples.json', 'http-ui-real-samples.json',
             'http-contract-samples.json', 'http-ai-samples.json',
             'http-ai-real-samples.json', 'http-ai-race-samples.json',
             'http-fact-attempt-samples.json', 'http-fact-upgrade-samples.json', 'http-fact-dialogue-samples.json', 'http-fact-confirmation-samples.json', 'http-analysis-samples.json', 'http-manager-review-samples.json', 'http-manager-upgrade-samples.json'

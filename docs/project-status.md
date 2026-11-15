@@ -1,5 +1,16 @@
 # Project Status
 
+## TASK-019 local implementation
+
+The Russian entrepreneur and manager web interface is implemented in Spring static
+resources, with exact JSON, explicit confirmation/analysis, saved reports/schedules,
+historical materials and concrete-request replay. GET /api/ui/config exposes only
+the actual server mode. See [TASK-019](tasks/TASK-019.md) and the [DEMO](demo-web.md).
+Backend/HTTP/OpenAPI verification and browser E2E have separate commands/CI jobs.
+Independent review and acceptance of the final local commit remain pending; no
+push/merge or reviewer launch is part of implementation. Earlier sections below
+describe preceding milestones; TASK-018 has been accepted by the owner.
+
 ## Current TASK-018 implementation
 
 Manager REST review is implemented for one review per successful analysis, with

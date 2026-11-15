@@ -1,5 +1,51 @@
 # Development
 
+## Web UI checks (TASK-019)
+
+The ordinary verification below deliberately excludes `*E2ETest.java` from
+Surefire execution. It still checks static assets/MIME types, real HTTP config
+responses in DEMO and REAL, provider non-interaction and the OpenAPI captures
+`http-ui-demo-samples.json` / `http-ui-real-samples.json`.
+
+Run the separate browser suite as a required second step:
+
+```powershell
+.\mvnw.cmd -B -Pui-e2e verify
+```
+
+The profile includes only `*E2ETest.java`. It must actually execute, with zero
+skipped tests; an absent/skipped browser job is not successful verification.
+CI runs the profile in the independent `ui-e2e` job. Do not run clean between the
+ordinary verification's capture generation and OpenAPI validation. A later browser
+run can use the same current target without changing those HTTP capture files.
+
+Test-only dependencies: Selenium Java 4.27.0 and Testcontainers Selenium 1.21.4
+(the same pinned Testcontainers version is used for PostgreSQL/JUnit). Browser image:
+`selenium/standalone-chrome:4.27.0-20241204`, registry digest observed during local
+pull: `sha256:9aea0e8f2b0a90da142082d8d739b9aa996dad922efc00e4084b5b82087b57f7`.
+Host port exposure uses Testcontainers' pinned `testcontainers/sshd:1.3.0` helper.
+Docker/Maven download these on first use; no host browser/npm install is needed.
+Selenium uses real Spring HTTP services and PostgreSQL 17.12; paid providers are
+never called. The full prepared path delegates to the production DEMO adapters;
+edge cases use explicit test providers, never frontend backend mocks.
+
+Browser screenshots are written under `target/ui-screenshots`; Surefire results
+are under `target/surefire-reports`. The suite covers full DEMO, lost committed
+responses with same-key/body replay, exact kopecks and values beyond Number's safe
+precision, fifth-answer failure/retry, historical materials, conflicts retaining
+input, all verdicts, fieldErrors, HTML-like text, storage failure and narrow layout.
+Manual visual inspection is reported separately from automated screenshots/tests.
+
+UI code is served from `src/main/resources/static`, with separate API/exact JSON,
+concrete command recovery, drafts, entrepreneur, manager and rendering modules.
+Runtime dependency lossless-json 4.3.3 is vendored with its MIT license/hash. It
+requires no installation. A mode-only read controller is the sole new endpoint.
+
+For TASK-019 local review, an external `handoff.md` and `verification-report.md`
+identify exact base/head and tested tree. Antigravity reads Git directly. Do not
+start the reviewer, merge or push before independent review/acceptance. The older
+review export commands below remain available for other tasks.
+
 ## Requirements
 
 - Git and PowerShell 7.4 or newer.

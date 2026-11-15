@@ -1,0 +1,329 @@
+package com.nurlan.loanassistant;
+
+import com.fasterxml.jackson.databind.*;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.nurlan.loanassistant.ai.*;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.*;
+import java.nio.file.*;
+import java.time.Duration;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.openqa.selenium.*;
+import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.remote.RemoteWebDriver;
+import org.openqa.selenium.support.ui.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.*;
+import org.springframework.test.context.bean.override.mockito.*;
+import org.testcontainers.Testcontainers;
+import org.testcontainers.containers.BrowserWebDriverContainer;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.*;
+import org.testcontainers.utility.DockerImageName;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+/** Explicit -Pui-e2e suite: real HTTP, Spring services, PostgreSQL and Docker Chrome. */
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties="loan.ai.mode=DEMO")
+@org.testcontainers.junit.jupiter.Testcontainers
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+class UiBrowserE2ETest {
+    static final String BROWSER_IMAGE="selenium/standalone-chrome:4.27.0-20241204";
+    static final ObjectMapper JSON=new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+    @Container static final PostgreSQLContainer<?> DB=new PostgreSQLContainer<>("postgres:17.12");
+    @DynamicPropertySource static void database(DynamicPropertyRegistry p) {
+        // PER_CLASS Spring injection precedes the JUnit container beforeAll callback.
+        DB.start();
+        p.add("spring.datasource.url",DB::getJdbcUrl);p.add("spring.datasource.username",DB::getUsername);p.add("spring.datasource.password",DB::getPassword);
+    }
+    @LocalServerPort int port;
+    @Autowired JdbcTemplate jdbc;
+    @MockitoBean FactDialogueAdapter dialogue;
+    @MockitoBean MonthlyRevenueExtractor monthly;
+    @MockitoSpyBean AnalysisAdapter analysis;
+    BrowserWebDriverContainer<?> browser;
+    RemoteWebDriver driver;
+    WebDriverWait wait;
+    String origin;
+    String demoApp,demoReport,demoAttempt;
+
+    @BeforeAll void startBrowser() {
+        Testcontainers.exposeHostPorts(port);
+        var options=new ChromeOptions().addArguments("--headless=new","--no-sandbox","--disable-dev-shm-usage");
+        browser=new BrowserWebDriverContainer<>(DockerImageName.parse(BROWSER_IMAGE)).withCapabilities(options).withSharedMemorySize(2L*1024*1024*1024);
+        browser.start();
+        driver=new RemoteWebDriver(browser.getSeleniumAddress(),options);
+        driver.manage().timeouts().scriptTimeout(Duration.ofSeconds(45));
+        driver.manage().window().setSize(new Dimension(1360,1000));
+        wait=new WebDriverWait(driver,Duration.ofSeconds(30));
+        origin="http://host.testcontainers.internal:"+port;
+    }
+    @AfterAll void stopBrowser(){if(driver!=null)driver.quit();if(browser!=null)browser.stop();}
+    @BeforeEach void configure() {
+        reset(dialogue,monthly,analysis);
+        doAnswer(a->new DemoFactDialogueAdapter().process(a.getArgument(0))).when(dialogue).process(any());
+        driver.get(origin+"/");ready();
+        driver.executeScript("localStorage.clear();sessionStorage.clear()");
+        driver.navigate().refresh();ready();
+    }
+    @AfterEach void noPaidProvider(TestInfo info)throws Exception {
+        screenshot(info.getTestMethod().orElseThrow().getName());
+        verifyNoInteractions(monthly);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ai_extractions WHERE mode <> 'DEMO'",Integer.class)).isZero();
+    }
+    void screenshot(String name)throws Exception {
+        var dir=Path.of("target/ui-screenshots");Files.createDirectories(dir);
+        Files.writeString(dir.resolve(name+".txt"),driver.findElement(By.tagName("body")).getText());
+        Files.write(dir.resolve(name+".png"),driver.getScreenshotAs(OutputType.BYTES));
+    }
+    void ready(){wait.until(d->d.findElement(By.id("main")).getAttribute("aria-busy")==null && !d.findElements(By.cssSelector("#main h1")).isEmpty());}
+    WebElement find(String id){return wait.until(ExpectedConditions.visibilityOfElementLocated(By.id(id)));}
+    void type(String id,String value){var input=find(id);input.clear();input.sendKeys(value);}
+    void choose(String id,String value){new Select(find(id)).selectByValue(value);}
+    void click(String id){wait.until(ExpectedConditions.elementToBeClickable(By.id(id))).click();}
+    void changes(String id){var old=find(id);old.click();wait.until(ExpectedConditions.stalenessOf(old));ready();}
+    void bodyContains(String value){wait.until(d->d.findElement(By.tagName("body")).getText().contains(value));}
+    void go(String hash){driver.get(origin+"/"+hash);ready();}
+    String currentApp(){return driver.getCurrentUrl().split("/entrepreneur/")[1].split("[?#]")[0];}
+    JsonNode get(String path)throws Exception{return JSON.readTree(send("GET",path,null).body());}
+    HttpResponse<String> send(String method,String path,String body)throws Exception {
+        var request=HttpRequest.newBuilder(URI.create("http://localhost:"+port+path));
+        if(body!=null)request.header("Content-Type","application/json").header("Idempotency-Key",UUID.randomUUID().toString());
+        return HttpClient.newHttpClient().send(request.method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString());
+    }
+    ObjectNode applicationBody(String source){return FactAttemptHttpIntegrationTest.draft().put("requestedAmount",600000).put("termMonths",12).put("businessDescription",source);}
+    String createByHttp(String source)throws Exception{return JSON.readTree(send("POST","/api/applications",applicationBody(source).toString()).body()).path("id").asText();}
+    void createDemo(){click("fill-demo");changes("create-application");find("start-attempt");}
+    void start(){changes("start-attempt");changes("advance-attempt");}
+    void answer(String value){type("answer",value);changes("save-answer");}
+    String attemptId(){return new Select(find("attempt-select")).getFirstSelectedOption().getAttribute("value");}
+    String reportId(){return new Select(find("report-select")).getFirstSelectedOption().getAttribute("value");}
+    void editDetails(){driver.findElement(By.xpath("//summary[normalize-space()='Редактировать заявку']")).click();}
+
+    @Test @Order(1) void emptyManagerAndFullPreparedDemo()throws Exception {
+        go("#/manager");find("empty-reviews");
+        go("#/entrepreneur");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class)).isZero();
+        click("fill-demo");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class)).isZero();
+        changes("create-application");demoApp=currentApp();start();demoAttempt=attemptId();
+        bodyContains("Укажите источник погашения");
+        answer("  Источник: бизнес.  ");
+        assertThat(driver.findElements(By.id("confirm-facts"))).isEmpty();
+        bodyContains("Ответ уже сохранён");
+        changes("advance-attempt");
+        type("monthlyRevenue-value","1500000");type("operatingExpenses-value","1000000");
+        choose("existingObligationPayments-state","NONE");type("repaymentSource-value","Доход бизнеса");
+        assertThat(driver.findElement(By.id("existingObligationPayments-value")).isDisplayed()).isFalse();
+        driver.manage().window().setSize(new Dimension(390,844));
+        assertThat((Boolean)driver.executeScript("return document.documentElement.scrollWidth<=innerWidth")).isTrue();
+        assertThat(find("confirm-facts").isEnabled()).isTrue();screenshot("narrow-summary");
+        driver.manage().window().setSize(new Dimension(1360,1000));
+        screenshot("demo-editable-summary");changes("confirm-facts");
+        bodyContains("Неизменяемое подтверждение");
+        verify(analysis,never()).analyze(any());
+        changes("start-analysis");demoReport=reportId();
+        bodyContains("Рекомендуется к рассмотрению");bodyContains("55 008,00 RUB");
+        assertThat(driver.findElements(By.cssSelector("[aria-label='График платежей'] tbody tr"))).hasSize(12);
+        var stored=get("/api/applications/"+demoApp+"/analyses/"+demoReport);
+        assertThat(stored.path("status").asText()).isEqualTo("SUCCEEDED");
+        assertThat(stored.path("repaymentPlan").path("totalRepayment").decimalValue()).isEqualByComparingTo("660095.96");
+        String hash=driver.getCurrentUrl();driver.navigate().refresh();ready();assertThat(driver.getCurrentUrl()).isEqualTo(hash);
+        assertThat(attemptId()).isEqualTo(demoAttempt);assertThat(reportId()).isEqualTo(demoReport);
+        screenshot("demo-succeeded-analysis");
+        go("#/manager/"+demoApp+"/"+demoReport);
+        assertThat(find("close-review").isEnabled()).isFalse();
+        changes("take-review");bodyContains("В работе");
+        type("comment","Сведения и график рассмотрены. Учебное рассмотрение завершено.");changes("close-review");bodyContains("Рассмотрение закрыто");
+        assertThat(get("/api/manager/applications/"+demoApp+"/reviews/"+demoReport).path("actions")).hasSize(2);
+        assertThat(jdbc.queryForObject("SELECT original_answer FROM fact_answers WHERE application_id=?::uuid",String.class,demoApp)).isEqualTo("  Источник: бизнес.  ");
+        verify(analysis,times(1)).analyze(any());screenshot("demo-manager-closed");
+    }
+
+    @Test @Order(2) void lostRealCreateResponseRefreshAndExactExplicitReplay()throws Exception {
+        int before=jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class);
+        click("fill-demo");loseNext("/api/applications");click("create-application");
+        bodyContains("Повторить сохранённый запрос");
+        var snapshot=JSON.readTree((String)driver.executeScript("return localStorage.getItem('bla.commands.v1')")).get(0);
+        assertThat(snapshot.path("state").asText()).isEqualTo("pending");
+        String exact=snapshot.path("body").asText(),key=snapshot.path("key").asText();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class)).isEqualTo(before+1);
+        driver.navigate().refresh();ready();
+        assertThat(JSON.readTree((String)driver.executeScript("return localStorage.getItem('bla.commands.v1')")).get(0).path("body").asText()).isEqualTo(exact);
+        var repeat=driver.findElement(By.cssSelector("[data-replay='"+key+"']"));repeat.click();wait.until(d->d.getCurrentUrl().contains("/entrepreneur/"));ready();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class)).isEqualTo(before+1);
+        assertThat(JSON.readTree((String)driver.executeScript("return localStorage.getItem('bla.commands.v1')")).get(0).path("key").asText()).isEqualTo(key);
+        find("start-attempt");driver.navigate().refresh();ready();find("start-attempt");
+        go("#/entrepreneur");type("applicationId",getLastCreatedId());changes("open-application");find("start-attempt");
+    }
+    String getLastCreatedId(){return jdbc.queryForObject("SELECT id::text FROM application_drafts ORDER BY created_at DESC LIMIT 1",String.class);}
+    void loseNext(String path){driver.executeScript("const original=window.fetch;window.fetch=async(...args)=>{const response=await original(...args);if(args[0]===arguments[0]&&args[1]?.method==='POST'){window.fetch=original;throw new TypeError('Injected lost response after real server commit');}return response;}",path);}
+
+    @Test @Order(3) void precisionAndUnchangedCandidateNumbersSurviveConfirmation()throws Exception {
+        final String huge="9007199254740993.27";
+        final String source="Выручка "+huge+" рублей в месяц. Расходы 1.25 рублей в месяц. Платежи отсутствуют. Источник: бизнес.";
+        doAnswer(a->largePrepared(a.getArgument(0),huge)).when(dialogue).process(any());
+        click("fill-demo");type("requestedAmount","600000.27");type("businessDescription",source);changes("create-application");String id=currentApp();start();
+        assertThat(find("monthlyRevenue-value").getAttribute("value")).isEqualTo(huge);
+        type("operatingExpenses-value","1.25e0");
+        changes("confirm-facts");
+        String aid=attemptId();JsonNode attempt=get("/api/applications/"+id+"/fact-attempts/"+aid);
+        JsonNode c=get("/api/applications/"+id+"/fact-attempts/"+aid+"/confirmations/"+attempt.path("confirmationId").asText());
+        assertThat(c.path("facts").path("monthlyRevenue").path("value").decimalValue()).isEqualByComparingTo(huge);
+        assertThat(c.path("facts").path("monthlyRevenue").path("candidates")).hasSize(1);
+        assertThat(c.path("facts").path("operatingExpenses").path("candidates")).hasSize(1);
+        assertThat(c.path("facts").path("monthlyRevenue").path("candidates").get(0).path("submittedValue").decimalValue()).isEqualByComparingTo(huge);
+        assertThat(get("/api/applications/"+id).path("requestedAmount").decimalValue()).isEqualByComparingTo("600000.27");
+        var journal=JSON.readTree((String)driver.executeScript("return localStorage.getItem('bla.commands.v1')"));
+        var body=JSON.readTree(journal.get(journal.size()-1).path("body").asText());
+        assertThat(body.path("facts").path("monthlyRevenue").path("value").isNumber()).isTrue();
+        assertThat(body.path("facts").path("monthlyRevenue").path("candidates").get(0).path("submittedValue").isNumber()).isTrue();
+    }
+    FactDialogueResult largePrepared(FactDialogueInput input,String amount) throws Exception {
+        var wire=JSON.createObjectNode().put("capacityExceeded",false);var result=wire.putObject("result").put("sufficient",true).putNull("question");var facts=result.putObject("facts");
+        for(String name:List.of("monthlyRevenue","operatingExpenses","existingObligationPayments","repaymentSource")) {
+            var f=facts.putObject(name).put("state","UNKNOWN").putNull("value").putNull("conflictDescription");if(!name.equals("repaymentSource"))f.putNull("period");f.putArray("candidates");
+        }
+        var f=(ObjectNode)facts.get("monthlyRevenue");f.put("state","KNOWN").put("value",new BigDecimal(amount)).put("period","MONTH");
+        f.withArray("candidates").addObject().put("origin","SOURCE_TEXT").putNull("round").put("quote","Выручка "+amount+" рублей в месяц.").put("submittedValue",new BigDecimal(amount)).put("period","MONTH").put("attemptId",input.attemptId().toString()).put("dataVersion",input.dataVersion());
+        var expenses=(ObjectNode)facts.get("operatingExpenses");expenses.put("state","KNOWN").put("value",new BigDecimal("1.25")).put("period","MONTH");
+        expenses.withArray("candidates").addObject().put("origin","SOURCE_TEXT").putNull("round").put("quote","Расходы 1.25 рублей в месяц.").put("submittedValue",new BigDecimal("1.25")).put("period","MONTH").put("attemptId",input.attemptId().toString()).put("dataVersion",input.dataVersion());
+        var obligations=(ObjectNode)facts.get("existingObligationPayments");obligations.put("state","NONE");
+        obligations.withArray("candidates").addObject().put("origin","SOURCE_TEXT").putNull("round").put("quote","Платежи отсутствуют.").putNull("submittedValue").putNull("period").put("attemptId",input.attemptId().toString()).put("dataVersion",input.dataVersion());
+        var repayment=(ObjectNode)facts.get("repaymentSource");repayment.put("state","KNOWN").put("value","бизнес");
+        repayment.withArray("candidates").addObject().put("origin","SOURCE_TEXT").putNull("round").put("quote","Источник: бизнес.").put("submittedValue","бизнес").putNull("period").put("attemptId",input.attemptId().toString()).put("dataVersion",input.dataVersion());
+        return new FactDialogueResult(JSON.treeToValue(result,FactModelResult.class),new ExtractionMetadata(null,"v1","v1",Duration.ZERO,0,null,null));
+    }
+
+    @Test @Order(4) void fifthAnswerFailureCannotConfirmOrPublishSixthQuestion()throws Exception {
+        String id=createByHttp(DemoFactDialogueAdapter.FIVE);go("#/entrepreneur/"+id);start();
+        for(int round=1;round<=5;round++){
+            answer(round==5?DemoFactDialogueAdapter.FIFTH:"Не знаю.");
+            assertThat(driver.findElements(By.id("confirm-facts"))).isEmpty();
+            if(round==5){doThrow(new IllegalStateException("Explicit test provider failure")).when(dialogue).process(any());changes("advance-attempt");bodyContains("Техническая ошибка");assertThat(driver.findElements(By.id("confirm-facts"))).isEmpty();
+                doAnswer(a->new DemoFactDialogueAdapter().process(a.getArgument(0))).when(dialogue).process(any());
+            }
+            changes("advance-attempt");
+        }
+        find("confirm-facts");choose("monthlyRevenue-state","CONFLICT");type("monthlyRevenue-conflict","Сохраняю противоречие исходного текста и пятого ответа.");changes("confirm-facts");
+        var a=get("/api/applications/"+id+"/fact-attempts/"+attemptId());
+        assertThat(a.path("dialogue")).hasSize(5);assertThat(a.path("processedRounds").asInt()).isEqualTo(5);
+        assertThat(a.path("completedRounds").asInt()).isEqualTo(5);assertThat(driver.findElements(By.id("save-answer"))).isEmpty();
+    }
+
+    @Test @Order(5) void failedAnalysisIsTechnicalAndAllVerdictsAreVisible()throws Exception {
+        createDemo();start();answer(DemoFactDialogueAdapter.ANSWER);changes("advance-attempt");changes("confirm-facts");changes("start-analysis");
+        assertThat(driver.findElement(By.cssSelector("[data-analysis-status]")).getAttribute("data-analysis-status")).isEqualTo("FAILED");
+        assertThat(driver.findElements(By.cssSelector("[data-verdict]"))).isEmpty();bodyContains("Техническая ошибка");
+        // Explicit test provider returns contract-valid saved reports through the real analysis service.
+        var original=AnalysisHttpIntegrationTest.report();
+        for(var verdict:AnalysisReport.Verdict.values()){
+            var stops=verdict==AnalysisReport.Verdict.NOT_RECOMMENDED?List.of(new AnalysisReport.StopFactor(AnalysisReport.StopKind.PERSONAL_CONSUMER_PURPOSE,"Учебная личная цель",List.of("/application/loanPurpose"))):List.<AnalysisReport.StopFactor>of();
+            var missing=verdict==AnalysisReport.Verdict.INSUFFICIENT_INFORMATION?List.of(new AnalysisReport.Finding("Тестовый пробел",List.of("/application/businessDescription"))):List.<AnalysisReport.Finding>of();
+            doReturn(new AnalysisResult(new AnalysisReport(verdict,original.summary(),original.rationale(),List.of(),List.of(),List.of(),missing,stops,original.limitations()),new ExtractionMetadata(null,"v1","v1",Duration.ZERO,0,null,null))).when(analysis).analyze(any());
+            String id=createByHttp(DemoFactDialogueAdapter.COMPLETE);go("#/entrepreneur/"+id);start();changes("confirm-facts");changes("start-analysis");
+            assertThat(driver.findElement(By.cssSelector("[data-verdict]")).getAttribute("data-verdict")).isEqualTo(verdict.name());
+            String op=reportId();go("#/manager/"+id+"/"+op);
+            assertThat(driver.findElement(By.cssSelector("[data-verdict]")).getAttribute("data-verdict")).isEqualTo(verdict.name());
+            go("#/manager?scope=all");assertThat(driver.findElements(By.cssSelector("[data-review='"+op+"']"))).hasSize(1);
+        }
+    }
+
+    @Test @Order(6) void historicalMaterialsAndDraftConflictKeepUserInput()throws Exception {
+        String id=createByHttp(DemoFactDialogueAdapter.COMPLETE);go("#/entrepreneur/"+id);editDetails();type("industry","Мой несохранённый ввод");
+        var update=applicationBody(DemoFactDialogueAdapter.COMPLETE).put("expectedDataVersion",1).put("industry","Внешнее изменение");
+        assertThat(send("PUT","/api/applications/"+id,update.toString()).statusCode()).isEqualTo(200);
+        click("save-application");bodyContains("Версия заявки изменилась");ready();editDetails();find("accept-current-version");
+        assertThat(find("industry").getAttribute("value")).isEqualTo("Мой несохранённый ввод");
+        click("accept-current-version");changes("save-application");
+        assertThat(get("/api/applications/"+id).path("dataVersion").asInt()).isEqualTo(3);
+        // No-op does not invent another version.
+        editDetails();changes("save-application");bodyContains("Изменений нет");
+        String path="/api/applications/"+demoApp;
+        ObjectNode current=(ObjectNode)get(path);ObjectNode newFields=JSON.createObjectNode().put("expectedDataVersion",current.path("dataVersion").asInt());
+        for(String name:List.of("businessName","industry","businessAgeMonths","requestedAmount","termMonths","loanPurpose","businessDescription"))newFields.set(name,current.get(name));
+        newFields.put("industry","Исторический отчёт");assertThat(send("PUT",path,newFields.toString()).statusCode()).isEqualTo(200);
+        go("#/manager/"+demoApp+"/"+demoReport);find("historical-review");
+        assertThat(driver.findElements(By.id("take-review"))).isEmpty();assertThat(driver.findElements(By.id("close-review"))).isEmpty();
+        assertThat(driver.findElements(By.cssSelector("[aria-label='График платежей'] tbody tr"))).hasSize(12);bodyContains("Источник: бизнес.");
+    }
+
+    @Test @Order(7) void managerConflictRetainsCommentAndReplayTakeDoesNotUndoClose()throws Exception {
+        doReturn(new AnalysisResult(AnalysisHttpIntegrationTest.report(),new ExtractionMetadata(null,"v1","v1",Duration.ZERO,0,null,null))).when(analysis).analyze(any());
+        String id=createByHttp(DemoFactDialogueAdapter.COMPLETE);go("#/entrepreneur/"+id);start();changes("confirm-facts");changes("start-analysis");String op=reportId();
+        go("#/manager/"+id+"/"+op);type("comment","Сохранить мой комментарий");
+        String base="/api/manager/applications/"+id+"/reviews/"+op;
+        assertThat(send("POST",base+"/take","{\"expectedDataVersion\":1,\"expectedReviewStatus\":\"NEW\",\"comment\":null}").statusCode()).isEqualTo(201);
+        click("take-review");bodyContains("Состояние рассмотрения изменилось");find("accept-review-status");
+        assertThat(find("comment").getAttribute("value")).isEqualTo("Сохранить мой комментарий");
+        click("accept-review-status");changes("close-review");bodyContains("Рассмотрение закрыто");
+        // A second review loses TAKE's response after commit, then closes externally before explicit replay.
+        go("#/entrepreneur/"+id);changes("start-attempt");changes("advance-attempt");changes("confirm-facts");changes("start-analysis");op=reportId();base="/api/manager/applications/"+id+"/reviews/"+op;
+        go("#/manager/"+id+"/"+op);loseNext(base+"/take");click("take-review");bodyContains("Повторить сохранённый запрос");
+        assertThat(send("POST",base+"/close","{\"expectedDataVersion\":1,\"expectedReviewStatus\":\"IN_PROGRESS\",\"comment\":\"Закрыто извне\"}").statusCode()).isEqualTo(201);
+        driver.navigate().refresh();ready();driver.findElement(By.cssSelector("[data-replay]")).click();bodyContains("Рассмотрение закрыто");
+        wait.until(d->d.findElements(By.cssSelector("[data-replay]")).isEmpty());
+        assertThat(get(base).path("reviewStatus").asText()).isEqualTo("CLOSED");assertThat(get(base).path("actions")).hasSize(2);
+    }
+
+    @Test @Order(8) void fieldErrorsHtmlTextStorageFailureAndNarrowScreen()throws Exception {
+        click("fill-demo");type("requestedAmount","1");click("create-application");bodyContains("Проверьте отмеченные поля");
+        assertThat(find("requestedAmount-error").getText()).isEqualTo("Проверьте значение, допустимые границы и связанные свидетельства.");assertThat(find("businessName").getAttribute("value")).isEqualTo("Учебная пекарня");
+        type("requestedAmount","600000.00");type("businessName","<img src=x onerror=alert(1)>");changes("create-application");
+        bodyContains("<img src=x onerror=alert(1)>");assertThat(driver.findElements(By.cssSelector("#main img"))).isEmpty();
+        driver.manage().window().setSize(new Dimension(390,844));
+        assertThat((Boolean)driver.executeScript("return document.documentElement.scrollWidth<=innerWidth")).isTrue();
+        find("start-attempt");screenshot("narrow-application");
+        go("#/entrepreneur");click("fill-demo");
+        int before=jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class);
+        driver.executeScript("Storage.prototype.setItem=function(){throw new DOMException('Injected quota failure','QuotaExceededError')}");
+        click("create-application");bodyContains("Запрос не отправлен");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class)).isEqualTo(before);
+        driver.manage().window().setSize(new Dimension(1360,1000));
+        driver.navigate().refresh();ready();type("applicationId","00000000-0000-0000-0000-000000000000");click("open-application");bodyContains("Заявка с этим ID не найдена.");
+    }
+
+    @Test @Order(9) void unknownModeBlocksAiAndDelayedGetCannotReplaceAnotherRoute()throws Exception {
+        driver.executeScript("const original=fetch;window.fetch=(url,init)=>url==='/api/ui/config'?Promise.reject(new TypeError('config unavailable')):original(url,init);import('/js/app.js?config-check')");
+        bodyContains("Режим неизвестен");
+        String id=createByHttp(DemoFactDialogueAdapter.COMPLETE);go("#/entrepreneur/"+id);changes("start-attempt");
+        assertThat(find("advance-attempt").isEnabled()).isFalse();
+        driver.navigate().refresh();ready();
+        String other=createByHttp(DemoFactDialogueAdapter.INCOMPLETE);
+        driver.executeScript("const original=fetch;window.fetch=async(url,init)=>{const r=await original(url,init);if(url===arguments[0])await new Promise(resolve=>setTimeout(resolve,600));return r;}","/api/applications/"+id);
+        driver.executeScript("location.hash=arguments[0]","#/entrepreneur/"+id);
+        driver.executeScript("location.hash=arguments[0]","#/entrepreneur/"+other);
+        wait.until(d->d.getCurrentUrl().contains(other));ready();
+        new WebDriverWait(driver,Duration.ofSeconds(3)).until(d->d.findElement(By.id("main")).getText().contains(other));
+        Thread.sleep(800);
+        assertThat(driver.getCurrentUrl()).contains(other);assertThat(driver.findElement(By.id("main")).getText()).contains(other);
+    }
+
+    @Test @Order(10) void runningReplayKeepsOperationLinkWithoutAutomaticPostRetries()throws Exception {
+        var entered=new java.util.concurrent.CountDownLatch(1);var release=new java.util.concurrent.CountDownLatch(1);
+        doAnswer(a->{entered.countDown();assertThat(release.await(20,java.util.concurrent.TimeUnit.SECONDS)).isTrue();return new DemoFactDialogueAdapter().process(a.getArgument(0));}).when(dialogue).process(any());
+        String id=createByHttp(DemoFactDialogueAdapter.COMPLETE);go("#/entrepreneur/"+id);changes("start-attempt");String aid=attemptId();
+        try {
+            click("advance-attempt");assertThat(entered.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            driver.navigate().refresh();ready();
+            driver.findElement(By.cssSelector("[data-replay]")).click();
+            wait.until(d->((String)driver.executeScript("return localStorage.getItem('bla.commands.v1')")).contains("\"state\":\"running\""));
+            var journal=JSON.readTree((String)driver.executeScript("return localStorage.getItem('bla.commands.v1')"));
+            JsonNode running=null;for(var c:journal)if(c.path("state").asText().equals("running"))running=c;
+            assertThat(running).isNotNull();assertThat(running.path("location").asText()).isEqualTo("/api/applications/"+id+"/fact-attempts/"+aid);
+            assertThat(running.path("operationId").asText()).isNotBlank();verify(dialogue,times(1)).process(any());
+            release.countDown();
+            find("confirm-facts");
+            assertThat(get("/api/applications/"+id+"/fact-attempts/"+aid).path("operations")).hasSize(1);
+            wait.until(d->d.findElements(By.cssSelector("[data-replay]")).isEmpty());
+            verify(dialogue,times(1)).process(any());
+        } finally {release.countDown();}
+    }
+}

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Учебное предварительное рассмотрение заявки бизнеса">
+  <title>Бизнес · кредитный помощник</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/vendor/lossless-json-4.3.3.js" defer></script>
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">К содержимому</a>
+  <header>
+    <div class="brand"><a href="#/entrepreneur">Бизнес<span> / кредитный помощник</span></a><strong id="mode">Режим уточняется</strong></div>
+    <nav aria-label="Учебная роль"><a id="entrepreneur-role" href="#/entrepreneur">Предприниматель</a><a id="manager-role" href="#/manager">Менеджер</a></nav>
+    <p class="muted">Переключатель роли учебный. Предварительное рассмотрение вымышленных заявок — не решение банка.</p>
+    <p id="mode-description" role="status">Загружаем режим сервера…</p>
+  </header>
+  <div id="recovery" class="container" aria-label="Восстановление команд"></div>
+  <div id="notice" class="container" role="status" aria-live="polite"></div>
+  <main id="main" class="container" tabindex="-1"><p>Загрузка…</p></main>
+  <footer class="container muted">Сведения, подтверждения и отчёты сохраняет сервер. История ID и запросы для повтора хранятся только в этом браузере.</footer>
+</body>
+</html>

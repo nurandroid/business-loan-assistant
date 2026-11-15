@@ -1,5 +1,43 @@
 # Business Loan Assistant
 
+## Web interface (TASK-019)
+
+Run `docker compose up --build -d`, then open [http://localhost:8080](http://localhost:8080).
+Spring Boot serves both the Russian HTML/vanilla JavaScript interface and the REST
+API on the same origin. No Node/npm, browser extension, separate UI server or CDN
+is required. See the exact [DEMO walkthrough](docs/demo-web.md).
+
+As entrepreneur, fill the seven fields (or use **Подставить учебный пример**), create
+the draft, start an attempt and explicitly process it. Save an answer, then process
+it separately. Review the editable facts, explicitly confirm, then separately request
+the recommendation. Saved reports include immutable terms and the complete schedule.
+Switch to **Менеджер**, open the analysis, take it and close with a comment.
+The role switch and server demo actors are educational; there is no authentication
+or API protection. Manager closure is not a bank approval or refusal.
+
+The header reads `/api/ui/config`, sourced from server `loan.ai.mode`:
+DEMO uses prepared answers without OpenAI; REAL calls OpenAI only for explicit
+processing/analysis actions and consumes the application's budget. Refresh/open/read
+does not call AI. Unknown mode disables AI actions. The client cannot switch mode.
+
+PostgreSQL stores versions, dialogue, confirmations, analyses and manager history.
+**Заявки этого браузера** stores only known IDs locally, not the entire database.
+Browser storage also retains exact requests for explicit recovery after an uncertain
+network outcome; retry uses the same key/body. Form drafts use session storage.
+Use the same browser/origin to recover a request; clearing storage removes these
+local conveniences, but does not delete server records. No API keys enter storage.
+
+New dependencies: vendored MIT `lossless-json 4.3.3` is runtime JavaScript for exact
+JSON numbers ([source/hash/license](src/main/resources/static/vendor/README.md)).
+Selenium Java `4.27.0` and Testcontainers Selenium `1.21.4` are test scope only;
+Docker Chrome is pinned to `selenium/standalone-chrome:4.27.0-20241204`.
+No separate host installation is needed; Maven/Docker resolve test artifacts.
+
+Ordinary `tools/verify.ps1` runs backend/HTTP/OpenAPI checks without a browser.
+The separate required browser command is `./mvnw.cmd -B -Pui-e2e verify`
+(`./mvnw -B -Pui-e2e verify` on Linux). CI has separate `verify` and `ui-e2e` jobs.
+Both must pass before review; see [development](docs/development.md).
+
 ## TASK-018 manager review
 
 The manager API lists each successful analysis separately, reads its saved version,

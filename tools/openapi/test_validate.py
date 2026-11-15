@@ -66,6 +66,13 @@ class ValidatorRegressionTest(unittest.TestCase):
         result = self.run_cli(self.spec)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_ui_config_is_strict_and_has_only_actual_modes(self):
+        for body in ({}, {"aiMode": "demo"}, {"aiMode": "DEMO", "apiKey": "x"}, {"aiMode": None}):
+            sample = {"method": "get", "path": "/api/ui/config", "status": 200,
+                      "contentType": "application/json", "body": json.dumps(body)}
+            with self.subTest(body=body), self.assertRaises(ValidationError):
+                validate_sample(self.spec, sample)
+
     def test_json_and_yaml_numbers_keep_decimal_semantics(self):
         cases = (
             ("openapi.json", '{"multipleOf": 0.000001}', Decimal("0.000001")),

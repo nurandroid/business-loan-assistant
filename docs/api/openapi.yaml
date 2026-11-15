@@ -1,16 +1,28 @@
 openapi: 3.1.0
 info:
   title: Business Loan Assistant Application Draft API
-  version: 1.3.0
+  version: 1.4.0
   description: >-
     Draft creation/edit/read/history and monthly revenue extraction are implemented.
     Fact attempt create/list/get are implemented by TASK-012; TASK-015 implements advance and answers;
     TASK-016 implements immutable confirmations and summary corrections.
     TASK-017 SPEC-REVISION 2 implements credit analysis with immutable product terms and repayment plans.
     TASK-018 adds analysis-scoped manager review, immutable actions and exact replay.
+    TASK-019 adds a read-only server mode projection for the same-origin web interface.
 servers:
   - url: http://localhost:8080
 paths:
+  /api/ui/config:
+    get:
+      summary: Read the server-selected AI mode for the same-origin UI
+      description: Reads loan.ai.mode only. No provider call, recovery or database write. No secrets.
+      responses:
+        '200':
+          description: Actual server mode; the client cannot switch it
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UiConfig'}
+        '500': {$ref: '#/components/responses/InternalError'}
   /api/manager/reviews:
     get:
       summary: List one review per successful CREDIT_ANALYSIS across all verdicts
@@ -813,6 +825,12 @@ components:
         type: string
         format: uuid
   schemas:
+    UiConfig:
+      type: object
+      additionalProperties: false
+      required: [aiMode]
+      properties:
+        aiMode: {type: string, enum: [DEMO, REAL]}
     ReviewStatus:
       type: string
       enum: [NEW, IN_PROGRESS, CLOSED]

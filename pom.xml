@@ -19,9 +19,24 @@
 
     <properties>
         <java.version>21</java.version>
+        <selenium.version>4.27.0</selenium.version>
+        <testcontainers.version>1.21.4</testcontainers.version>
+        <ui.e2e.exclude>**/*E2ETest.java</ui.e2e.exclude>
     </properties>
 
     <dependencies>
+        <dependency>
+            <groupId>org.seleniumhq.selenium</groupId>
+            <artifactId>selenium-java</artifactId>
+            <version>${selenium.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>selenium</artifactId>
+            <version>${testcontainers.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.openai</groupId>
             <artifactId>openai-java</artifactId>
@@ -77,9 +92,30 @@
         <finalName>business-loan-assistant-0.0.1-SNAPSHOT</finalName>
         <plugins>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <excludes><exclude>${ui.e2e.exclude}</exclude></excludes>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
         </plugins>
     </build>
+    <profiles>
+        <profile>
+            <id>ui-e2e</id>
+            <properties><ui.e2e.exclude>**/NoSuchTest.java</ui.e2e.exclude></properties>
+            <build><plugins><plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <includes><include>**/*E2ETest.java</include></includes>
+                    <failIfNoTests>true</failIfNoTests>
+                </configuration>
+            </plugin></plugins></build>
+        </profile>
+    </profiles>
 </project>
