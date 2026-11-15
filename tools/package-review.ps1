@@ -173,11 +173,19 @@ function Test-SecretBytes([byte[]]$Bytes) {
             if ($end -ge 0) { return @{ End = $end + 2; Length = $end - $Start - 3 } }
             return $null
         }
+        # Backslash is literal in YAML/PowerShell single quotes, and also in
+        # PowerShell double quotes. Never discard a raw closing-quote boundary.
+        $rawEnd = $text.IndexOf([string]$quote, $Start + 1, [StringComparison]::Ordinal)
+        if ($rawEnd -lt 0) { return $null }
+        $raw = @{ End = $rawEnd; Length = $rawEnd - $Start - 1 }
+        if ($raw.Length -ge 20) { return $raw }
+        # Format is unspecified: an escaped-quote interpretation may additionally
+        # detect a longer value, but must never erase the raw closing boundary.
         for ($i = $Start + 1; $i -lt $text.Length; $i++) {
             if ($text[$i] -eq '\') { $i++; continue }
             if ($text[$i] -eq $quote) { return @{ End = $i; Length = $i - $Start - 1 } }
         }
-        return $null
+        return $raw
     }
 
     function Test-ConcatenatedLiteral([int]$Start) {

@@ -31,3 +31,23 @@ covered all three affected sources before changing detection. The correction and
 its PowerShell regressions are included in this task's diff and review package;
 no rule is disabled and no file/getter exemption is used. The same checks run in
 tools/verify.ps1 and CI, including multiline and neighboring credential literals.
+
+## FIX-1 — conservative quoted-credential boundaries
+
+Independent review of `65d2f6c42e769c39f055ab50eaa64c8fa2360618` requested changes
+only to the exporter: unconditional backslash escaping discarded closing quotes
+in YAML/PowerShell credential values. New regressions first reproduced seven
+failures on that detector. The fix retains a raw closing-quote boundary; an
+escaped interpretation may additionally detect a longer value without discarding
+the raw candidate or assuming one format's escape rules. Java property-name
+concatenation handling and all secret rules remain active, with no file/getter
+exemptions or universal language parser.
+
+`tools/test-package-review-secrets.ps1` now verifies 63 detector cases and 14
+packaging assertions against the actual exporter in an isolated temporary Git
+repository. These include old-only/new-only/neighbor credential rejection,
+old-side exclusion from both diff and sources, and complete Java-source export.
+Only synthetic fixture values are used. No Java, API, database or application
+test behavior changes. The full 170-test Maven/Docker/OpenAPI evidence belongs
+to the preceding implementation HEAD; FIX-1 uses targeted checks and fresh review
+packaging. The external FIX-1 verification report records the new exact SHA.

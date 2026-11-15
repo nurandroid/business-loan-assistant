@@ -31,6 +31,10 @@ source concatenations, without printing fixture credential values. Rule 5 treats
 the closing quote of an empty property-name literal followed by concatenation as
 source syntax; it still checks literal segments and later assignments. There are
 no filename, test-file or password-getter exemptions. Other secret rules remain active.
+Quoted credential detection conservatively retains raw closing quotes: a trailing
+backslash must not hide YAML/PowerShell values. The same test script also exercises
+the real exporter on synthetic old/new Git sides in an isolated temporary repository,
+including rejection when only the old side contains a credential-like value.
 
 For troubleshooting one stage, the underlying commands are:
 
