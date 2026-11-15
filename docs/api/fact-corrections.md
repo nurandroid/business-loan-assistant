@@ -57,6 +57,15 @@ its audit ownership stays with the ancestor. A pure audit rebuild returns
 NO_FACT_CHANGES without a successor/key or loss of material eligibility. Actual
 source/answer evidence changes still count, even when the selected value is equal.
 
+For an exactly unchanged KNOWN text value, selected immutable evidence already
+accepted in the base is retained. Primary confirmation may have accepted that
+evidence using case/whitespace-insensitive support (for example source `business`
+with confirmed value `BUSINESS`). Omitting USER_EDIT must not make the stricter
+correction filter discard the selected source and invent a change. This narrow
+inheritance rule runs after immutable reference validation and does not normalize
+fact values. Changed text values/states still use strict correction filtering;
+explicitly deselected sources stay removed, and forged references remain invalid.
+
 A changed fact receives one new server USER_EDIT, plus at most 16 selected
 supporting SOURCE_TEXT/USER_ANSWER candidates. Older edits and rejected evidence
 remain reachable through immutable ancestors; repeated corrections do not grow

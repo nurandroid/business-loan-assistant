@@ -12,6 +12,55 @@ class FactCorrectionValidatorTest {
     final FactConfirmationValidator validator=new FactConfirmationValidator();
     final FactConfirmationValidatorTest fixture=new FactConfirmationValidatorTest();
     ObjectNode request(JsonNode facts){return fixture.json.createObjectNode().put("expectedDataVersion",1).set("facts",facts.deepCopy());}
+    ObjectNode primaryTextBase(String source,String confirmed) {
+        var r=fixture.request();var f=(ObjectNode)r.path("facts").path("repaymentSource");f.put("state","KNOWN").put("value",source);
+        f.withArray("candidates").add(fixture.candidate(1,"source").put("submittedValue",source).putNull("period"));
+        var proposal=r.path("facts").deepCopy();f.put("value",confirmed);
+        var base=validator.reconcile(validator.parse(r),proposal,fixture.attempt).facts();
+        assertThat(base.path("repaymentSource").path("candidates")).hasSize(2);return base;
+    }
+    ObjectNode omitTextAudit(JsonNode base) {
+        var r=request(base);var f=(ObjectNode)r.path("facts").path("repaymentSource");
+        var refs=fixture.json.createArrayNode();for(JsonNode c:f.path("candidates"))if(!c.path("origin").asText().equals("USER_EDIT"))refs.add(c.deepCopy());
+        f.set("candidates",refs);return r;
+    }
+    void inheritedTextNoOp(String source,String confirmed) {
+        var base=primaryTextBase(source,confirmed);var result=validator.correct(validator.parseCorrection(omitTextAudit(base)),base,fixture.attempt);
+        assertThat(result.facts()).isEqualTo(base);assertThat(result.changed()).isEmpty();
+    }
+    @Test void omittedTextAuditPreservesAcceptedCaseDifferentSource(){inheritedTextNoOp("business","BUSINESS");}
+    @Test void omittedTextAuditPreservesAcceptedWhitespaceDifferentSource(){inheritedTextNoOp(" business ","BUSINESS");inheritedTextNoOp("business"," BUSINESS ");}
+    @Test void mixedCorrectionCopiesInheritedTextEvidenceAndAudit() {
+        for(String source:List.of("business"," business ")) {
+            var base=primaryTextBase(source,"BUSINESS");var r=omitTextAudit(base);
+            ((ObjectNode)r.path("facts").path("operatingExpenses")).put("state","KNOWN").put("value",10).put("period","MONTH");
+            var result=validator.correct(validator.parseCorrection(r),base,fixture.attempt);
+            assertThat(result.changed()).containsExactly("operatingExpenses");assertThat(result.facts().get("repaymentSource")).isEqualTo(base.get("repaymentSource"));
+        }
+    }
+    @Test void inheritedTextCompatibilityDoesNotHideRemovalOrChangeStringMeaning() {
+        var base=primaryTextBase("business","BUSINESS");var removed=omitTextAudit(base);((ObjectNode)removed.path("facts").path("repaymentSource")).putArray("candidates");
+        var result=validator.correct(validator.parseCorrection(removed),base,fixture.attempt);assertThat(result.changed()).containsExactly("repaymentSource");assertThat(result.facts().path("repaymentSource").path("candidates")).hasSize(1);
+        for(String value:List.of("business"," BUSINESS","BUSINESS ","other")) {
+            var r=omitTextAudit(base);((ObjectNode)r.path("facts").path("repaymentSource")).put("value",value);
+            result=validator.correct(validator.parseCorrection(r),base,fixture.attempt);
+            assertThat(result.changed()).containsExactly("repaymentSource");assertThat(result.facts().path("repaymentSource").path("value").asText()).isEqualTo(value);
+            assertThat(result.facts().path("repaymentSource").path("candidates")).hasSize(value.equals("business")?2:1);
+        }
+        for(String state:List.of("UNKNOWN","NONE")) {
+            var r=omitTextAudit(base);((ObjectNode)r.path("facts").path("repaymentSource")).put("state",state).putNull("value");
+            assertThat(validator.correct(validator.parseCorrection(r),base,fixture.attempt).changed()).containsExactly("repaymentSource");
+        }
+    }
+    @Test void compatibilityRequiresKnownUnchangedValueAndExactImmutableReference() {
+        var base=primaryTextBase("business","BUSINESS");var forged=omitTextAudit(base);
+        ((ObjectNode)forged.path("facts").path("repaymentSource").path("candidates").get(0)).put("submittedValue","BUSINESS");
+        assertThatThrownBy(()->validator.correct(validator.parseCorrection(forged),base,fixture.attempt)).isInstanceOf(ApiException.class);
+        var unknown=fixture.request();((ObjectNode)unknown.path("facts").path("repaymentSource")).withArray("candidates").add(base.path("repaymentSource").path("candidates").get(0));
+        var r=unknown.deepCopy();((ObjectNode)r.path("facts").path("repaymentSource")).put("state","KNOWN").put("value","BUSINESS");
+        var result=validator.correct(validator.parseCorrection(r),unknown.path("facts"),fixture.attempt);
+        assertThat(result.changed()).containsExactly("repaymentSource");assertThat(result.facts().path("repaymentSource").path("candidates")).hasSize(1);
+    }
     ObjectNode auditBase(boolean source,String amount) {
         var base=(ObjectNode)fixture.request().path("facts");var f=(ObjectNode)base.path("monthlyRevenue");
         f.put("state","KNOWN").put("value",new BigDecimal(amount)).put("period","MONTH");

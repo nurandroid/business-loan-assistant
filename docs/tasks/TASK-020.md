@@ -5,6 +5,23 @@ are pending. Not merged, pushed, published, accepted or closed by this task.
 
 Base: `6299abd45f68493918e70c6d81abffbbb149604d`.
 
+## FIX-2 — preserve accepted inherited text evidence
+
+Fix base: `fc6d191071614cfedc66411d0c835ab50dbdef60` (preserved).
+N1 came from applying strict support filtering to evidence already accepted by
+primary confirmation's case/whitespace support rule. For an exactly unchanged
+KNOWN text value, correction retains the selected immutable base evidence after
+reference validation. FIX-1's final canonical comparison then copies an equivalent
+base fact without a new node/key/audit ownership. Text values are not trimmed or
+case-folded; changed values/states still use strict filtering, and explicit source
+removal and forged references remain distinguishable.
+
+Unit and real HTTP/PostgreSQL RED/GREEN cases cover `business` / `BUSINESS` and
+accepted whitespace differences, no-op/key reuse/eligibility/response bytes,
+mixed corrections and source-removal/value-change/provenance controls. No schema,
+migration, UI, product, F2 or future-task work is included. Exact executed results
+and tested tree/commit belong to the separate external FIX-2 review report.
+
 ## FIX-1 — material no-op and SQL evidence
 
 Fix base: `6c99cab0353ec8eb4c56b5c4c03c242abc7d2b9c` (preserved).

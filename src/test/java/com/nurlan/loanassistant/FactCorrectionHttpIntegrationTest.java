@@ -35,6 +35,56 @@ class FactCorrectionHttpIntegrationTest extends AnalysisHttpIntegrationTest {
     String path(Confirmed c){return c.attempt()+"/confirmations/"+c.confirmation()+"/corrections";}
     UUID uuid(String p){return UUID.fromString(p.substring(p.lastIndexOf('/')+1));}
     String review(Confirmed c,JsonNode analysis){return "/api/manager/applications/"+uuid(c.app())+"/reviews/"+analysis.path("operationId").asText();}
+    Confirmed inheritedTextBase(String source)throws Exception {
+        doAnswer(a->{
+            var original=new DemoFactDialogueAdapter().process(a.getArgument(0));ObjectNode model=exact.valueToTree(original.result());
+            ObjectNode text=(ObjectNode)model.path("facts").path("repaymentSource");text.put("value",source);
+            ((ObjectNode)text.path("candidates").get(0)).put("submittedValue",source);
+            return new FactDialogueResult(exact.treeToValue(model,FactModelResult.class),original.metadata());
+        }).when(dialogue).process(any());
+        var created=send("POST","/api/applications",FactAttemptHttpIntegrationTest.draft().put("requestedAmount",600000).put("termMonths",12).put("businessDescription",DemoFactDialogueAdapter.COMPLETE).toString(),key());assertThat(created.statusCode()).isEqualTo(201);
+        String app=created.headers().firstValue("location").orElseThrow(),p=send("POST",app+"/fact-attempts","{\"dataVersion\":1}",key()).headers().firstValue("location").orElseThrow();
+        var summary=send("POST",p+"/advance","{\"expectedDataVersion\":1}",key());assertThat(summary.statusCode()).as(summary.body()).isEqualTo(201);
+        ObjectNode facts=body(summary).path("facts").deepCopy();((ObjectNode)facts.path("repaymentSource")).put("value","BUSINESS");
+        var root=send("POST",p+"/confirmations",JSON.createObjectNode().put("expectedDataVersion",1).set("facts",facts).toString(),key());assertThat(root.statusCode()).as(root.body()).isEqualTo(201);
+        assertThat(body(root).path("facts").path("repaymentSource").path("candidates")).hasSize(2);
+        return new Confirmed(app,body(root).path("confirmationId").asText(),p);
+    }
+    ObjectNode omitInheritedTextAudit(JsonNode base) {
+        ObjectNode facts=base.path("facts").deepCopy(),text=(ObjectNode)facts.path("repaymentSource");var refs=exact.createArrayNode();
+        for(JsonNode c:text.path("candidates"))if(!c.path("origin").asText().equals("USER_EDIT"))refs.add(c.deepCopy());
+        text.set("candidates",refs);return JSON.createObjectNode().put("expectedDataVersion",1).set("facts",facts);
+    }
+    void inheritedTextNoOpAndMixedCorrection(String source)throws Exception {
+        var c=inheritedTextBase(source);String location=c.attempt()+"/confirmations/"+c.confirmation();var before=send("GET",location,null,null);var base=body(before);
+        UUID root=UUID.fromString(c.confirmation());var stored=jdbc.queryForMap("SELECT facts::text,actor,confirmed_at,changed_facts::text,response_body FROM fact_confirmations WHERE confirmation_id=?",root);
+        String analysisKey=key();var analysis=send("POST",c.app()+"/analyses",request(c),analysisKey);assertThat(analysis.statusCode()).isEqualTo(201);
+        String manager=review(c,body(analysis));var eligibility=body(send("GET",manager,null,null)).path("eligibility");assertThat(eligibility.path("takeAvailable").asBoolean()).isTrue();
+        var q=omitInheritedTextAudit(base);String k=key();code(send("POST",path(c),q.toString(),k),409,"NO_FACT_CHANGES");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM fact_confirmations WHERE supersedes_confirmation_id=?",Integer.class,root)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM fact_confirmations WHERE application_id=? AND idempotency_key=?",Integer.class,uuid(c.app()),UUID.fromString(k))).isZero();
+        assertThat(send("GET",location,null,null).body()).isEqualTo(before.body());assertThat(body(send("GET",manager,null,null)).path("eligibility")).isEqualTo(eligibility);
+        assertThat(jdbc.queryForMap("SELECT facts::text,actor,confirmed_at,changed_facts::text,response_body FROM fact_confirmations WHERE confirmation_id=?",root)).isEqualTo(stored);
+        ((ObjectNode)q.path("facts").path("operatingExpenses")).put("value",600001);
+        var changed=send("POST",path(c),q.toString(),k);assertThat(changed.statusCode()).as(changed.body()).isEqualTo(201);UUID next=UUID.fromString(body(changed).path("confirmationId").asText());
+        assertThat(body(changed).path("facts").path("repaymentSource")).isEqualTo(base.path("facts").path("repaymentSource"));
+        assertThat(jdbc.queryForObject("SELECT changed_facts::text FROM fact_confirmations WHERE confirmation_id=?",String.class,next)).isEqualTo("[\"operatingExpenses\"]");
+        assertThat(jdbc.queryForMap("SELECT facts::text,actor,confirmed_at,changed_facts::text,response_body FROM fact_confirmations WHERE confirmation_id=?",root)).isEqualTo(stored);
+        assertThat(send("POST",path(c),q.toString(),k).body()).isEqualTo(changed.body());assertThat(send("POST",c.app()+"/analyses",request(c),analysisKey).body()).isEqualTo(analysis.body());
+        var forged=q.deepCopy();((ObjectNode)forged.path("facts").path("repaymentSource").path("candidates").get(0)).put("submittedValue","BUSINESS");
+        code(send("POST",path(c),forged.toString(),k),400,"VALIDATION_FAILED"); // immutable references checked before replay/live checks
+    }
+    @Test void inheritedCaseDifferentTextSourceIsHttpNoOpAndCopiedInMixedCorrection()throws Exception {inheritedTextNoOpAndMixedCorrection("business");}
+    @Test void inheritedWhitespaceDifferentTextSourceIsHttpNoOpAndCopiedInMixedCorrection()throws Exception {inheritedTextNoOpAndMixedCorrection(" business ");}
+    @Test void inheritedTextSourceRemovalAndExactValueChangeRemainRealCorrections()throws Exception {
+        for(boolean removeSource:List.of(true,false)) {
+            var c=inheritedTextBase("business");var base=body(send("GET",c.attempt()+"/confirmations/"+c.confirmation(),null,null));var q=omitInheritedTextAudit(base);
+            ObjectNode text=(ObjectNode)q.path("facts").path("repaymentSource");if(removeSource)text.putArray("candidates");else text.put("value"," BUSINESS ");
+            var r=send("POST",path(c),q.toString(),key());assertThat(r.statusCode()).as(r.body()).isEqualTo(201);var result=body(r).path("facts").path("repaymentSource");
+            assertThat(result.path("value").asText()).isEqualTo(removeSource?"BUSINESS":" BUSINESS ");assertThat(result.path("candidates")).hasSize(1);assertThat(result.path("candidates").get(0).path("origin").asText()).isEqualTo("USER_EDIT");
+            assertThat(jdbc.queryForObject("SELECT changed_facts::text FROM fact_confirmations WHERE confirmation_id=?",String.class,UUID.fromString(body(r).path("confirmationId").asText()))).isEqualTo("[\"repaymentSource\"]");
+        }
+    }
     Confirmed auditBase(boolean supportingSource)throws Exception {
         if(!supportingSource)return confirmed();
         // A genuine primary confirmation can retain one of two supporting source

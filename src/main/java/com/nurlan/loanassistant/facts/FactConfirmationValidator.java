@@ -109,11 +109,17 @@ public final class FactConfirmationValidator {
             if(normalize(f).equals(normalize(base.get(name)))) {
                 result.set(name,base.get(name).deepCopy());continue;
             }
+            // References were verified against base above. For the exact same
+            // KNOWN text value, retain selected evidence already accepted there
+            // by primary confirmation (including its case/whitespace support).
+            // A changed value/state still uses strict correction filtering.
+            boolean inheritedText=text&&state.equals("KNOWN")&&state.equals(base.path(name).path("state").asText())
+                &&f.get("value").equals(base.path(name).get("value"));
             ArrayNode evidence=JSON.createArrayNode();
             for(JsonNode c:f.path("candidates")) {
                 boolean support=state.equals("KNOWN")?normalize(f.get("value")).equals(normalize(c.get("submittedValue")))&&(text||f.get("period").equals(c.get("period"))):
                     !state.equals("NONE")||(c.get("submittedValue").isNull()&&c.get("period").isNull());
-                if(support)evidence.add(c.deepCopy());
+                if(inheritedText||support)evidence.add(c.deepCopy());
             }
             f.set("candidates",evidence);
             if(normalize(f).equals(normalize(base.get(name)))) {
