@@ -43,7 +43,7 @@ the raw candidate or assuming one format's escape rules. Java property-name
 concatenation handling and all secret rules remain active, with no file/getter
 exemptions or universal language parser.
 
-`tools/test-package-review-secrets.ps1` now verifies 63 detector cases and 14
+FIX-1 verified 63 detector cases and 14
 packaging assertions against the actual exporter in an isolated temporary Git
 repository. These include old-only/new-only/neighbor credential rejection,
 old-side exclusion from both diff and sources, and complete Java-source export.
@@ -51,3 +51,24 @@ Only synthetic fixture values are used. No Java, API, database or application
 test behavior changes. The full 170-test Maven/Docker/OpenAPI evidence belongs
 to the preceding implementation HEAD; FIX-1 uses targeted checks and fresh review
 packaging. The external FIX-1 verification report records the new exact SHA.
+
+## FIX-2 — separate credential detection from Java traversal
+
+Independent review of `cf20545508e809ba99768d646e07e372fdae84dd` found that a
+long raw quote candidate could terminate traversal inside an escaped Java getter
+argument and hide the following credential-like literal. Regressions were added
+first: eight detector assertions and twelve real-exporter assertions failed.
+
+`Get-JavaLiteral` now supplies the traversal end using quote/backslash structure,
+without any credential-length cutoff. `Test-CredentialLiteral` separately tests
+raw and escaped candidates conservatively. This retains FIX-1 YAML/PowerShell
+trailing-backslash detection and the original Java false-positive correction.
+No universal parser, disabled rule or blanket exemption is introduced.
+
+The full secret-filter script now passes 99 detector checks and 31 packaging
+assertions: the exact reproduction, threshold-adjacent argument lengths, odd/even
+backslashes, embedded quotes, multiple string arguments, old-only/new-only exports
+with required context, and omission of values from policy-filtered diff/sources.
+Refused exports leave no published or partial output. Only synthetic values are
+used. Scope remains the packaging tool, its tests and necessary documentation;
+Java/API/DB/manager behavior is unchanged. No full Maven/Docker rerun is required.

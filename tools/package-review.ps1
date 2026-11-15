@@ -165,7 +165,9 @@ function Test-SecretBytes([byte[]]$Bytes) {
     # Rule 5: inspect each assignment prefix separately. A full regex match can
     # swallow a neighboring assignment when a source-code closing quote is
     # mistaken for the opening quote of a multiline credential value.
-    function Get-QuotedLiteral([int]$Start) {
+    # Java-expression traversal needs an exact syntactic end, independently of
+    # whether any part of this literal looks like a credential.
+    function Get-JavaLiteral([int]$Start) {
         $quote = $text[$Start]
         $triple = [string]::new($quote, 3)
         if ($Start + 3 -le $text.Length -and $text.Substring($Start, 3) -ceq $triple) {
@@ -173,19 +175,21 @@ function Test-SecretBytes([byte[]]$Bytes) {
             if ($end -ge 0) { return @{ End = $end + 2; Length = $end - $Start - 3 } }
             return $null
         }
-        # Backslash is literal in YAML/PowerShell single quotes, and also in
-        # PowerShell double quotes. Never discard a raw closing-quote boundary.
-        $rawEnd = $text.IndexOf([string]$quote, $Start + 1, [StringComparison]::Ordinal)
-        if ($rawEnd -lt 0) { return $null }
-        $raw = @{ End = $rawEnd; Length = $rawEnd - $Start - 1 }
-        if ($raw.Length -ge 20) { return $raw }
-        # Format is unspecified: an escaped-quote interpretation may additionally
-        # detect a longer value, but must never erase the raw closing boundary.
         for ($i = $Start + 1; $i -lt $text.Length; $i++) {
             if ($text[$i] -eq '\') { $i++; continue }
             if ($text[$i] -eq $quote) { return @{ End = $i; Length = $i - $Start - 1 } }
         }
-        return $raw
+        return $null
+    }
+
+    function Test-CredentialLiteral([int]$Start) {
+        # A raw boundary covers YAML/PowerShell values with literal backslashes.
+        # An escaped interpretation may add detections, but neither candidate
+        # determines where Java-expression traversal resumes.
+        $rawEnd = $text.IndexOf([string]$text[$Start], $Start + 1, [StringComparison]::Ordinal)
+        if ($rawEnd -ge 0 -and $rawEnd - $Start - 1 -ge 20) { return $true }
+        $literal = Get-JavaLiteral $Start
+        return $null -ne $literal -and $literal.Length -ge 20
     }
 
     function Test-ConcatenatedLiteral([int]$Start) {
@@ -195,9 +199,9 @@ function Test-SecretBytes([byte[]]$Bytes) {
         for ($i = $Start; $i -lt $text.Length; $i++) {
             $c = $text[$i]
             if ($c -eq '"' -or $c -eq "'") {
-                $literal = Get-QuotedLiteral $i
+                if ($depth -eq 0 -and (Test-CredentialLiteral $i)) { return $true }
+                $literal = Get-JavaLiteral $i
                 if ($null -eq $literal) { return $false }
-                if ($depth -eq 0 -and $literal.Length -ge 20) { return $true }
                 $i = $literal.End
             } elseif ($c -eq '(') { $depth++
             } elseif ($c -eq ')') {
@@ -223,8 +227,7 @@ function Test-SecretBytes([byte[]]$Bytes) {
             if (Test-ConcatenatedLiteral ($at + 1)) { return $true }
             continue
         }
-        $literal = Get-QuotedLiteral $at
-        if ($null -ne $literal -and $literal.Length -ge 20) { return $true }
+        if (Test-CredentialLiteral $at) { return $true }
     }
     return $false
 }

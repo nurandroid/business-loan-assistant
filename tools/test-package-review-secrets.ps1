@@ -37,6 +37,26 @@ $name = 'pass' + 'word'
 $dq = [string][char]34
 $sq = [string][char]39
 $cli = $dq + '--spring.datasource.' + $name + '=' + $dq
+# FIX-2: a long escaped quote inside a getter argument must not change where
+# traversal resumes or hide the following top-level credential literal.
+$escapedArgument = $dq + ('a' * 25) + '\' + $dq + $dq
+$javaPrefix = $cli + "`n + getValue(" + $escapedArgument + ')'
+$javaReproduction = $javaPrefix + "`n + " + $dq + $dummy + $dq
+Assert-Detection 'FIX-2 exact escaped-argument reproduction' $javaReproduction $true
+Assert-Detection 'FIX-2 exact getter without credential' $javaPrefix $false
+foreach ($prefixLength in @(18,19,20,21)) {
+    foreach ($backslashes in @(1,2,3,4)) {
+        $argument = $dq + ('a' * $prefixLength) + ('\' * $backslashes) + $dq
+        if ($backslashes % 2 -eq 1) { $argument += 'inside' + $dq }
+        $expression = $cli + ' + getValue(' + $argument + ')'
+        $label = "FIX-2 prefix=$prefixLength backslashes=$backslashes"
+        Assert-Detection ($label + ' with credential') ($expression + ' + ' + $dq + $dummy + $dq) $true
+        Assert-Detection ($label + ' without credential') $expression $false
+    }
+}
+$multipleArguments = $cli + ' + getValue(' + $escapedArgument + ', ' + $dq + ('b' * 21) + $dq + ', ' + $dq + 'tail\' + $dq + 'inside' + $dq + ')'
+Assert-Detection 'FIX-2 multiple string arguments with credential' ($multipleArguments + ' + ' + $dq + $dummy + $dq) $true
+Assert-Detection 'FIX-2 multiple arguments without credential' $multipleArguments $false
 Assert-Detection 'ordinary single-quoted credential' ($name + ': ' + $sq + $dummy + $sq) $true
 Assert-Detection 'YAML single-quoted scalar ending in backslash' ($name + ': ' + $sq + $dummy + '\' + $sq) $true
 Assert-Detection 'PowerShell single-quoted assignment ending in backslash' ('$' + $name + ' = ' + $sq + $dummy + '\' + $sq) $true
@@ -77,11 +97,7 @@ Assert-Detection 'private key rule retained' ('-----BEGIN ' + 'PRIVATE KEY-----'
 Assert-Detection 'AWS rule retained' ('AK' + 'IA' + ('A' * 16)) $true
 Assert-Detection 'GitHub rule retained' ('gh' + 'p_' + ('x' * 24)) $true
 Assert-Detection 'API token rule retained' ('s' + 'k-' + ('x' * 28)) $true
-if ($script:failures.Count -gt 0) {
-    Write-Host "Secret-filter checks: $script:checks passed; $($script:failures.Count) failures. No credential values printed."
-    throw ('Secret-filter regressions failed: ' + ($script:failures -join '; '))
-}
-Write-Host "Secret-filter checks: $script:checks passed; 0 failures. No credential values printed."
+Write-Host "Secret-filter checks: $script:checks passed; $($script:failures.Count) failures. No credential values printed."
 
 # Exercise the real exporter on both Git sides, using only generated dummy data
 # in an isolated repository. No production credentials or global Git config.
@@ -89,8 +105,9 @@ $scratch = Join-Path ([IO.Path]::GetTempPath()) ('codex-review-secret-tests-' + 
 $fixtureRoot = Join-Path $scratch 'repo'
 $outputRoot = Join-Path $scratch 'output'
 $script:packageChecks = 0
+$script:packageFailures = [Collections.Generic.List[string]]::new()
 function Assert-Package([string]$Label, [bool]$Condition) {
-    if (-not $Condition) { throw "Packaging regression failed: $Label (no fixture content printed)." }
+    if (-not $Condition) { $script:packageFailures.Add($Label); return }
     $script:packageChecks++
 }
 function Invoke-CheckProcess([string]$Exe, [string[]]$Arguments) {
@@ -147,26 +164,35 @@ try {
     $secretNew = Save-Fixture ('$' + $name + ' = ' + $sq + $dummy + '\' + $sq)
     $neighbor = Save-Fixture ($cli + ' + DB.getPassword();' + "`n" + $name + ': ' + $sq + $dummy + '\' + $sq)
     $javaOnly = Save-Fixture ($cli + ' + DB.getPassword();' + "`n" + 'nextStatement();')
+    $javaEscaped = Save-Fixture $javaReproduction
 
     foreach ($case in @(
         @{ Base = $secretOld; Head = $clean; Label = 'old-only' },
         @{ Base = $clean; Head = $secretNew; Label = 'new-only' },
-        @{ Base = $clean; Head = $neighbor; Label = 'neighbor' })) {
+        @{ Base = $clean; Head = $neighbor; Label = 'neighbor' },
+        @{ Base = $javaEscaped; Head = $clean; Label = 'java-escaped-old-only' },
+        @{ Base = $clean; Head = $javaEscaped; Label = 'java-escaped-new-only' })) {
         $result = Export-Fixture $case.Base $case.Head $case.Label $true
         Assert-Package ($case.Label + ' context export refused') ($result.Code -ne 0)
         Assert-Package ($case.Label + ' no package published') (-not (Test-Path -LiteralPath $result.Path))
+        Assert-Package ($case.Label + ' no residual output or staging') (@(Get-ChildItem -LiteralPath $outputRoot -Force).Count -eq 0)
     }
     # Without required context, standard policy publishes an explicitly incomplete
-    # bundle. It must omit the old secret from BOTH diff and head-source payloads.
-    $excluded = Export-Fixture $secretOld $clean 'old-policy' $false
-    Assert-Package 'old-side policy command succeeds' ($excluded.Code -eq 0)
-    $text = [IO.File]::ReadAllText($excluded.Path)
-    $lineEnd = $text.IndexOf("`n"); $header = $text.Substring(0,$lineEnd)
-    $metadataHeader = $header.Substring($header.IndexOf('{')) | ConvertFrom-Json
-    $metadata = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($excluded.Path), $lineEnd+1, [int]$metadataHeader.bytes) | ConvertFrom-Json
-    Assert-Package 'old side prevents complete handoff' (-not $metadata.completeForChangedFiles -and $metadata.changes[0].excluded)
-    Assert-Package 'old value absent from all exported bytes' (-not $text.Contains($dummy))
-    Assert-Package 'excluded file has no head-source section' (-not $text.Contains('"kind":"head-source","path":"fixture.txt"'))
+    # bundle. Both Git sides must omit the value from diff and head-source payloads.
+    foreach ($case in @(
+        @{ Base = $secretOld; Head = $clean; Label = 'old-policy' },
+        @{ Base = $javaEscaped; Head = $clean; Label = 'java-old-policy' },
+        @{ Base = $clean; Head = $javaEscaped; Label = 'java-new-policy' })) {
+        $excluded = Export-Fixture $case.Base $case.Head $case.Label $false
+        Assert-Package ($case.Label + ' command succeeds') ($excluded.Code -eq 0)
+        $text = [IO.File]::ReadAllText($excluded.Path)
+        $lineEnd = $text.IndexOf("`n"); $header = $text.Substring(0,$lineEnd)
+        $metadataHeader = $header.Substring($header.IndexOf('{')) | ConvertFrom-Json
+        $metadata = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($excluded.Path), $lineEnd+1, [int]$metadataHeader.bytes) | ConvertFrom-Json
+        Assert-Package ($case.Label + ' prevents complete handoff') (-not $metadata.completeForChangedFiles -and $metadata.changes[0].excluded)
+        Assert-Package ($case.Label + ' value absent from all exported bytes') (-not $text.Contains($dummy))
+        Assert-Package ($case.Label + ' excluded file has no head-source section') (-not $text.Contains('"kind":"head-source","path":"fixture.txt"'))
+    }
 
     $allowed = Export-Fixture $clean $javaOnly 'java-allowed' $true
     Assert-Package 'Java source export succeeds' ($allowed.Code -eq 0)
@@ -174,7 +200,10 @@ try {
     Assert-Package 'Java source permits complete handoff' ($text.Contains('"completeForChangedFiles": true'))
     Assert-Package 'Java source is actually included' ($text.Contains('"kind":"head-source","path":"fixture.txt"'))
     Assert-Package 'no partial staging files left' (@(Get-ChildItem -LiteralPath $outputRoot -Force | Where-Object { $_.Name -like '.review-stage-*' -or $_.Name -like '*.partial' }).Count -eq 0)
-    Write-Host "Packaging checks: $script:packageChecks passed; 0 failures (old/new/neighbor refusal, old-side exclusion, Java export)."
+    Write-Host "Packaging checks: $script:packageChecks passed; $($script:packageFailures.Count) failures (old/new/neighbor refusal, exclusion, Java export)."
+    if ($script:failures.Count -gt 0 -or $script:packageFailures.Count -gt 0) {
+        throw ('Secret-filter regressions failed: ' + (($script:failures + $script:packageFailures) -join '; '))
+    }
 } finally {
     if (Test-Path -LiteralPath $scratch) {
         $resolved = (Resolve-Path -LiteralPath $scratch).ProviderPath

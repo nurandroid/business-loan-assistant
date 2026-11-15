@@ -35,6 +35,10 @@ Quoted credential detection conservatively retains raw closing quotes: a trailin
 backslash must not hide YAML/PowerShell values. The same test script also exercises
 the real exporter on synthetic old/new Git sides in an isolated temporary repository,
 including rejection when only the old side contains a credential-like value.
+Credential detection and Java-expression traversal are separate: conservative
+raw/escaped value candidates do not determine the traversal cursor. Java quote
+and backslash boundaries are checked independently of the credential-length
+threshold, including getter arguments before a neighboring literal.
 
 For troubleshooting one stage, the underlying commands are:
 
