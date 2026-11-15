@@ -7,7 +7,8 @@ import java.util.List;
 
 public record FactAttempt(UUID attemptId, UUID applicationId, int dataVersion, Instant createdAt,
         String state, int completedRounds, int processedRounds, List<DialogueEntry> dialogue,
-        BusinessFacts facts, List<OperationView> operations) {
+        BusinessFacts facts, List<OperationView> operations,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) UUID confirmationId) {
     public record Question(UUID questionId, int round, String text) {}
     public record DialogueEntry(Question question, UUID operationId, Answer answer) {}
     public record Answer(String text, Instant acceptedAt) {}

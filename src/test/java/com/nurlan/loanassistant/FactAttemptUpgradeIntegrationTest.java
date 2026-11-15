@@ -79,7 +79,7 @@ class FactAttemptUpgradeIntegrationTest {
         }
         try (var ctx = start()) {
             var jdbc = ctx.getBean(JdbcTemplate.class);
-            assertThat(jdbc.queryForObject("SELECT max(version::int) FROM flyway_schema_history", Integer.class)).isEqualTo(6);
+            assertThat(jdbc.queryForObject("SELECT max(version::int) FROM flyway_schema_history", Integer.class)).isEqualTo(7);
             assertThat(jdbc.queryForList("SELECT * FROM application_versions ORDER BY data_version")).isEqualTo(oldVersions);
             assertThat(jdbc.queryForList("SELECT * FROM ai_extractions").stream().map(row -> { var oldColumns = new java.util.HashMap<String,Object>(); for(var column : oldMonthly.getFirst().keySet()) oldColumns.put(column,row.get(column)); return oldColumns; }).toList()).isEqualTo(oldMonthly);
             assertThat(jdbc.queryForList("SELECT * FROM application_creation_keys")).isEqualTo(oldCreateKeys);
@@ -118,6 +118,26 @@ class FactAttemptUpgradeIntegrationTest {
         assertThat(b.statusCode()).isEqualTo(a.statusCode()); assertThat(b.body()).isEqualTo(a.body());
         assertThat(b.headers().firstValue("location")).isEqualTo(a.headers().firstValue("location"));
     }
+    @Test void populatedV6SummaryAndReplaySurviveV7() throws Exception {
+        String schema="upgrade_016",path,attemptPath,createKey=UUID.randomUUID().toString(),advanceKey=UUID.randomUUID().toString();
+        String source=com.nurlan.loanassistant.ai.DemoFactDialogueAdapter.COMPLETE;
+        String[] properties={"--spring.flyway.default-schema="+schema,"--spring.datasource.hikari.schema="+schema};
+        HttpResponse<String> creation,advanced;List<Map<String,Object>> history;
+        try(var ctx=start(properties[0],properties[1],"--spring.flyway.target=6")) {
+            path=location(send("POST","/api/applications",FactAttemptHttpIntegrationTest.draft().put("businessDescription",source).toString(),UUID.randomUUID().toString()));
+            creation=send("POST",path+"/fact-attempts","{\"dataVersion\":1}",createKey);attemptPath=location(creation);
+            advanced=send("POST",attemptPath+"/advance","{\"expectedDataVersion\":1}",advanceKey);assertThat(advanced.statusCode()).isEqualTo(201);
+            history=ctx.getBean(JdbcTemplate.class).queryForList("SELECT * FROM ai_extractions");
+        }
+        try(var ctx=start(properties)) {
+            same(creation,send("POST",path+"/fact-attempts","{\"dataVersion\":1}",createKey));
+            same(advanced,send("POST",attemptPath+"/advance","{\"expectedDataVersion\":1}",advanceKey));
+            assertThat(ctx.getBean(JdbcTemplate.class).queryForList("SELECT * FROM ai_extractions")).isEqualTo(history);
+            var json=FactAttemptHttpIntegrationTest.JSON;
+            var request=json.createObjectNode().put("expectedDataVersion",1).set("facts",json.readTree(advanced.body()).path("facts"));
+            assertThat(send("POST",attemptPath+"/confirmations",request.toString(),UUID.randomUUID().toString()).statusCode()).isEqualTo(201);
+        }
+    }
     @Test void populatedV5AttemptAndCreationReplaySurviveV6() throws Exception {
         String schema="upgrade_015";
         org.flywaydb.core.Flyway.configure().dataSource(DB.getJdbcUrl(),DB.getUsername(),DB.getPassword())
@@ -132,7 +152,7 @@ class FactAttemptUpgradeIntegrationTest {
             var jdbc=ctx.getBean(JdbcTemplate.class);
             var instant=java.time.Instant.parse("2026-11-14T00:00:00Z");
             saved=ctx.getBean(com.fasterxml.jackson.databind.ObjectMapper.class).writeValueAsString(
-                new com.nurlan.loanassistant.facts.FactAttempt(attemptId,app,1,instant,"COLLECTING",0,0,List.of(),null,List.of()));
+                new com.nurlan.loanassistant.facts.FactAttempt(attemptId,app,1,instant,"COLLECTING",0,0,List.of(),null,List.of(),null));
             final String representation=saved,loc=location;
             new org.springframework.transaction.support.TransactionTemplate(ctx.getBean(org.springframework.transaction.PlatformTransactionManager.class)).executeWithoutResult(t -> {
                 jdbc.update("INSERT INTO fact_attempts(attempt_id,application_id,data_version,created_at) VALUES(?,?,1,?)",attemptId,app,java.time.OffsetDateTime.ofInstant(instant,java.time.ZoneOffset.UTC));
@@ -140,7 +160,7 @@ class FactAttemptUpgradeIntegrationTest {
             });
         }
         try(var ctx=start(properties)) {
-            assertThat(ctx.getBean(JdbcTemplate.class).queryForObject("SELECT max(version::int) FROM flyway_schema_history",Integer.class)).isEqualTo(6);
+            assertThat(ctx.getBean(JdbcTemplate.class).queryForObject("SELECT max(version::int) FROM flyway_schema_history",Integer.class)).isEqualTo(7);
             assertThat(send("GET",location,null,null).body()).isEqualTo(saved);
             var replay=send("POST",path+"/fact-attempts","{\"dataVersion\":1}",k.toString());
             assertThat(replay.statusCode()).isEqualTo(201);assertThat(replay.body()).isEqualTo(saved);

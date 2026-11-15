@@ -29,7 +29,7 @@ For troubleshooting one stage, the underlying commands are:
 ```powershell
 .\mvnw.cmd -B clean verify
 docker build -t loan-assistant-openapi-validator tools/openapi
-docker run --rm --mount "type=bind,source=$((Get-Location).Path),target=/workspace,readonly" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json --responses target/http-ai-samples.json --responses target/http-ai-real-samples.json --responses target/http-ai-race-samples.json --responses target/http-fact-attempt-samples.json --responses target/http-fact-upgrade-samples.json
+docker run --rm --mount "type=bind,source=$((Get-Location).Path),target=/workspace,readonly" loan-assistant-openapi-validator --self-test --responses target/http-contract-samples.json --responses target/http-ai-samples.json --responses target/http-ai-real-samples.json --responses target/http-ai-race-samples.json --responses target/http-fact-attempt-samples.json --responses target/http-fact-upgrade-samples.json --responses target/http-fact-dialogue-samples.json --responses target/http-fact-confirmation-samples.json
 ```
 
 Run the validator after `clean verify`: it consumes generated captures and regression fixtures. Running it alone against an old `target/` can validate stale output. GitHub Actions uses the same Maven-then-validator order.

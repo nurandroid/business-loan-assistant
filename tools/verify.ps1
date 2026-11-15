@@ -106,7 +106,7 @@ try {
     $requiredCaptures = @(
         'http-contract-samples.json', 'http-ai-samples.json',
         'http-ai-real-samples.json', 'http-ai-race-samples.json',
-        'http-fact-attempt-samples.json', 'http-fact-upgrade-samples.json', 'http-fact-dialogue-samples.json',
+        'http-fact-attempt-samples.json', 'http-fact-upgrade-samples.json', 'http-fact-dialogue-samples.json', 'http-fact-confirmation-samples.json',
         'precision-regression-samples.json', 'business-facts-contract-samples.json',
         'business-facts-rejected-samples.json', 'fact-dialogue-samples.json',
         'fact-dialogue-overflow.json'
@@ -138,7 +138,7 @@ try {
         $responseFiles = @(
             'http-contract-samples.json', 'http-ai-samples.json',
             'http-ai-real-samples.json', 'http-ai-race-samples.json',
-            'http-fact-attempt-samples.json', 'http-fact-upgrade-samples.json', 'http-fact-dialogue-samples.json'
+            'http-fact-attempt-samples.json', 'http-fact-upgrade-samples.json', 'http-fact-dialogue-samples.json', 'http-fact-confirmation-samples.json'
         )
         $dockerArgs = @('run', '--rm', '-v', "${repoRoot}:/workspace:ro", 'loan-assistant-openapi-validator', '--self-test')
         foreach ($name in $responseFiles) { $dockerArgs += @('--responses', "target/$name") }

@@ -303,6 +303,29 @@ class FactAttemptHttpCompatibilityTest(unittest.TestCase):
             validate_sample(spec, missing_field)
 
 
+class FactConfirmationCompatibilityTest(unittest.TestCase):
+    def test_actual_confirmation_routes_and_location_select_snapshot_schema(self):
+        spec = load_spec(Path("docs/api/openapi.yaml"))
+        samples = json.loads(Path("target/http-fact-confirmation-samples.json").read_text(encoding="utf-8"))
+        for method, status, suffix in (("post", 201, ""), ("get", 200, "/{confirmationId}")):
+            matches = [s for s in samples if s["method"] == method and s["status"] == status
+                       and (s["path"].endswith("/confirmations") if method == "post"
+                            else "/confirmations/" in s["path"])]
+            self.assertTrue(matches)
+            for sample in matches:
+                validate_sample(spec, sample)
+            restricted = copy.deepcopy(spec)
+            path = "/api/applications/{id}/fact-attempts/{attemptId}/confirmations" + suffix
+            restricted["paths"][path][method]["responses"][str(status)]["content"]["application/json"]["schema"] = {"const": "wrong-route"}
+            with self.assertRaises(ValidationError):
+                validate_sample(restricted, matches[0])
+            if method == "post":
+                bad = copy.deepcopy(matches[0])
+                bad["location"] = bad["location"].split("/confirmations/")[0]
+                with self.assertRaises(AssertionError):
+                    validate_sample(spec, bad)
+
+
 class FactDialogueCompatibilityTest(unittest.TestCase):
     def test_actual_advance_and_answer_routes_select_action_schemas(self):
         spec = load_spec(Path("docs/api/openapi.yaml"))

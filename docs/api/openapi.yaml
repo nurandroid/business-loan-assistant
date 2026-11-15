@@ -5,7 +5,7 @@ info:
   description: >-
     Draft creation/edit/read/history and monthly revenue extraction are implemented.
     Fact attempt create/list/get are implemented by TASK-012; TASK-015 implements advance and answers;
-    confirmations remain planned TASK-010 contracts.
+    TASK-016 implements immutable confirmations and summary corrections.
 servers:
   - url: http://localhost:8080
 paths:
@@ -513,7 +513,7 @@ paths:
         '500': {$ref: '#/components/responses/InternalError'}
   /api/applications/{id}/fact-attempts/{attemptId}/confirmations:
     post:
-      summary: Confirm an edited immutable fact snapshot (planned)
+      summary: Confirm an edited immutable fact snapshot
       operationId: confirmFacts
       description: >-
         Requires SUMMARY_READY, processedRounds equal to completedRounds and current dataVersion.
@@ -539,12 +539,12 @@ paths:
               schema: {$ref: '#/components/schemas/FactConfirmation'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '404': {$ref: '#/components/responses/FactNotFound'}
-        '409': {$ref: '#/components/responses/FactConflict'}
+        '409': {$ref: '#/components/responses/ConfirmationConflict'}
         '415': {$ref: '#/components/responses/UnsupportedMediaType'}
         '500': {$ref: '#/components/responses/InternalError'}
   /api/applications/{id}/fact-attempts/{attemptId}/confirmations/{confirmationId}:
     get:
-      summary: Read an immutable fact confirmation (planned)
+      summary: Read an immutable fact confirmation
       operationId: getFactConfirmation
       parameters:
         - $ref: '#/components/parameters/ApplicationId'
@@ -644,7 +644,7 @@ components:
       required: [expectedDataVersion, facts]
       properties:
         expectedDataVersion: {$ref: '#/components/schemas/FactDataVersion'}
-        facts: {$ref: '#/components/schemas/BusinessFacts'}
+        facts: {$ref: '#/components/schemas/RequestBusinessFacts'}
     FactDataVersion:
       type: integer
       format: int32
@@ -658,6 +658,7 @@ components:
       additionalProperties: false
       required: [attemptId, applicationId, dataVersion, createdAt, state, completedRounds, processedRounds, dialogue, facts, operations]
       properties:
+        confirmationId: {type: string, format: uuid, description: Present only for CONFIRMED.}
         attemptId: {type: string, format: uuid}
         applicationId: {type: string, format: uuid}
         dataVersion: {$ref: '#/components/schemas/FactDataVersion'}
@@ -684,6 +685,8 @@ components:
         successful processing before SUMMARY_READY/CONFIRMED. Stale facts may
         remain visible in COLLECTING but cannot be confirmed. Old attempts remain readable.
       allOf:
+        - if: {properties: {state: {const: CONFIRMED}}, required: [state]}
+          then: {required: [confirmationId]}
         - if: {properties: {state: {enum: [SUMMARY_READY, CONFIRMED]}}, required: [state]}
           then:
             properties:
@@ -855,6 +858,216 @@ components:
           then: {properties: {round: {type: integer}}}
         - if: {properties: {origin: {const: SOURCE_TEXT}}, required: [origin]}
           then: {properties: {round: {type: 'null'}}}
+    RequestBusinessFacts:
+      type: object
+      additionalProperties: false
+      required: [monthlyRevenue, operatingExpenses, existingObligationPayments, repaymentSource]
+      properties:
+        monthlyRevenue: {$ref: '#/components/schemas/RequestMonthlyRevenueFact'}
+        operatingExpenses: {$ref: '#/components/schemas/RequestOperatingExpenseFact'}
+        existingObligationPayments: {$ref: '#/components/schemas/RequestObligationPaymentFact'}
+        repaymentSource: {$ref: '#/components/schemas/RequestRepaymentSourceFact'}
+    RequestMonthlyRevenueFact:
+      allOf:
+        - $ref: '#/components/schemas/RequestMonetaryFact'
+        - properties: {state: {enum: [UNKNOWN, KNOWN, CONFLICT]}}
+        - if: {properties: {state: {const: KNOWN}}}
+          then: {properties: {period: {const: MONTH}}}
+    RequestOperatingExpenseFact:
+      allOf:
+        - $ref: '#/components/schemas/RequestMonetaryFact'
+        - properties: {state: {enum: [UNKNOWN, KNOWN, CONFLICT]}}
+    RequestMonetaryFact:
+      type: object
+      additionalProperties: false
+      required: [state, value, period, candidates, conflictDescription]
+      properties:
+        conflictDescription: {type: [string, 'null'], maxLength: 512}
+        state: {type: string, enum: [UNKNOWN, KNOWN, NONE, CONFLICT]}
+        value: {type: ['number', 'null'], minimum: 0, multipleOf: 0.01}
+        period: {type: ['string', 'null'], enum: [MONTH, YEAR, null]}
+        candidates:
+          maxItems: 16
+          type: array
+          items: {$ref: '#/components/schemas/RequestFactCandidate'}
+      allOf:
+        - if: {properties: {state: {const: CONFLICT}}, required: [state]}
+          then:
+            properties:
+              conflictDescription: {type: string, minLength: 1, pattern: '\S'}
+              candidates: {minItems: 2, uniqueItems: true}
+          else:
+            properties: {conflictDescription: {type: 'null'}}
+        - if: {properties: {state: {const: KNOWN}}, required: [state]}
+          then: {properties: {value: {type: number}, period: {enum: [MONTH, YEAR]}}}
+          else: {properties: {value: {type: 'null'}, period: {type: 'null'}}}
+      description: >-
+        Exact nonnegative RUB number in kopecks; BigDecimal, no float conversion
+        or rounding. Unknown and conflict have null value and period.
+    RequestObligationPaymentFact:
+      allOf:
+        - $ref: '#/components/schemas/RequestMonetaryFact'
+        - type: object
+          properties:
+            state: {enum: [UNKNOWN, KNOWN, NONE, CONFLICT]}
+          allOf:
+            - if: {properties: {state: {const: NONE}}, required: [state]}
+              then: {properties: {value: {type: 'null'}, period: {type: 'null'}}}
+      description: >-
+        NONE means explicit no existing obligations. KNOWN zero means
+        obligations may exist but payment is explicitly zero.
+    RequestRepaymentSourceFact:
+      type: object
+      additionalProperties: false
+      required: [state, value, candidates, conflictDescription]
+      properties:
+        conflictDescription: {type: [string, 'null'], maxLength: 512}
+        state: {type: string, enum: [UNKNOWN, KNOWN, NONE, CONFLICT]}
+        value: {type: ['string', 'null'], maxLength: 256}
+        candidates:
+          maxItems: 16
+          type: array
+          items: {$ref: '#/components/schemas/RequestFactCandidate'}
+      allOf:
+        - if: {properties: {state: {const: CONFLICT}}, required: [state]}
+          then:
+            properties:
+              conflictDescription: {type: string, minLength: 1, pattern: '\S'}
+              candidates: {minItems: 2, uniqueItems: true}
+          else:
+            properties: {conflictDescription: {type: 'null'}}
+        - if: {properties: {state: {const: KNOWN}}, required: [state]}
+          then: {properties: {value: {type: string, minLength: 1}}}
+          else: {properties: {value: {type: 'null'}}}
+    RequestFactCandidate:
+      type: object
+      additionalProperties: false
+      required: [origin, dataVersion, attemptId, round, quote, submittedValue, period]
+      properties:
+        origin: {type: string, enum: [SOURCE_TEXT, USER_ANSWER]}
+        dataVersion: {$ref: '#/components/schemas/FactDataVersion'}
+        attemptId: {type: string, format: uuid}
+        round: {type: ['integer', 'null'], minimum: 1, maximum: 5}
+        quote: {type: ['string', 'null'], maxLength: 256}
+        submittedValue: {type: ['string', 'number', 'null'], maxLength: 256, minimum: 0, multipleOf: 0.01}
+        period: {type: ['string', 'null'], enum: [MONTH, YEAR, null]}
+      description: >-
+        SOURCE_TEXT/USER_ANSWER quote must be a nonblank continuous substring
+        of the saved source/answer and must match the same saved proposal fact. No client USER_EDIT. Server edit actor
+        and time are never accepted from the client. Limits also use original UTF-16 units server-side.
+      allOf:
+        - if: {properties: {origin: {const: USER_EDIT}}, required: [origin]}
+          then: {properties: {quote: {type: 'null'}}}
+          else: {properties: {quote: {type: string, minLength: 1, pattern: '\S'}}}
+        - if: {properties: {origin: {const: USER_ANSWER}}, required: [origin]}
+          then: {properties: {round: {type: integer}}}
+        - if: {properties: {origin: {const: SOURCE_TEXT}}, required: [origin]}
+          then: {properties: {round: {type: 'null'}}}
+    ConfirmedBusinessFacts:
+      type: object
+      additionalProperties: false
+      required: [monthlyRevenue, operatingExpenses, existingObligationPayments, repaymentSource]
+      properties:
+        monthlyRevenue: {$ref: '#/components/schemas/ConfirmedMonthlyRevenueFact'}
+        operatingExpenses: {$ref: '#/components/schemas/ConfirmedOperatingExpenseFact'}
+        existingObligationPayments: {$ref: '#/components/schemas/ConfirmedObligationPaymentFact'}
+        repaymentSource: {$ref: '#/components/schemas/ConfirmedRepaymentSourceFact'}
+    ConfirmedMonthlyRevenueFact:
+      allOf:
+        - $ref: '#/components/schemas/ConfirmedMonetaryFact'
+        - properties: {state: {enum: [UNKNOWN, KNOWN, CONFLICT]}}
+        - if: {properties: {state: {const: KNOWN}}}
+          then: {properties: {period: {const: MONTH}}}
+    ConfirmedOperatingExpenseFact:
+      allOf:
+        - $ref: '#/components/schemas/ConfirmedMonetaryFact'
+        - properties: {state: {enum: [UNKNOWN, KNOWN, CONFLICT]}}
+    ConfirmedMonetaryFact:
+      type: object
+      additionalProperties: false
+      required: [state, value, period, candidates, conflictDescription]
+      properties:
+        conflictDescription: {type: [string, 'null'], maxLength: 512}
+        state: {type: string, enum: [UNKNOWN, KNOWN, NONE, CONFLICT]}
+        value: {type: ['number', 'null'], minimum: 0, multipleOf: 0.01}
+        period: {type: ['string', 'null'], enum: [MONTH, YEAR, null]}
+        candidates:
+          maxItems: 17
+          type: array
+          items: {$ref: '#/components/schemas/ConfirmedFactCandidate'}
+      allOf:
+        - if: {properties: {state: {const: CONFLICT}}, required: [state]}
+          then:
+            properties:
+              conflictDescription: {type: string, minLength: 1, pattern: '\S'}
+              candidates: {minItems: 2, uniqueItems: true}
+          else:
+            properties: {conflictDescription: {type: 'null'}}
+        - if: {properties: {state: {const: KNOWN}}, required: [state]}
+          then: {properties: {value: {type: number}, period: {enum: [MONTH, YEAR]}}}
+          else: {properties: {value: {type: 'null'}, period: {type: 'null'}}}
+      description: >-
+        Exact nonnegative RUB number in kopecks; BigDecimal, no float conversion
+        or rounding. Unknown and conflict have null value and period.
+    ConfirmedObligationPaymentFact:
+      allOf:
+        - $ref: '#/components/schemas/ConfirmedMonetaryFact'
+        - type: object
+          properties:
+            state: {enum: [UNKNOWN, KNOWN, NONE, CONFLICT]}
+          allOf:
+            - if: {properties: {state: {const: NONE}}, required: [state]}
+              then: {properties: {value: {type: 'null'}, period: {type: 'null'}}}
+      description: >-
+        NONE means explicit no existing obligations. KNOWN zero means
+        obligations may exist but payment is explicitly zero.
+    ConfirmedRepaymentSourceFact:
+      type: object
+      additionalProperties: false
+      required: [state, value, candidates, conflictDescription]
+      properties:
+        conflictDescription: {type: [string, 'null'], maxLength: 512}
+        state: {type: string, enum: [UNKNOWN, KNOWN, NONE, CONFLICT]}
+        value: {type: ['string', 'null'], maxLength: 256}
+        candidates:
+          maxItems: 17
+          type: array
+          items: {$ref: '#/components/schemas/ConfirmedFactCandidate'}
+      allOf:
+        - if: {properties: {state: {const: CONFLICT}}, required: [state]}
+          then:
+            properties:
+              conflictDescription: {type: string, minLength: 1, pattern: '\S'}
+              candidates: {minItems: 2, uniqueItems: true}
+          else:
+            properties: {conflictDescription: {type: 'null'}}
+        - if: {properties: {state: {const: KNOWN}}, required: [state]}
+          then: {properties: {value: {type: string, minLength: 1}}}
+          else: {properties: {value: {type: 'null'}}}
+    ConfirmedFactCandidate:
+      type: object
+      additionalProperties: false
+      required: [origin, dataVersion, attemptId, round, quote, submittedValue, period]
+      properties:
+        origin: {type: string, enum: [SOURCE_TEXT, USER_ANSWER, USER_EDIT]}
+        dataVersion: {$ref: '#/components/schemas/FactDataVersion'}
+        attemptId: {type: string, format: uuid}
+        round: {type: ['integer', 'null'], minimum: 1, maximum: 5}
+        quote: {type: ['string', 'null'], maxLength: 256}
+        submittedValue: {type: ['string', 'number', 'null'], maxLength: 256, minimum: 0, multipleOf: 0.01}
+        period: {type: ['string', 'null'], enum: [MONTH, YEAR, null]}
+      description: >-
+        SOURCE_TEXT/USER_ANSWER quote must be a nonblank continuous substring
+        of the saved source/answer; USER_EDIT has null quote and records actor
+        and time server-side. A quote proves provenance, not interpretation.
+      allOf:
+        - if: {properties: {origin: {const: USER_EDIT}}, required: [origin]}
+          then: {properties: {quote: {type: 'null'}, round: {type: 'null'}}}
+          else: {properties: {quote: {type: string, minLength: 1, pattern: '\S'}}}
+        - if: {properties: {origin: {const: USER_ANSWER}}, required: [origin]}
+          then: {properties: {round: {type: integer}}}
+        - if: {properties: {origin: {const: SOURCE_TEXT}}, required: [origin]}
+          then: {properties: {round: {type: 'null'}}}
     FactAiOperation:
       type: object
       additionalProperties: false
@@ -923,7 +1136,7 @@ components:
         attemptId: {type: string, format: uuid}
         dataVersion: {$ref: '#/components/schemas/FactDataVersion'}
         confirmedAt: {type: string, format: date-time}
-        facts: {$ref: '#/components/schemas/BusinessFacts'}
+        facts: {$ref: '#/components/schemas/ConfirmedBusinessFacts'}
       description: Immutable handoff to later analysis; never updates draft.
     CreateApplicationRequest:
       type: object
@@ -1481,6 +1694,11 @@ components:
           items:
             $ref: '#/components/schemas/FieldError'
   responses:
+    ConfirmationConflict:
+      description: DATA_VERSION_CONFLICT, INVALID_APPLICATION_STATE, DIALOG_STATE_CONFLICT, IDEMPOTENCY_KEY_CONFLICT or OPERATION_IN_PROGRESS. Confirmation never reserves AI budget.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
     FactNotFound:
       description: APPLICATION_NOT_FOUND, FACT_ATTEMPT_NOT_FOUND or FACT_CONFIRMATION_NOT_FOUND
       content:

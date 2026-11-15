@@ -80,6 +80,7 @@ public class FactAttemptRepository {
         return new FactAttempt(r.getObject("attempt_id", UUID.class), r.getObject("application_id", UUID.class),
                 r.getInt("data_version"), r.getObject("created_at", OffsetDateTime.class).toInstant(),
                 r.getString("state"), r.getInt("completed_rounds"), r.getInt("processed_rounds"),
-                dialogue, decode(r.getString("facts"), BusinessFacts.class), history);
+                dialogue, decode(r.getString("facts"), BusinessFacts.class), history,
+                !"CONFIRMED".equals(r.getString("state")) ? null : jdbc.query("SELECT confirmation_id FROM fact_confirmations WHERE application_id=? AND attempt_id=?", (c,i)->c.getObject(1,UUID.class),app,attempt).stream().findFirst().orElse(null));
     }
 }

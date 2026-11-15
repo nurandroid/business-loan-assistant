@@ -73,12 +73,14 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
         reset(adapter); when(adapter.process(any())).thenThrow(new ExtractionException(ExtractionException.Kind.PROVIDER,new ExtractionMetadata(null,"v1","v1",Duration.ZERO,2,null,null)));
         var failed=advance(path,key());success(failed);assertThat(body(failed).path("completedRounds").asInt()).isEqualTo(5);
         assertThat(body(failed).path("processedRounds").asInt()).isEqualTo(4);assertThat(body(failed).path("state").asText()).isEqualTo("COLLECTING");
-        reset(adapter); when(adapter.process(any())).thenAnswer(call -> {
+        var confirmationRequest=JSON.createObjectNode().put("expectedDataVersion",1).set("facts",body(failed).path("facts"));
+        assertThat(send("POST",path+"/confirmations",confirmationRequest.toString(),key()).statusCode()).isEqualTo(409);        reset(adapter); when(adapter.process(any())).thenAnswer(call -> {
             UUID op=jdbc.queryForObject("SELECT operation_id FROM ai_extractions WHERE attempt_id=? AND status='RUNNING'",UUID.class,UUID.fromString(path.substring(path.lastIndexOf('/')+1)));
             expire(op);return new DemoFactDialogueAdapter().process(call.getArgument(0));
         });
         var expired=advance(path,key());success(expired);assertThat(body(expired).path("processedRounds").asInt()).isEqualTo(4);
         assertThat(body(expired).path("completedRounds").asInt()).isEqualTo(5);
+        assertThat(send("POST",path+"/confirmations",confirmationRequest.toString(),key()).statusCode()).isEqualTo(409);
         reset(adapter); when(adapter.process(any())).thenAnswer(call -> {
             var d=new DemoFactDialogueAdapter().process(call.getArgument(0));
             return new FactDialogueResult(new FactModelResult(d.result().facts(),new FactModelResult.Question("Sixth?"),false),d.metadata());
@@ -89,6 +91,10 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
         reset(adapter); when(adapter.process(any())).thenAnswer(call -> new DemoFactDialogueAdapter().process(call.getArgument(0)));
         var retry=advance(path,key());success(retry);assertThat(body(retry).path("processedRounds").asInt()).isEqualTo(5);
         assertThat(body(retry).path("dialogue")).hasSize(5);assertThat(body(retry).path("facts").path("monthlyRevenue").path("candidates")).hasSize(2);
+        confirmationRequest=JSON.createObjectNode().put("expectedDataVersion",1).set("facts",body(retry).path("facts").deepCopy());
+        ((com.fasterxml.jackson.databind.node.ObjectNode)confirmationRequest.path("facts").path("monthlyRevenue")).put("state","KNOWN").put("value",700000).put("period","MONTH").putNull("conflictDescription");
+        clearInvocations(adapter);var confirmed=send("POST",path+"/confirmations",confirmationRequest.toString(),key());success(confirmed);verifyNoInteractions(adapter);
+        assertThat(body(confirmed).path("facts").path("monthlyRevenue").path("value").asInt()).isEqualTo(700000);
     }
     @Test void sharedBudgetUnknownAndRejectedKeyReusable()throws Exception {
         var path=attempt(DemoFactDialogueAdapter.COMPLETE);String k=key();

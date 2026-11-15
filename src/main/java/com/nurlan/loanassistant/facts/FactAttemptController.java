@@ -18,8 +18,22 @@ public class FactAttemptController {
     private final FactAttemptService service;
     private final FactAnswerService answers;
     private final FactAdvanceService advance;
-    public FactAttemptController(FactAttemptService service, FactAnswerService answers, FactAdvanceService advance) { this.service = service; this.answers=answers; this.advance=advance; }
+    private final FactConfirmationService confirmations;
+    public FactAttemptController(FactAttemptService service, FactAnswerService answers, FactAdvanceService advance, FactConfirmationService confirmations) { this.confirmations=confirmations; this.service = service; this.answers=answers; this.advance=advance; }
 
+    @PostMapping(value="/{attemptId}/confirmations",consumes="application/json",produces="application/json")
+    public ResponseEntity<String> confirm(@PathVariable String id,@PathVariable String attemptId,
+            @RequestHeader HttpHeaders headers,@RequestBody JsonNode body) {
+        var keys=headers.get("Idempotency-Key");if(keys==null||keys.size()!=1)throw invalid();
+        UUID app=uuid(id),attempt=uuid(attemptId),key=uuid(keys.getFirst());
+        var saved=confirmations.confirm(app,attempt,key,body);
+        return ResponseEntity.status(saved.status()).location(URI.create(saved.location())).body(saved.body());
+    }
+    @GetMapping(value="/{attemptId}/confirmations/{confirmationId}",produces="application/json")
+    public ResponseEntity<String> confirmation(@PathVariable String id,@PathVariable String attemptId,@PathVariable String confirmationId) {
+        return ResponseEntity.ok().contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+            .body(confirmations.get(uuid(id),uuid(attemptId),uuid(confirmationId)));
+    }
     @PostMapping(value="/{attemptId}/advance",consumes="application/json",produces="application/json")
     public ResponseEntity<String> advance(@PathVariable String id,@PathVariable String attemptId,
             @RequestHeader HttpHeaders headers,@RequestBody JsonNode body) {
