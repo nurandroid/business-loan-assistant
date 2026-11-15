@@ -32,6 +32,12 @@ try {
         Stop-Verification "Could not find a Git worktree for '$PSScriptRoot': $rootText"
     }
     $repoRoot = [IO.Path]::GetFullPath($rootText)
+    $headText = (& $gitCommand.Source -C $repoRoot rev-parse HEAD | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0) { Stop-Verification 'Could not resolve verification HEAD.' }
+    $stateText = (& $gitCommand.Source -C $repoRoot status --short | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0) { Stop-Verification 'Could not inspect verification working tree.' }
+    Write-Host "Verification HEAD: $headText"
+    Write-Host $(if ($stateText) { "Working tree changes:`n$stateText" } else { 'Working tree: clean' })
     $wrapper = Join-Path $repoRoot 'mvnw.cmd'
     $wrapperScript = Join-Path $repoRoot 'mvnw'
     $wrapperJar = Join-Path $repoRoot '.mvn/wrapper/maven-wrapper.jar'
@@ -106,7 +112,7 @@ try {
     $requiredCaptures = @(
         'http-contract-samples.json', 'http-ai-samples.json',
         'http-ai-real-samples.json', 'http-ai-race-samples.json',
-        'http-fact-attempt-samples.json', 'http-fact-upgrade-samples.json', 'http-fact-dialogue-samples.json', 'http-fact-confirmation-samples.json', 'http-analysis-samples.json',
+        'http-fact-attempt-samples.json', 'http-fact-upgrade-samples.json', 'http-fact-dialogue-samples.json', 'http-fact-confirmation-samples.json', 'http-analysis-samples.json', 'http-manager-review-samples.json', 'http-manager-upgrade-samples.json',
         'precision-regression-samples.json', 'business-facts-contract-samples.json',
         'business-facts-rejected-samples.json', 'fact-dialogue-samples.json',
         'fact-dialogue-overflow.json'
@@ -138,7 +144,7 @@ try {
         $responseFiles = @(
             'http-contract-samples.json', 'http-ai-samples.json',
             'http-ai-real-samples.json', 'http-ai-race-samples.json',
-            'http-fact-attempt-samples.json', 'http-fact-upgrade-samples.json', 'http-fact-dialogue-samples.json', 'http-fact-confirmation-samples.json', 'http-analysis-samples.json'
+            'http-fact-attempt-samples.json', 'http-fact-upgrade-samples.json', 'http-fact-dialogue-samples.json', 'http-fact-confirmation-samples.json', 'http-analysis-samples.json', 'http-manager-review-samples.json', 'http-manager-upgrade-samples.json'
         )
         $dockerArgs = @('run', '--rm', '-v', "${repoRoot}:/workspace:ro", 'loan-assistant-openapi-validator', '--self-test')
         foreach ($name in $responseFiles) { $dockerArgs += @('--responses', "target/$name") }

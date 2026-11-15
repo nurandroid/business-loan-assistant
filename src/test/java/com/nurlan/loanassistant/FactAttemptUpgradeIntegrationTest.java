@@ -85,7 +85,7 @@ class FactAttemptUpgradeIntegrationTest {
         }
         try (var ctx = start()) {
             var jdbc = ctx.getBean(JdbcTemplate.class);
-            assertThat(jdbc.queryForObject("SELECT max(version::int) FROM flyway_schema_history", Integer.class)).isEqualTo(8);
+            assertThat(jdbc.queryForObject("SELECT max(version::int) FROM flyway_schema_history", Integer.class)).isEqualTo(9);
             assertThat(jdbc.queryForList("SELECT * FROM application_versions ORDER BY data_version")).isEqualTo(oldVersions);
             assertThat(jdbc.queryForList("SELECT * FROM ai_extractions").stream().map(row -> { var oldColumns = new java.util.HashMap<String,Object>(); for(var column : oldMonthly.getFirst().keySet()) oldColumns.put(column,row.get(column)); return oldColumns; }).toList()).isEqualTo(oldMonthly);
             assertThat(jdbc.queryForList("SELECT * FROM application_creation_keys")).isEqualTo(oldCreateKeys);
@@ -169,7 +169,7 @@ class FactAttemptUpgradeIntegrationTest {
             });
         }
         try(var ctx=start(properties)) {
-            assertThat(ctx.getBean(JdbcTemplate.class).queryForObject("SELECT max(version::int) FROM flyway_schema_history",Integer.class)).isEqualTo(8);
+            assertThat(ctx.getBean(JdbcTemplate.class).queryForObject("SELECT max(version::int) FROM flyway_schema_history",Integer.class)).isEqualTo(9);
             assertThat(send("GET",location,null,null).body()).isEqualTo(saved);
             var replay=send("POST",path+"/fact-attempts","{\"dataVersion\":1}",k.toString());
             assertThat(replay.statusCode()).isEqualTo(201);assertThat(replay.body()).isEqualTo(saved);

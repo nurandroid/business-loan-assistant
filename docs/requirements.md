@@ -1,5 +1,15 @@
 # Product Requirements
 
+## TASK-018 implemented manager slice
+
+Read each successful analysis with its immutable version, complete dialogue,
+confirmation, report and saved schedule. NEW/IN_PROGRESS/CLOSED reviewStatus is
+independent of lifecycle/AI/verdict and other reports. TAKE/CLOSE retain immutable
+history and exact replay. CLOSE requires a comment and is not credit approval or
+refusal. Historical reads/replay are allowed; new historical actions are forbidden.
+MANAGER_DEMO is server-selected demo identity without registration/authentication.
+See [manager contract](api/manager-review.md).
+
 ## Purpose and scope
 
 Business Loan Assistant is an educational AI assistant for the initial processing of fictional business-loan applications. It demonstrates a Java backend, a real LLM integration, and workflow automation. It runs locally with fictional data as one Spring Boot project, REST API, PostgreSQL, a simple web interface, Docker Compose, and GitHub Actions. A public website or hosted deployment is not required. A short video, screenshots, and this README should demonstrate the project.

@@ -1,5 +1,20 @@
 # Architecture
 
+## TASK-018 manager review
+
+ManagerReviewController/Service/Repository read successful analyses and their saved
+bindings. The list is one SQL projection without full reports/dialogues. Materials
+reuse public application/attempt/confirmation/analysis structures under read-only
+REPEATABLE_READ. Manager state derives from append-only actions independently for
+each analysis; no mutable workflow aggregate or application state changes are needed.
+
+Commands validate before replay, recheck durable replay after the shared bounded
+application lock and atomically insert action/key/201 HTTP result. No AI, recovery,
+budget or active-product dependency participates. V9 guards exact successful-analysis
+binding and transitions, rejects history/result mutations and requires a completed
+replay row at commit. History uses a unique order for timestamp ties. Historical
+reads/replay survive PUT/restart; new historical actions fail. See [contract](api/manager-review.md).
+
 ## Current credit-analysis extension (TASK-017 SPEC-REVISION 2)
 
 The credit package separates product policy/configuration, immutable version registry, pure BigDecimal annuity calculation and analysis orchestration/persistence. The ai package owns SDK-free analysis input/report, strict validator and REAL/explicit DEMO adapters. V8 binds each operation to confirmation/version, immutable product and saved plan; one shared RUNNING index and budget cover all purposes. Explicit analysis finalization participates in existing recovery without circular service dependencies. GET never recalculates or recovers. Earlier milestone descriptions below are historical. See [contract](api/credit-analysis.md).

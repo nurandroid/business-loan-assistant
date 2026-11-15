@@ -1,5 +1,15 @@
 # Business Loan Assistant
 
+## TASK-018 manager review
+
+The manager API lists each successful analysis separately, reads its saved version,
+dialogue, confirmation and report, and records TAKE/CLOSE with immutable history and
+exact replay. reviewStatus (NEW/IN_PROGRESS/CLOSED) is separate from lifecycle/AI/verdict.
+Historical reads remain available; new actions require the current dataVersion.
+MANAGER_DEMO is a demo actor, not authentication. CLOSE is not credit approval/refusal.
+See the [manager contract](docs/api/manager-review.md). The local implementation
+awaits independent review and acceptance.
+
 ## TASK-017 current capability (SPEC-REVISION 2)
 
 Confirmed facts can now be analyzed with POST/list/get analyses. GET /api/loan-product provides current fictional loan terms. Default nominal annual rate is 18%, monthly rate 1.5%, ANNUITY/MONTHLY. Java saves the period-based schedule and conditions beside the preliminary AI report. Configure LOAN_PRODUCT_VERSION and LOAN_PRODUCT_ANNUAL_RATE_PERCENT together when changing rate; never reuse a version for different terms. Algorithm/bound changes also require coordinated code/API/migration changes. See [credit-analysis contract](docs/api/credit-analysis.md). Earlier milestone descriptions below are historical.

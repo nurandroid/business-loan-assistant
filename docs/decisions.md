@@ -1,5 +1,19 @@
 # Project Decisions
 
+## TASK-018: review saved analyses and derive state from immutable actions
+
+One review identifies one successful CREDIT_ANALYSIS, including pre-V9 operations
+and all verdicts. Never resolve it through latest confirmation/report or active
+product. Multiple reports have independent reviewStatus; manager actions do not
+replace lifecycleStatus, aiStatus or verdict. CLOSE is not a bank decision and
+MANAGER_DEMO is not authentication.
+
+Use append-only actions and completed HTTP results with a deferred commit
+constraint, without a mutable workflow aggregate. The application row lock
+serializes commands and PUT without recovery or budget locking. Exact replay
+precedes currentness/state checks after static validation. Historical materials
+remain readable; new commands require the current dataVersion.
+
 ## TASK-017 SPEC-REVISION 2
 
 Use nominal 18.00% annual demo interest, monthly annuity payments and Java DECIMAL128/HALF_UP calculation. Pin immutable productVersion/calculationVersion and saved terms/plan at reservation; rate changes require a new productVersion. Three-field request includes expectedProductVersion; success is unique per confirmation/product pair. This financial calculation does not decide the AI verdict. No DSCR/scoring or numeric rejection threshold. See [contract](api/credit-analysis.md).

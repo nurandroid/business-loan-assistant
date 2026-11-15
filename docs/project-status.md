@@ -1,5 +1,14 @@
 # Project Status
 
+## Current TASK-018 implementation
+
+Manager REST review is implemented for one review per successful analysis, with
+V9 append-only actions, exact durable replay, historical materials and independent
+reviewStatus. See [manager review](api/manager-review.md) and [TASK-018](tasks/TASK-018.md).
+Independent review and acceptance of the exact local SHA are pending. UI,
+authentication and real-model semantic evaluation remain outside this milestone.
+The TASK-017 statement below describes the preceding milestone.
+
 ## Current TASK-017 status (SPEC-REVISION 2)
 
 Credit analysis now has POST/list/get, REAL/DEMO adapters, saved product terms and Java repayment schedules, V8 persistence, shared recovery/budget and exact replay. Manager actions, UI and real-model semantic evaluation remain pending. See [credit analysis](api/credit-analysis.md). Statements under the earlier milestone sections below describe those historical stages.

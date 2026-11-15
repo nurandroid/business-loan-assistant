@@ -394,3 +394,34 @@ class CreditAnalysisCompatibilityTest(unittest.TestCase):
         refs = schema['properties']['report']['anyOf'][0]['properties']['riskFactors']['items']['properties']['inputRefs']
         self.assertEqual(len(refs['items']['enum']), 13)
         self.assertTrue(refs['uniqueItems'])
+
+
+class ManagerReviewCompatibilityTest(unittest.TestCase):
+    def test_manager_routes_strict_materials_actions_and_locations(self):
+        spec = load_spec(Path('docs/api/openapi.yaml'))
+        samples = json.loads(Path('target/http-manager-review-samples.json').read_text(encoding='utf-8'))
+        selected = [s for s in samples if s['path'].startswith('/api/manager/')]
+        self.assertTrue(selected)
+        self.assertTrue(any('?' in s['path'] for s in selected))
+        for sample in selected:
+            validate_sample(spec, sample)
+        action = next(s for s in selected if s['status'] == 201)
+        bad = dict(action, location='/api/manager/wrong')
+        with self.assertRaises(AssertionError):
+            validate_sample(spec, bad)
+        for mutation in ('missing', 'extra', 'transition'):
+            value = json.loads(action['body'])
+            if mutation == 'missing':
+                del value['confirmationId']
+            elif mutation == 'extra':
+                value['clientActor'] = 'untrusted'
+            else:
+                value['toStatus'] = 'NEW'
+            with self.assertRaises(ValidationError):
+                validate_sample(spec, dict(action, body=json.dumps(value)))
+        materials = next(s for s in selected if s['status'] == 200
+                         and isinstance(json.loads(s['body']), dict) and 'analysis' in json.loads(s['body']))
+        value = json.loads(materials['body'])
+        del value['attempt']
+        with self.assertRaises(ValidationError):
+            validate_sample(spec, dict(materials, body=json.dumps(value)))

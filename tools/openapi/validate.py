@@ -132,8 +132,20 @@ def validate_spec(spec):
 
 
 def validate_sample(spec, sample):
-    path = sample["path"]
-    if "/analyses/" in path:
+    path = sample["path"].split("?", 1)[0]
+    if path == "/api/manager/reviews":
+        pass
+    elif path.startswith("/api/manager/applications/"):
+        base = "/api/manager/applications/{id}/reviews/{operationId}"
+        if "/actions/" in path:
+            path = base + "/actions/{actionId}"
+        elif path.endswith("/take"):
+            path = base + "/take"
+        elif path.endswith("/close"):
+            path = base + "/close"
+        else:
+            path = base
+    elif "/analyses/" in path:
         path = "/api/applications/{id}/analyses/{operationId}"
     elif path.endswith("/analyses"):
         path = "/api/applications/{id}/analyses"
@@ -175,7 +187,10 @@ def validate_sample(spec, sample):
         context.prec = max(28, len(raw_body))
         validator.validate(body)
     if sample["status"] in (201, 202):
-        if "attemptId" in body:
+        if "actionId" in body:
+            expected = ("/api/manager/applications/" + body["applicationId"] + "/reviews/"
+                        + body["analysisOperationId"] + "/actions/" + body["actionId"])
+        elif "attemptId" in body:
             expected = "/api/applications/" + body["applicationId"] + "/fact-attempts/" + body["attemptId"]
             if "confirmationId" in body:
                 expected += "/confirmations/" + body["confirmationId"]

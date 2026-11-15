@@ -1,15 +1,123 @@
 openapi: 3.1.0
 info:
   title: Business Loan Assistant Application Draft API
-  version: 1.2.0
+  version: 1.3.0
   description: >-
     Draft creation/edit/read/history and monthly revenue extraction are implemented.
     Fact attempt create/list/get are implemented by TASK-012; TASK-015 implements advance and answers;
     TASK-016 implements immutable confirmations and summary corrections.
     TASK-017 SPEC-REVISION 2 implements credit analysis with immutable product terms and repayment plans.
+    TASK-018 adds analysis-scoped manager review, immutable actions and exact replay.
 servers:
   - url: http://localhost:8080
 paths:
+  /api/manager/reviews:
+    get:
+      summary: List one review per successful CREDIT_ANALYSIS across all verdicts
+      description: >-
+        Default scope=current selects current application dataVersion; all includes history.
+        Without status all three review states are returned. Ordered by analysisCompletedAt ASC,
+        analysisOperationId ASC; empty result is 200 []. Unknown or repeated query names produce
+        INVALID_REQUEST; empty or invalid values produce VALIDATION_FAILED with fieldErrors.
+        No AI, recovery, registration or writes. Business fields come from immutable versions.
+      parameters:
+        - {name: scope, in: query, schema: {type: string, enum: [current, all], default: current}}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/ReviewStatus'}}
+      responses:
+        '200':
+          description: Complete unpaginated review projection
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/ManagerReviewSummary'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/manager/applications/{id}/reviews/{operationId}:
+    parameters:
+      - {$ref: '#/components/parameters/ApplicationId'}
+      - {$ref: '#/components/parameters/ManagerOperationId'}
+    get:
+      summary: Read consistent saved review materials, including historical versions
+      description: >-
+        One read-only REPEATABLE_READ snapshot. Uses this analysis confirmation and its attempt;
+        attempt.facts is the AI proposal and confirmation.facts is the entrepreneur confirmation.
+        Terms and repaymentPlan are saved, never recalculated. reviewStatus is independent of
+        lifecycleStatus, aiStatus and verdict. No AI, recovery, product registration or writes.
+      responses:
+        '200':
+          description: Full immutable version, complete attempt/dialogue, confirmation, analysis and ordered actions
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagerReviewMaterials'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/ManagerNotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/manager/applications/{id}/reviews/{operationId}/actions/{actionId}:
+    parameters:
+      - {$ref: '#/components/parameters/ApplicationId'}
+      - {$ref: '#/components/parameters/ManagerOperationId'}
+      - {name: actionId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Read the original immutable action after later actions, edits or restart
+      responses:
+        '200':
+          description: Exact stored action body
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagerAction'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/ManagerNotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/manager/applications/{id}/reviews/{operationId}/take:
+    parameters:
+      - {$ref: '#/components/parameters/ApplicationId'}
+      - {$ref: '#/components/parameters/ManagerOperationId'}
+    post:
+      summary: Take a current review from NEW to IN_PROGRESS
+      description: >-
+        Optional comment; missing, null and strip()-blank normalize to null. Static validation
+        precedes replay. Matching completed replay returns original 201/Location/body before
+        current version/state checks, even after CLOSE or PUT. A new action requires both
+        expected versions to match and the exact expectedReviewStatus. Does not change
+        lifecycle/AI/verdict, run recovery or acquire AI budget lock. MANAGER_DEMO is a demo
+        actor, not authenticated identity. Other active products or RUNNING AI do not block it.
+      parameters:
+        - {$ref: '#/components/parameters/ManagerIdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ManagerTakeRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ManagerActionCreated'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/ManagerNotFound'}
+        '409': {$ref: '#/components/responses/ManagerConflict'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/manager/applications/{id}/reviews/{operationId}/close:
+    parameters:
+      - {$ref: '#/components/parameters/ApplicationId'}
+      - {$ref: '#/components/parameters/ManagerOperationId'}
+    post:
+      summary: Close a current NEW or IN_PROGRESS review with a required comment
+      description: >-
+        CLOSE is not bank approval or rejection. No reopening, repeated CLOSE with a new key,
+        or comment editing. The TAKE replay, validation, version and lock rules apply equally.
+        Historical reads and matching replay remain available; new historical actions are forbidden.
+      parameters:
+        - {$ref: '#/components/parameters/ManagerIdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ManagerCloseRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ManagerActionCreated'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/ManagerNotFound'}
+        '409': {$ref: '#/components/responses/ManagerConflict'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '500': {$ref: '#/components/responses/InternalError'}
   /api/loan-product:
     get:
       summary: Read active immutable product terms (TASK-017 SPEC-REVISION 2)
@@ -641,6 +749,22 @@ components:
       description: Stable URI of the saved attempt or confirmation identified by this action.
       schema: {type: string, format: uri-reference}
   parameters:
+    ManagerOperationId:
+      name: operationId
+      in: path
+      required: true
+      description: A successful CREDIT_ANALYSIS scoped to this application, never the latest report alias
+      schema: {type: string, format: uuid}
+    ManagerIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: >-
+        Exactly one UUID. Namespace is applicationId + MANAGER_ACTION + key, shared by TAKE,
+        CLOSE and every operationId in this application. Identity includes operationId, action,
+        expectedDataVersion, expectedReviewStatus and normalized comment. Another valid identity
+        with the same key is 409 IDEMPOTENCY_KEY_CONFLICT. Rejected actions do not consume keys.
+      schema: {type: string, format: uuid}
     ApplicationId:
       name: id
       in: path
@@ -689,6 +813,90 @@ components:
         type: string
         format: uuid
   schemas:
+    ReviewStatus:
+      type: string
+      enum: [NEW, IN_PROGRESS, CLOSED]
+    ManagerComment:
+      type: [string, 'null']
+      maxLength: 2000
+      description: >-
+        At most 2000 UTF-16 code units in the original input before Java strip(). NUL and
+        unpaired surrogates are forbidden; valid pairs allowed. JSON Schema maxLength counts
+        Unicode code points; the server additionally enforces UTF-16 units. Store strip() result
+        without changing internal content or truncation. Empty TAKE normalizes to null.
+    ManagerTakeRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedDataVersion, expectedReviewStatus]
+      properties:
+        expectedDataVersion: {type: integer, minimum: 1, maximum: 2147483647}
+        expectedReviewStatus: {$ref: '#/components/schemas/ReviewStatus'}
+        comment: {$ref: '#/components/schemas/ManagerComment'}
+    ManagerCloseRequest:
+      allOf:
+        - {$ref: '#/components/schemas/ManagerTakeRequest'}
+        - type: object
+          required: [comment]
+          properties:
+            comment: {type: string, minLength: 1, description: Must be nonblank after Java strip()}
+    ManagerAction:
+      type: object
+      additionalProperties: false
+      required: [actionId, applicationId, analysisOperationId, dataVersion, confirmationId, productVersion, action, fromStatus, toStatus, comment, actor, createdAt]
+      properties:
+        actionId: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        analysisOperationId: {type: string, format: uuid}
+        dataVersion: {type: integer, minimum: 1, maximum: 2147483647}
+        confirmationId: {type: string, format: uuid}
+        productVersion: {type: string, pattern: '^[A-Za-z0-9._-]{1,64}$'}
+        action: {type: string, enum: [TAKE, CLOSE]}
+        fromStatus: {$ref: '#/components/schemas/ReviewStatus'}
+        toStatus: {$ref: '#/components/schemas/ReviewStatus'}
+        comment: {$ref: '#/components/schemas/ManagerComment'}
+        actor: {type: string, const: MANAGER_DEMO}
+        createdAt: {type: string, format: date-time, description: PostgreSQL clock_timestamp; history ordered by internal unique action_order even for tied timestamps}
+      allOf:
+        - if: {properties: {action: {const: TAKE}}}
+          then: {properties: {fromStatus: {const: NEW}, toStatus: {const: IN_PROGRESS}}}
+        - if: {properties: {action: {const: CLOSE}}}
+          then: {properties: {fromStatus: {enum: [NEW, IN_PROGRESS]}, toStatus: {const: CLOSED}, comment: {type: string, minLength: 1}}}
+    ManagerReviewSummary:
+      type: object
+      additionalProperties: false
+      required: [applicationId, dataVersion, currentDataVersion, isCurrentDataVersion, analysisOperationId, confirmationId, productVersion, analysisCompletedAt, businessName, requestedAmount, termMonths, currency, verdict, reviewStatus, lastActionAt]
+      properties:
+        applicationId: {type: string, format: uuid}
+        dataVersion: {type: integer, minimum: 1, maximum: 2147483647}
+        currentDataVersion: {type: integer, minimum: 1, maximum: 2147483647}
+        isCurrentDataVersion: {type: boolean}
+        analysisOperationId: {type: string, format: uuid}
+        confirmationId: {type: string, format: uuid}
+        productVersion: {type: string, pattern: '^[A-Za-z0-9._-]{1,64}$'}
+        analysisCompletedAt: {type: string, format: date-time}
+        businessName: {type: string}
+        requestedAmount: {type: number, minimum: 300000, maximum: 5000000, multipleOf: 0.01}
+        termMonths: {type: integer, minimum: 6, maximum: 36}
+        currency: {type: string, const: RUB}
+        verdict: {type: string, enum: [RECOMMEND_FOR_REVIEW, NOT_RECOMMENDED, INSUFFICIENT_INFORMATION]}
+        reviewStatus: {$ref: '#/components/schemas/ReviewStatus'}
+        lastActionAt: {type: [string, 'null'], format: date-time}
+    ManagerReviewMaterials:
+      type: object
+      additionalProperties: false
+      required: [applicationVersion, attempt, confirmation, analysis, reviewStatus, actions, currentDataVersion, isCurrentDataVersion]
+      properties:
+        applicationVersion: {$ref: '#/components/schemas/ApplicationDraft'}
+        attempt: {$ref: '#/components/schemas/FactAttempt'}
+        confirmation: {$ref: '#/components/schemas/FactConfirmation'}
+        analysis:
+          allOf:
+            - {$ref: '#/components/schemas/AnalysisOperation'}
+            - {properties: {status: {const: SUCCEEDED}}}
+        reviewStatus: {$ref: '#/components/schemas/ReviewStatus'}
+        actions: {type: array, maxItems: 2, items: {$ref: '#/components/schemas/ManagerAction'}}
+        currentDataVersion: {type: integer, minimum: 1, maximum: 2147483647}
+        isCurrentDataVersion: {type: boolean}
     LoanTerms: {"additionalProperties":false,"properties":{"currency":{"const":"RUB"},"minTermMonths":{"const":6},"maxTermMonths":{"const":36},"calculationVersion":{"const":"annuity-monthly-v1"},"paymentFrequency":{"const":"MONTHLY"},"annualRatePercent":{"minimum":0,"type":"number"},"repaymentType":{"const":"ANNUITY"},"minAmount":{"const":300000},"productVersion":{"pattern":"^[A-Za-z0-9._-]{1,64}$","type":"string"},"maxAmount":{"const":5000000}},"type":"object","required":["productVersion","calculationVersion","currency","annualRatePercent","repaymentType","paymentFrequency","minAmount","maxAmount","minTermMonths","maxTermMonths"]}
     RepaymentPlan: {"additionalProperties":false,"properties":{"totalRepayment":{"minimum":0,"type":"number","multipleOf":0.01},"totalInterest":{"minimum":0,"type":"number","multipleOf":0.01},"regularPayment":{"minimum":0,"type":"number","multipleOf":0.01},"lastPayment":{"minimum":0,"type":"number","multipleOf":0.01},"schedule":{"maxItems":36,"items":{"additionalProperties":false,"properties":{"period":{"minimum":1,"type":"integer","maximum":36},"principalPart":{"minimum":0,"type":"number","multipleOf":0.01},"payment":{"minimum":0,"type":"number","multipleOf":0.01},"closingPrincipal":{"minimum":0,"type":"number","multipleOf":0.01},"openingPrincipal":{"minimum":0,"type":"number","multipleOf":0.01},"interest":{"minimum":0,"type":"number","multipleOf":0.01}},"type":"object","required":["period","principalPart","payment","closingPrincipal","openingPrincipal","interest"]},"type":"array","minItems":6},"monthlyRate":{"minimum":0,"type":"number"}},"type":"object","required":["totalRepayment","totalInterest","regularPayment","lastPayment","schedule","monthlyRate"]}
     AnalysisReport: {"additionalProperties":false,"properties":{"verdict":{"type":"string","enum":["RECOMMEND_FOR_REVIEW","NOT_RECOMMENDED","INSUFFICIENT_INFORMATION"]},"summary":{"minLength":1,"type":"string","maxLength":1500},"rationale":{"minLength":1,"type":"string","maxLength":2000},"positiveFactors":{"items":{"additionalProperties":false,"properties":{"inputRefs":{"items":{"type":"string","enum":["/application/businessName","/application/industry","/application/businessAgeMonths","/application/requestedAmount","/application/termMonths","/application/loanPurpose","/application/businessDescription","/confirmation/facts/monthlyRevenue","/confirmation/facts/operatingExpenses","/confirmation/facts/existingObligationPayments","/confirmation/facts/repaymentSource","/loanTerms","/repaymentPlan"]},"minItems":1,"uniqueItems":true,"maxItems":13,"type":"array"},"text":{"minLength":1,"type":"string","maxLength":768}},"type":"object","required":["text","inputRefs"]},"minItems":0,"maxItems":8,"type":"array"},"riskFactors":{"items":{"additionalProperties":false,"properties":{"inputRefs":{"items":{"type":"string","enum":["/application/businessName","/application/industry","/application/businessAgeMonths","/application/requestedAmount","/application/termMonths","/application/loanPurpose","/application/businessDescription","/confirmation/facts/monthlyRevenue","/confirmation/facts/operatingExpenses","/confirmation/facts/existingObligationPayments","/confirmation/facts/repaymentSource","/loanTerms","/repaymentPlan"]},"minItems":1,"uniqueItems":true,"maxItems":13,"type":"array"},"text":{"minLength":1,"type":"string","maxLength":768}},"type":"object","required":["text","inputRefs"]},"minItems":0,"maxItems":8,"type":"array"},"contradictions":{"items":{"additionalProperties":false,"properties":{"inputRefs":{"items":{"type":"string","enum":["/application/businessName","/application/industry","/application/businessAgeMonths","/application/requestedAmount","/application/termMonths","/application/loanPurpose","/application/businessDescription","/confirmation/facts/monthlyRevenue","/confirmation/facts/operatingExpenses","/confirmation/facts/existingObligationPayments","/confirmation/facts/repaymentSource","/loanTerms","/repaymentPlan"]},"minItems":1,"uniqueItems":true,"maxItems":13,"type":"array"},"text":{"minLength":1,"type":"string","maxLength":768}},"type":"object","required":["text","inputRefs"]},"minItems":0,"maxItems":8,"type":"array"},"missingInformation":{"items":{"additionalProperties":false,"properties":{"inputRefs":{"items":{"type":"string","enum":["/application/businessName","/application/industry","/application/businessAgeMonths","/application/requestedAmount","/application/termMonths","/application/loanPurpose","/application/businessDescription","/confirmation/facts/monthlyRevenue","/confirmation/facts/operatingExpenses","/confirmation/facts/existingObligationPayments","/confirmation/facts/repaymentSource","/loanTerms","/repaymentPlan"]},"minItems":1,"uniqueItems":true,"maxItems":13,"type":"array"},"text":{"minLength":1,"type":"string","maxLength":768}},"type":"object","required":["text","inputRefs"]},"minItems":0,"maxItems":8,"type":"array"},"stopFactors":{"items":{"additionalProperties":false,"properties":{"text":{"minLength":1,"type":"string","maxLength":1000},"kind":{"type":"string","enum":["PERSONAL_CONSUMER_PURPOSE","EXTREME_DISPROPORTIONALITY"]},"inputRefs":{"items":{"type":"string","enum":["/application/businessName","/application/industry","/application/businessAgeMonths","/application/requestedAmount","/application/termMonths","/application/loanPurpose","/application/businessDescription","/confirmation/facts/monthlyRevenue","/confirmation/facts/operatingExpenses","/confirmation/facts/existingObligationPayments","/confirmation/facts/repaymentSource","/loanTerms","/repaymentPlan"]},"minItems":1,"uniqueItems":true,"maxItems":13,"type":"array"}},"type":"object","required":["kind","text","inputRefs"]},"minItems":0,"maxItems":2,"type":"array"},"limitations":{"items":{"minLength":1,"type":"string","maxLength":512},"minItems":1,"maxItems":5,"type":"array"}},"type":"object","required":["verdict","summary","rationale","positiveFactors","riskFactors","contradictions","missingInformation","stopFactors","limitations"]}
@@ -1765,6 +1973,9 @@ components:
             - FACT_ATTEMPT_NOT_FOUND
             - FACT_CONFIRMATION_NOT_FOUND
             - ANALYSIS_NOT_FOUND
+            - REVIEW_NOT_FOUND
+            - MANAGER_ACTION_NOT_FOUND
+            - REVIEW_STATE_CONFLICT
             - PRODUCT_VERSION_CONFLICT
             - ANALYSIS_ALREADY_COMPLETED
             - DIALOG_STATE_CONFLICT
@@ -1778,6 +1989,32 @@ components:
           items:
             $ref: '#/components/schemas/FieldError'
   responses:
+    ManagerActionCreated:
+      description: Immutable command result or exact completed replay (original status, Location and body)
+      headers:
+        Location:
+          required: true
+          description: /api/manager/applications/{id}/reviews/{operationId}/actions/{actionId}
+          schema: {type: string, format: uri-reference}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ManagerAction'}
+    ManagerNotFound:
+      description: APPLICATION_NOT_FOUND, REVIEW_NOT_FOUND (also RUNNING/FAILED/other purpose), or MANAGER_ACTION_NOT_FOUND; all identifiers application-scoped
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/ApiError'}
+              - {properties: {code: {enum: [APPLICATION_NOT_FOUND, REVIEW_NOT_FOUND, MANAGER_ACTION_NOT_FOUND]}}}
+    ManagerConflict:
+      description: Idempotency identity conflict, historical/stale version, expected/forbidden state, or bounded application row-lock contention
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/ApiError'}
+              - {properties: {code: {enum: [IDEMPOTENCY_KEY_CONFLICT, DATA_VERSION_CONFLICT, REVIEW_STATE_CONFLICT, OPERATION_IN_PROGRESS]}}}
     AnalysisNotFound:
       description: APPLICATION_NOT_FOUND, FACT_CONFIRMATION_NOT_FOUND or ANALYSIS_NOT_FOUND
       content:
