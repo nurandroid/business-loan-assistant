@@ -33,7 +33,7 @@ function reportView(m){
   for(const key of ['positiveFactors','riskFactors','contradictions','missingInformation','stopFactors']){
     for(const factor of m.analysis.report[key]){
       const li=[...report.querySelectorAll('li')].find(n=>n.querySelector('p')?.textContent===factor.text);
-      if(li)for(const ref of factor.inputRefs){const a=link('Сохранённые сведения',Object.entries(anchors).find(([prefix])=>ref.startsWith(prefix))?.[1]||'#manager-facts');a.addEventListener('click',e=>{e.preventDefault();const target=document.querySelector(a.getAttribute('href'));if(target?.tagName==='DETAILS')target.open=true;target?.scrollIntoView();target?.focus();});li.append(a,' ');}
+      if(li)for(const ref of factor.inputRefs){const a=link('Сохранённые сведения',Object.entries(anchors).find(([prefix])=>ref.startsWith(prefix))?.[1]||'#manager-facts');a.addEventListener('click',e=>{e.preventDefault();const target=document.querySelector(a.getAttribute('href'));for(let parent=target;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;target?.scrollIntoView();target?.focus();});li.append(a,' ');}
     }
   }
   return card(el('h2',{},'Анализ AI-помощника'),report);
