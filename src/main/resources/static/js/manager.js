@@ -60,7 +60,7 @@ async function related(m,id,op,f,env){
       }
       box.replaceChildren(el('h2',{},'Связанные материалы'));
       if(candidates.length===1)box.append(link('Открыть обновлённые материалы',route(id,candidates[0].analysisOperationId,f)));
-      else if(candidates.length)box.append(text('Выберите конкретный результат по действующим сведениям:'),...candidates.map((r,i)=>el('p',{},link('Результат '+(i+1)+' · '+label(r.reviewStatus)+' · продукт '+r.productVersion,route(id,r.analysisOperationId,f)))));
+      else if(candidates.length)box.append(text('Выберите конкретный результат по действующим сведениям:'),...candidates.map((r,i)=>el('div',{},link('Результат '+(i+1)+' · '+label(r.reviewStatus),route(id,r.analysisOperationId,f)),disclosure('О результате',text('Продукт '+r.productVersion+' · анализ '+r.analysisOperationId)))));
       else box.append(text(m.eligibility.confirmationSuperseded&&m.isCurrentDataVersion?'Сведения обновлены. Готового успешного результата по действующим сведениям ещё нет.':'Связанный обновлённый результат не установлен. Независимые уточнения не заменяют друг друга.'));
       box.append(link('К списку материалов','#/manager?'+params(f)));
     }catch(error){box.replaceChildren(el('h2',{},'Связанные материалы'),text('Не удалось прочитать связи: '+error.message),button('Повторить чтение связей',load,{class:'secondary'}));}
