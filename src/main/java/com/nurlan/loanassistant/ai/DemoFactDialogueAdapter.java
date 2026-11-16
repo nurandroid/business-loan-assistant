@@ -12,10 +12,14 @@ public final class DemoFactDialogueAdapter implements FactDialogueAdapter {
     public static final String FIVE="Выручка 900000 рублей в месяц. DEMO: пять уточнений.";
     public static final String ANSWER="Источник: бизнес.";
     public static final String FIFTH="Выручка 700000 рублей в месяц.";
+    /** Isolated TASK-023 scenario: an existing loan whose payment the entrepreneur does not know. */
+    public static final String WORKSHOP="Мастерская ремонтирует бытовую технику. Ежемесячная выручка 900000 RUB, операционные расходы 600000 RUB в месяц. Есть действующий кредит. Источник погашения нового кредита — выручка мастерской.";
+    public static final String WORKSHOP_QUESTION="Каков размер ежемесячного платежа по действующему кредиту? Если вы его не знаете, так и ответьте (DEMO).";
     private static final ObjectMapper JSON=new ObjectMapper();
     @Override public FactDialogueResult process(FactDialogueInput input) {
         var metadata=new ExtractionMetadata(null,"v1","v1",Duration.ZERO,0,null,null);
         String source=input.businessDescription();
+        if(WORKSHOP.equals(source)) return workshop(input,metadata);
         boolean five=FIVE.equals(source), complete=COMPLETE.equals(source), incomplete=INCOMPLETE.equals(source);
         if(!five && !complete && !incomplete) throw unsupported(metadata);
         for(var round:input.history()) {
@@ -45,6 +49,28 @@ public final class DemoFactDialogueAdapter implements FactDialogueAdapter {
                 if(complete)c.putNull("round");else c.put("round",1);
             } else unknown(repayment,false);
         }
+        return FactDialogueResponseValidator.validate(root.toString(),input,metadata);
+    }
+    /** Exact prepared workshop path: one question, then «Не знаю» ends the clarification with UNKNOWN. */
+    private static FactDialogueResult workshop(FactDialogueInput input,ExtractionMetadata metadata) {
+        for(var round:input.history()) {
+            String answer=round.answer().strip();
+            if(round.number()!=1 || !(answer.equals("Не знаю.") || answer.equals("Не знаю"))) throw unsupported(metadata);
+        }
+        boolean done=input.expectedRound()==1;
+        ObjectNode root=JSON.createObjectNode().put("capacityExceeded",false);
+        ObjectNode result=root.putObject("result"), facts=result.putObject("facts");
+        result.put("sufficient",done);
+        if(done) result.putNull("question"); else result.putObject("question").put("text",WORKSHOP_QUESTION);
+        money(facts.putObject("monthlyRevenue"),900000,"Ежемесячная выручка 900000 RUB","SOURCE_TEXT",null);
+        money(facts.putObject("operatingExpenses"),600000,"операционные расходы 600000 RUB в месяц","SOURCE_TEXT",null);
+        ObjectNode obligations=facts.putObject("existingObligationPayments");
+        unknown(obligations,true);
+        // The source only says that a loan exists; no amount is claimed and UNKNOWN is never zero.
+        obligations.withArray("candidates").addObject().put("origin","SOURCE_TEXT").putNull("round").put("quote","Есть действующий кредит").putNull("submittedValue").putNull("period");
+        ObjectNode repayment=facts.putObject("repaymentSource");
+        repayment.put("state","KNOWN").put("value","выручка мастерской").putNull("conflictDescription");
+        repayment.putArray("candidates").addObject().put("origin","SOURCE_TEXT").putNull("round").put("quote","выручка мастерской").put("submittedValue","выручка мастерской").putNull("period");
         return FactDialogueResponseValidator.validate(root.toString(),input,metadata);
     }
     private static void unknown(ObjectNode n,boolean monetary) {n.put("state","UNKNOWN").putNull("value").putNull("conflictDescription");if(monetary)n.putNull("period");n.putArray("candidates");}

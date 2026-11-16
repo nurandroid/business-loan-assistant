@@ -59,6 +59,55 @@ class AnalysisResponseValidatorTest {
         }
         ObjectNode changed=bakery.deepCopy();((ObjectNode)changed.get("loanTerms")).put("productVersion","other-product");assertThat(demo.supports(input(changed))).isFalse();
     }
+    static JsonNode named(String name)throws Exception {for(var f:fixtures())if(f.path("name").asText().equals(name))return f;throw new AssertionError(name);}
+    @Test void workshopFixturesAreExactIsolatedAndConsistentWithTheirFacts()throws Exception {
+        var unknown=named("task023-workshop-unknown-payment");var known=named("task023-workshop-known-payment-50000");var demo=new DemoAnalysisAdapter();
+        assertThat(unknown.get("application")).isEqualTo(known.get("application"));assertThat(unknown.get("loanTerms")).isEqualTo(known.get("loanTerms"));
+        assertThat(unknown.path("application").path("businessDescription").asText()).isEqualTo(DemoFactDialogueAdapter.WORKSHOP);
+        assertThat(unknown.path("application").path("businessName").asText()).isEqualTo("Учебная мастерская");
+        assertThat(unknown.path("application").path("loanPurpose").asText()).isEqualTo("Закупка запчастей и расходных материалов");
+        // each exact input selects its own record; the verdicts differ and both pass the structural validator
+        var u=demo.analyze(input(unknown));var k=demo.analyze(input(known));
+        assertThat(u.report().verdict()).isEqualTo(AnalysisReport.Verdict.INSUFFICIENT_INFORMATION);assertThat(k.report().verdict()).isEqualTo(AnalysisReport.Verdict.RECOMMEND_FOR_REVIEW);
+        assertThat(u.report().summary()).isNotEqualTo(k.report().summary());
+        // consistency of the prepared texts with the facts (the validator only checks structure and references)
+        var gap=u.report().missingInformation();assertThat(gap).hasSize(1);assertThat(gap.getFirst().inputRefs()).containsExactly("/confirmation/facts/existingObligationPayments");
+        assertThat(gap.getFirst().text()).contains("платёж").contains("неизвестен");assertThat(u.report().rationale()).contains("неизвестен");
+        assertThat(String.join(" ",u.report().summary(),u.report().rationale(),gap.getFirst().text())).doesNotContain("50000").doesNotContain("%");
+        var all=String.join(" ",k.report().summary(),k.report().rationale(),k.report().riskFactors().getFirst().text());
+        assertThat(all).contains("50000 RUB в месяц").doesNotContain("%").doesNotContain("одобр");assertThat(k.report().missingInformation()).isEmpty();assertThat(k.report().contradictions()).isEmpty();
+        assertThat(k.report().riskFactors().getFirst().inputRefs()).containsExactly("/confirmation/facts/existingObligationPayments");
+        // the payment value in the second record is the exact KNOWN 50000 MONTH fact, in no other form
+        assertThat(known.path("facts").path("existingObligationPayments").path("value").decimalValue()).isEqualByComparingTo("50000");
+        // near misses stay unsupported: other amounts, zero, NONE, other states, other application text or terms
+        for(var change:List.<java.util.function.Consumer<ObjectNode>>of(
+            f->((ObjectNode)f.path("facts").path("existingObligationPayments")).put("value",30000),
+            f->((ObjectNode)f.path("facts").path("existingObligationPayments")).put("value",0),
+            f->((ObjectNode)f.path("facts").path("existingObligationPayments")).put("value",new java.math.BigDecimal("50000.01")),
+            f->((ObjectNode)f.path("facts").path("existingObligationPayments")).put("period","YEAR"),
+            f->((ObjectNode)f.path("facts").path("existingObligationPayments")).put("state","NONE").putNull("value").putNull("period"),
+            f->((ObjectNode)f.path("facts").path("monthlyRevenue")).put("value",900001),
+            f->((ObjectNode)f.path("facts").path("repaymentSource")).put("value","бизнес"),
+            f->((ObjectNode)f.path("application")).put("termMonths",13),
+            f->((ObjectNode)f.path("application")).put("businessName","Учебная пекарня"),
+            f->((ObjectNode)f.path("loanTerms")).put("annualRatePercent",19))) {
+            ObjectNode a=known.deepCopy();change.accept(a);assertThat(demo.supports(input(a))).isFalse();
+            ObjectNode b=unknown.deepCopy();change.accept(b);if(b.equals(unknown))continue;
+            boolean sameAsKnown=b.path("facts").equals(known.path("facts"))&&b.path("application").equals(known.path("application"))&&b.path("loanTerms").equals(known.path("loanTerms"));
+            if(!sameAsKnown)assertThat(demo.supports(input(b))).isFalse();
+        }
+        // zero is not UNKNOWN: a KNOWN 0 payment has no prepared workshop analysis
+        ObjectNode zero=unknown.deepCopy();((ObjectNode)zero.path("facts").path("existingObligationPayments")).put("state","KNOWN").put("period","MONTH").put("value",0);
+        assertThat(demo.supports(input(zero))).isFalse();
+        // isolation from the bakery records: neither the bakery nor the older records match a workshop input and vice versa
+        var bakery=named("task021-bakery-reviewed");assertThat(demo.supports(input(bakery))).isTrue();
+        assertThat(demo.analyze(input(bakery)).report().verdict()).isEqualTo(AnalysisReport.Verdict.RECOMMEND_FOR_REVIEW);
+        ObjectNode mixed=bakery.deepCopy();mixed.set("application",unknown.get("application").deepCopy());assertThat(demo.supports(input(mixed))).isFalse();
+        ObjectNode mixed2=known.deepCopy();mixed2.set("facts",bakery.get("facts").deepCopy());assertThat(demo.supports(input(mixed2))).isFalse();
+        // every record keeps a unique selector (application + canonical facts); ten records after TASK-023
+        var seen=new HashSet<String>();for(var f:fixtures())assertThat(seen.add(f.get("application").toString()+f.get("facts"))).isTrue();
+        assertThat(fixtures().size()).isEqualTo(10);
+    }
     @Test void everyUnknownConflictMustBeReferencedEvenWithStopFactor()throws Exception {
         var personal=fixtures().get(3);var input=input(personal);var facts=(ObjectNode)input.confirmation().facts();
         ((ObjectNode)facts.get("operatingExpenses")).put("state","UNKNOWN").putNull("value").putNull("period");

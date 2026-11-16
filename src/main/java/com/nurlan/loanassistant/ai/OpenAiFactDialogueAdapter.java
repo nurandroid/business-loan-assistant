@@ -7,7 +7,7 @@ import java.util.Objects;
 /** Explicit construction only. Not registered with Spring or the public REAL operation. */
 public final class OpenAiFactDialogueAdapter implements FactDialogueAdapter {
     public static final String MODEL = OpenAiMonthlyRevenueExtractor.MODEL;
-    public static final String INSTRUCTION_VERSION = "v1";
+    public static final String INSTRUCTION_VERSION = "v2";
     public static final String SCHEMA_VERSION = "v1";
     public static final int MAX_OUTPUT_TOKENS = 32768;
     private final OpenAiExtractionCall call;
@@ -18,7 +18,7 @@ public final class OpenAiFactDialogueAdapter implements FactDialogueAdapter {
 
     private OpenAiFactDialogueAdapter(String key, String url, Duration attempt, Duration operation, EventListener events) {
         call = new OpenAiExtractionCall(key, url, attempt, operation, events,
-                "fact-dialogue-instruction-v1.txt", "fact-dialogue-schema-v1.json", "fact_dialogue_v1", MAX_OUTPUT_TOKENS);
+                "fact-dialogue-instruction-v2.txt", INSTRUCTION_VERSION, "fact-dialogue-schema-v1.json", "fact_dialogue_v1", MAX_OUTPUT_TOKENS);
     }
 
     static OpenAiFactDialogueAdapter forLocalTests(String url, Duration attempt, Duration operation, EventListener events) {

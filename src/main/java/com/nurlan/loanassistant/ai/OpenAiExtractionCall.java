@@ -34,6 +34,7 @@ final class OpenAiExtractionCall {
     static final String MODEL = OpenAiMonthlyRevenueExtractor.MODEL;
     static final String TEST_KEY = "fictional-task007-secret-marker";
     private final String instructionResource;
+    private final String instructionVersion;
     private final String schemaResource;
     private final String formatName;
     private final int maxOutputTokens;
@@ -46,6 +47,14 @@ final class OpenAiExtractionCall {
     OpenAiExtractionCall(String apiKey, String baseUrl, Duration attemptTimeout,
                          Duration operationTimeout, EventListener events, String instructionResource,
                          String schemaResource, String formatName, int maxOutputTokens) {
+        this(apiKey, baseUrl, attemptTimeout, operationTimeout, events, instructionResource, "v1",
+                schemaResource, formatName, maxOutputTokens);
+    }
+
+    OpenAiExtractionCall(String apiKey, String baseUrl, Duration attemptTimeout,
+                         Duration operationTimeout, EventListener events, String instructionResource,
+                         String instructionVersion, String schemaResource, String formatName, int maxOutputTokens) {
+        this.instructionVersion = instructionVersion;
         this.apiKey = apiKey;
         this.baseUrl = baseUrl;
         this.attemptTimeout = attemptTimeout;
@@ -209,8 +218,8 @@ final class OpenAiExtractionCall {
         return new ExtractionException(kind, metadata, !"monthly_revenue_v1".equals(formatName));
     }
 
-    private static ExtractionMetadata metadata(long started, int sends, Long input, Long output) {
-        return new ExtractionMetadata(MODEL, "v1", "v1",
+    private ExtractionMetadata metadata(long started, int sends, Long input, Long output) {
+        return new ExtractionMetadata(MODEL, instructionVersion, "v1",
                 Duration.ofNanos(System.nanoTime() - started), sends, input, output);
     }
 }

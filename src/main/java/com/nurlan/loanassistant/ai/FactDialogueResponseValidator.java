@@ -47,8 +47,12 @@ final class FactDialogueResponseValidator {
             var expenses = money(root.get("operatingExpenses"), input, false, false);
             var obligations = money(root.get("existingObligationPayments"), input, false, true);
             var source = text(root.get("repaymentSource"), input);
+            // sufficient means "ready to end the clarification and hand the collected facts to the
+            // person for review". It does not mean the financial data suffice for a positive analysis,
+            // so UNKNOWN may end the dialogue. An unresolved CONFLICT may not end it early; a conflicting
+            // summary is still published without a decision only at the round-five limit.
             if(sufficient) for(State state:List.of(revenue.state(),expenses.state(),obligations.state(),source.state()))
-                require(state==State.KNOWN || state==State.NONE);
+                require(state!=State.CONFLICT);
             return new FactDialogueResult(new FactModelResult(new BusinessFacts(revenue,expenses,obligations,source),question,sufficient),metadata);
         } catch (ExtractionException safe) { throw safe;
         } catch (Exception ignored) {

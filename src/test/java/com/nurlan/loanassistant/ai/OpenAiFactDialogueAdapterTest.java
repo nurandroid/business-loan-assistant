@@ -47,11 +47,64 @@ class OpenAiFactDialogueAdapterTest {
  @Test void zeroAndFifthRoundConsistencyAndOverflow() throws Exception {
   assertThat(run(wire(false,true),0).result().question()).isNotNull();
   assertThat(run(wire(false,false),5).result().sufficient()).isFalse();
-  invalid(wire(false,false),0);invalid(wire(true,true),0);invalid(wire(true,false),0);invalid(wire(false,true),5);
+  invalid(wire(false,false),0);invalid(wire(true,true),0);invalid(wire(false,true),5);
+  // TASK-023: sufficient=true with UNKNOWN facts and no question is a valid early end of the clarification (see sufficientEndsClarification...).
   var overflow=wire(false,false).put("capacityExceeded",true); invalid(overflow,5);
   overflow.putNull("result");invalid(overflow,5);
   Files.writeString(Path.of("target/fact-dialogue-overflow.json"),overflow.toString());
   overflow.put("capacityExceeded",false);invalid(overflow,5);
+ }
+ /** TASK-023 decision: sufficient = ready to hand the facts to the person; it no longer requires KNOWN/NONE. */
+ @Test void sufficientEndsClarificationEvenWithUnknownButNeverWithConflict() throws Exception {
+  for(int rounds:List.of(0,1,4)) {
+   var done=run(wire(true,false),rounds);
+   assertThat(done.result().sufficient()).isTrue();assertThat(done.result().question()).isNull();
+   var facts=done.result().facts();
+   for(var f:List.of(facts.monthlyRevenue(),facts.operatingExpenses(),facts.existingObligationPayments())) {
+    assertThat(f.state().name()).isEqualTo("UNKNOWN");assertThat(f.value()).isNull();assertThat(f.period()).isNull();assertThat(f.candidates()).isEmpty();
+   }
+  }
+  // sufficiency and the next question stay consistent before round five, and a fifth question is still forbidden
+  invalid(wire(true,true),0);invalid(wire(false,false),0);invalid(wire(false,false),4);invalid(wire(false,true),5);invalid(wire(true,true),5);
+  assertThat(run(wire(false,true),0).result().question()).isNotNull();
+  assertThat(run(wire(false,false),5).result().question()).isNull();
+  // an unresolved CONFLICT may not end the clarification early, with or without other UNKNOWN facts
+  var conflict=wire(true,false);var f=(ObjectNode)conflict.path("result").path("facts").path("monthlyRevenue");
+  f.put("state","CONFLICT").put("conflictDescription","Different revenue claims");
+  for(int i=0;i<2;i++) {
+   var c=OpenAiBusinessFactsExtractorTest.candidate(new java.math.BigDecimal(i==0?900000:700000),"MONTH","Revenue 900000 RUB monthly.");
+   c.put("origin","SOURCE_TEXT").putNull("round");f.withArray("candidates").add(c);
+  }
+  invalid(conflict,0);
+  // the same conflict without sufficiency (question present) remains valid, as before
+  var open=wire(false,true);((ObjectNode)open.path("result")).set("facts",conflict.path("result").path("facts").deepCopy());
+  assertThat(run(open,0).result().facts().monthlyRevenue().state().name()).isEqualTo("CONFLICT");
+ }
+ /** Other fact rules are untouched by the sufficiency change. */
+ @Test void sufficientDoesNotRelaxFactStructureNoneOrProvenance() throws Exception {
+  var knownNoSupport=wire(true,false);var facts=(ObjectNode)knownNoSupport.path("result").path("facts");
+  ((ObjectNode)facts.path("monthlyRevenue")).put("state","KNOWN").put("value",900000).put("period","MONTH");invalid(knownNoSupport,0);
+  var zeroAsUnknown=wire(true,false);((ObjectNode)zeroAsUnknown.path("result").path("facts").path("existingObligationPayments")).put("value",0);invalid(zeroAsUnknown,0);
+  var unknownWithPeriod=wire(true,false);((ObjectNode)unknownWithPeriod.path("result").path("facts").path("existingObligationPayments")).put("period","MONTH");invalid(unknownWithPeriod,0);
+  var noneRevenue=wire(true,false);((ObjectNode)noneRevenue.path("result").path("facts").path("monthlyRevenue")).put("state","NONE");invalid(noneRevenue,0);
+  var foreignQuote=wire(true,false);var rf=(ObjectNode)foreignQuote.path("result").path("facts").path("existingObligationPayments");
+  rf.withArray("candidates").add(OpenAiBusinessFactsExtractorTest.candidate(null,null,"quote absent from description").put("origin","SOURCE_TEXT").putNull("round"));invalid(foreignQuote,0);
+  var userEdit=wire(true,false);var uf=(ObjectNode)userEdit.path("result").path("facts").path("existingObligationPayments");
+  uf.withArray("candidates").add(OpenAiBusinessFactsExtractorTest.candidate(null,null,"Revenue 900000 RUB monthly.").put("origin","USER_EDIT").putNull("round"));invalid(userEdit,0);
+ }
+ /** The REAL instruction is versioned: v2 carries the new meaning, v1 stays as history, stored metadata says v2. */
+ @Test void instructionV2CarriesTheNewMeaningAndAdapterReportsIt() throws Exception {
+  String v1=new String(getClass().getResourceAsStream("/ai/fact-dialogue-instruction-v1.txt").readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+  String v2=new String(getClass().getResourceAsStream("/ai/fact-dialogue-instruction-v2.txt").readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+  assertThat(v1).contains("true is forbidden with UNKNOWN or CONFLICT");
+  assertThat(v2).doesNotContain("forbidden with UNKNOWN or CONFLICT").contains("True is forbidden with CONFLICT")
+   .contains("readiness to end the clarification").contains("not know").contains("Do not end early merely because a fact is UNKNOWN")
+   .contains("never means that the financial data are enough for a positive analysis").contains("Never present UNKNOWN as zero");
+  assertThat(v2.replace(v1.substring(0,v1.indexOf("Sufficient means")),"")).startsWith("Sufficient means readiness");
+  var result=run(wire(false,true),0);
+  assertThat(result.metadata().instructionVersion()).isEqualTo("v2");assertThat(result.metadata().schemaVersion()).isEqualTo("v1");
+  assertThat(OpenAiFactDialogueAdapter.INSTRUCTION_VERSION).isEqualTo("v2");
+  assertThat(stub.requests.getFirst().path("instructions").asText()).isEqualTo(v2);
  }
  @Test void sourceReferencesAndCapacityLimits() throws Exception {
   for(int count:List.of(6,16,17)) {
