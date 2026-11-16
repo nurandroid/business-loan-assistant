@@ -33,7 +33,7 @@ function reportView(m){
   for(const key of ['positiveFactors','riskFactors','contradictions','missingInformation','stopFactors']){
     for(const factor of m.analysis.report[key]){
       const li=[...report.querySelectorAll('li')].find(n=>n.querySelector('p')?.textContent===factor.text);
-      if(li)for(const ref of factor.inputRefs){const a=link('Сохранённые сведения',Object.entries(anchors).find(([prefix])=>ref.startsWith(prefix))?.[1]||'#manager-facts');a.addEventListener('click',e=>{e.preventDefault();const target=document.querySelector(a.getAttribute('href'));for(let parent=target;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;target?.scrollIntoView();target?.focus();});li.append(a,' ');}
+      if(li)for(const ref of factor.inputRefs){const sourceTitle=names[ref.split('/').at(-1)] || (ref.startsWith('/application/')?'Исходная заявка':ref.startsWith('/loanTerms')?'Условия кредита':'График платежей');const a=link(sourceTitle,Object.entries(anchors).find(([prefix])=>ref.startsWith(prefix))?.[1]||'#manager-facts');a.addEventListener('click',e=>{e.preventDefault();const target=document.querySelector(a.getAttribute('href'));for(let parent=target;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;target?.scrollIntoView();target?.focus();});li.append(a,' ');}
     }
   }
   return card(el('h2',{},'Анализ AI-помощника'),report);
@@ -84,7 +84,7 @@ export async function details(env,id,operationId,query=new URLSearchParams()){
   const closeAction=m.actions.find(x=>x.action==='CLOSE');if(closeAction)side.append(card(el('h2',{},'Комментарий при завершении рассмотрения'),text(closeAction.comment)));
   if(m.eligibility.closeAvailable){
     const form=el('form',{},field('comment','Комментарий менеджера',mismatch?'':saved?.comment||'',{area:true,maxlength:2000}),text('Текст сохранится с выбранным действием. Комментарий при завершении увидит предприниматель'),text('После завершения изменить комментарий нельзя. Это завершение рассмотрения материалов, не выдача кредита'));
-    const persist=()=>{const draft={comment:form.elements.comment.value,expectedReviewStatus:m.reviewStatus,app:id,report:operationId,version:raw(a.dataVersion)};volatileDrafts.set(key,draft);const ok=writeDraft(key,draft);if(!ok)env.notice('Черновик не сохранён в браузере. Текст остаётся на экране; после закрытия вкладки сохранность не гарантируется.');return ok;};
+    const persist=()=>{const draft={comment:form.elements.comment.value,expectedReviewStatus:m.reviewStatus,app:id,report:operationId,version:raw(a.dataVersion),editToken:[...crypto.getRandomValues(new Uint32Array(4))].join('-')};volatileDrafts.set(key,draft);const ok=writeDraft(key,draft);if(!ok)env.notice('Черновик не сохранён в браузере. Текст остаётся на экране; после закрытия вкладки сохранность не гарантируется.');return ok;};
     const actions=el('div',{class:'row'}),close=button('Завершить рассмотрение',()=>act('close'),{id:'close-review',disabled:!form.elements.comment.value.trim()});
     if(m.eligibility.takeAvailable)actions.append(button('Взять в работу',()=>act('take'),{id:'take-review'}));actions.append(close);form.append(actions);
     form.addEventListener('input',()=>{persist();close.disabled=!form.elements.comment.value.trim();});form.addEventListener('submit',e=>e.preventDefault());

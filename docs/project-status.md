@@ -149,4 +149,4 @@ saved question/answer context and validated facts/question/sufficiency proposals
 It is not connected to public advance, answers or confirmations; those remain
 planned. See [integration](ai/integration.md) for trust and resource boundaries.
 
-TASK-022: manager flow implementation in progress; acceptance and closure pending.
+TASK-022: manager flow locally implemented; verification recorded in the external handoff; acceptance and closure pending.

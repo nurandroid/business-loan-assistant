@@ -1,6 +1,6 @@
 # TASK-022 — Manager flow
 
-Status: implementation in progress; not accepted or closed.
+Status: local implementation; verification recorded in the external handoff; not accepted or closed.
 Base: 21f507b4138e94ad621d7a901d3e654de1c55d75.
 
 The manager UI uses the existing review projection and immutable materials API.

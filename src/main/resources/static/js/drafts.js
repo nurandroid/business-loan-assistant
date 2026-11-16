@@ -9,7 +9,7 @@ function oldForm(value,editing) {
   return object(value)&&Object.keys(value).length===8&&formFields.every(name=>typeof value[name]==='string')&&
     (editing?version(value.expectedDataVersion):value.expectedDataVersion===null);
 }
-// Only the four known BASE entrepreneur formats, bound by caller-supplied server
+// Known BASE entrepreneur and manager formats, bound by caller-supplied server
 // context. No key enumeration, version guessing, command migration or old deletion.
 function legacyDraft(key,scope) {
   if(key.startsWith('manager.')&&scope?.kind==='manager'&&uuid(scope.report)&&key==='manager.'+scope.report){

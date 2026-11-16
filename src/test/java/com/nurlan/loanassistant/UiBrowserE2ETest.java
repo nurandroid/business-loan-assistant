@@ -115,6 +115,39 @@ class UiBrowserE2ETest {
     }
     void preparedConfirmation(){createDemo();start();answer(DemoFactDialogueAdapter.ANSWER);confirmPreparedSummary();}
 
+    @Test @Order(31) void managerMigrationFailureRetainsSourceAndNewCopyWins()throws Exception {
+        preparedConfirmation();String id=currentApp();changes("start-analysis");String op=reportId();String key="manager."+op,hash="#/manager/"+id+"/"+op;
+        String legacy="{\"comment\":\"Старый менеджерский текст\",\"expectedReviewStatus\":\"NEW\"}";
+        driver.executeScript("sessionStorage.setItem(arguments[0],arguments[1]);Storage.prototype.setItem=function(){throw new DOMException('Injected failure','QuotaExceededError')}","bla.draft."+key,legacy);
+        go(hash);bodyContains("Черновик не сохранён в браузере");assertThat(find("comment").getAttribute("value")).isEqualTo("Старый менеджерский текст");
+        assertThat(driver.executeScript("return sessionStorage.getItem(arguments[0])","bla.draft."+key)).isEqualTo(legacy);assertThat(driver.executeScript("return localStorage.getItem(arguments[0])","bla.draft.v2."+key)).isNull();
+        driver.navigate().refresh();ready();type("comment","Новая копия важнее старой");driver.navigate().refresh();ready();assertThat(find("comment").getAttribute("value")).isEqualTo("Новая копия важнее старой");
+        type("comment","Совпадающий новый ввод");String path="/api/manager/applications/"+id+"/reviews/"+op+"/close";
+        driver.executeScript("const original=fetch;window.fetch=async(url,init)=>{const r=await original(url,init);if(url===arguments[0]&&init?.method==='POST')await new Promise(resolve=>setTimeout(resolve,1600));return r;}",path);
+        click("close-review");type("comment","Совпадающий новый ввод");bodyContains("Ваш несохранённый комментарий");
+        assertThat((String)driver.executeScript("return localStorage.getItem(arguments[0])","bla.draft.v2."+key)).contains("Совпадающий новый ввод");
+    }
+    @Test @Order(30) void managerRelatedChainReadFailureAndTerminalSuccess()throws Exception {
+        preparedConfirmation();String id=currentApp(),aid=attemptId();changes("start-analysis");String rootOp=reportId();
+        String confirmations="/api/applications/"+id+"/fact-attempts/"+aid+"/confirmations";
+        String root=get(confirmations).path("currentConfirmationId").asText();
+        ObjectNode facts=get(confirmations+"/"+root).path("facts").deepCopy();((ObjectNode)facts.path("monthlyRevenue")).put("value",1500001);
+        var correction=send("POST",confirmations+"/"+root+"/corrections",JSON.createObjectNode().put("expectedDataVersion",1).set("facts",facts).toString());assertThat(correction.statusCode()).isEqualTo(201);
+        String middle=JSON.readTree(correction.body()).path("confirmationId").asText();
+        facts=get(confirmations+"/"+middle).path("facts").deepCopy();((ObjectNode)facts.path("monthlyRevenue")).put("value",1500000);
+        correction=send("POST",confirmations+"/"+middle+"/corrections",JSON.createObjectNode().put("expectedDataVersion",1).set("facts",facts).toString());assertThat(correction.statusCode()).isEqualTo(201);
+        String terminal=JSON.readTree(correction.body()).path("confirmationId").asText();String hash="#/manager/"+id+"/"+rootOp;
+        go(hash);bodyContains("Готового успешного результата по действующим сведениям ещё нет");
+        driver.executeScript("const original=fetch;window.fetch=(url,init)=>{if(url===arguments[0]){window.fetch=original;return Promise.reject(new TypeError('Injected chain read failure'));}return original(url,init);}",confirmations);
+        changes("refresh-materials");bodyContains("Не удалось прочитать связи");driver.findElement(By.xpath("//button[normalize-space()='Повторить чтение связей']")).click();bodyContains("Готового успешного результата по действующим сведениям ещё нет");
+        go("#/entrepreneur/"+id+"?attempt="+aid+"&confirmation="+terminal);changes("start-analysis");String updated=reportId();go(hash);
+        assertThat(driver.findElement(By.linkText("Открыть обновлённые материалы")).getAttribute("href")).contains(updated);assertThat(driver.findElements(By.id("close-review"))).isEmpty();narrowCapture("manager-historical-chain");
+        // Isolated projection preparation: exercise multiple product results without changing providers or production fixtures.
+        String extra=UUID.randomUUID().toString(),material="/api/manager/applications/"+id+"/reviews/"+rootOp;
+        driver.executeScript("const original=fetch;window.fetch=async(url,init)=>{const response=await original(url,init);if(url===arguments[0]){const value=await response.json();value.eligibility.linkedSuccessfulReviews.push({analysisOperationId:arguments[1],confirmationId:arguments[2],productVersion:'test-second-product',reviewStatus:'NEW'});return new Response(JSON.stringify(value),{status:200,headers:{'Content-Type':'application/json'}});}return response;}",material,extra,terminal);
+        changes("refresh-materials");bodyContains("Выберите конкретный результат по действующим сведениям");
+        assertThat(driver.findElements(By.cssSelector("#main a[href*='"+updated+"']"))).hasSize(1);assertThat(driver.findElements(By.cssSelector("#main a[href*='"+extra+"']"))).hasSize(1);
+    }
     @Test @Order(29) void managerLateCloseKeepsNewInputAndSeparateRole()throws Exception {
         preparedConfirmation();String id=currentApp();changes("start-analysis");String op=reportId();String path="/api/manager/applications/"+id+"/reviews/"+op;
         go("#/manager/"+id+"/"+op);type("comment","Сохранённое заключение");
@@ -150,7 +183,7 @@ class UiBrowserE2ETest {
         driver.executeScript("sessionStorage.setItem(arguments[0],JSON.stringify({comment:'Старый черновик',expectedReviewStatus:'NEW'}))","bla.draft.manager."+op);
         go("#/manager/"+id+"/"+op);assertThat(find("comment").getAttribute("value")).isEqualTo("Старый черновик");
         assertThat((String)driver.executeScript("return localStorage.getItem(arguments[0])","bla.draft.v2.manager."+op)).contains("Старый черновик");
-        type("comment","Отправлено с TAKE");changes("take-review");bodyContains("Отправлено с TAKE");
+        type("comment","Отправлено с TAKE");driver.navigate().refresh();ready();assertThat(find("comment").getAttribute("value")).isEqualTo("Отправлено с TAKE");changes("take-review");driver.findElement(By.xpath("//summary[normalize-space()='История действий']")).click();bodyContains("Отправлено с TAKE");
         assertThat(find("comment").getAttribute("value")).isEmpty();assertThat(driver.findElements(By.id("take-review"))).isEmpty();
         driver.navigate().refresh();ready();assertThat(find("comment").getAttribute("value")).isEmpty();
         type("comment","Заключение после TAKE");changes("close-review");assertThat(driver.findElements(By.id("comment"))).isEmpty();bodyContains("Заключение после TAKE");
@@ -327,7 +360,7 @@ class UiBrowserE2ETest {
         newFields.put("industry","Исторический отчёт");assertThat(send("PUT",path,newFields.toString()).statusCode()).isEqualTo(200);
         go("#/manager/"+demoApp+"/"+demoReport);find("historical-review");
         assertThat(driver.findElements(By.id("take-review"))).isEmpty();assertThat(driver.findElements(By.id("close-review"))).isEmpty();
-        assertThat(driver.findElements(By.cssSelector("[aria-label='График платежей'] tbody tr"))).hasSize(12);bodyContains("Источник: бизнес.");
+        assertThat(driver.findElements(By.cssSelector("[aria-label='График платежей'] tbody tr"))).hasSize(12);driver.findElement(By.xpath("//summary[normalize-space()='Дополнительные материалы']")).click();driver.findElement(By.xpath("//summary[normalize-space()='Полный разговор']")).click();bodyContains("Источник: бизнес.");
         go("#/entrepreneur/"+demoApp+"?report="+demoReport);assertThat(attemptId()).isEqualTo(demoAttempt);find("confirmation-select");bodyContains("Исторические материалы: новые действия менеджера недоступны.");
     }
 
