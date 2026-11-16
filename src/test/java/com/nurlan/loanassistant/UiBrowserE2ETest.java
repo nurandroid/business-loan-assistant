@@ -115,6 +115,17 @@ class UiBrowserE2ETest {
     }
     void preparedConfirmation(){createDemo();start();answer(DemoFactDialogueAdapter.ANSWER);confirmPreparedSummary();}
 
+    @Test @Order(29) void managerLateCloseKeepsNewInputAndSeparateRole()throws Exception {
+        preparedConfirmation();String id=currentApp();changes("start-analysis");String op=reportId();String path="/api/manager/applications/"+id+"/reviews/"+op;
+        go("#/manager/"+id+"/"+op);type("comment","Сохранённое заключение");
+        driver.executeScript("const original=fetch;window.fetch=async(url,init)=>{const r=await original(url,init);if(url===arguments[0]&&init?.method==='POST')await new Promise(resolve=>setTimeout(resolve,1600));return r;}",path+"/close");
+        click("close-review");type("comment","Другой текст во время отправки");bodyContains("Комментарий при завершении рассмотрения");bodyContains("Ваш несохранённый комментарий");bodyContains("Другой текст во время отправки");
+        assertThat(get(path).path("actions").get(0).path("comment").asText()).isEqualTo("Сохранённое заключение");assertThat(driver.findElements(By.id("comment"))).isEmpty();
+        narrowCapture("manager-unsent-after-close");
+        driver.executeScript("document.querySelector('aside').scrollIntoView({block:'start'})");screenshot("manager-unsent-visible");
+        driver.findElement(By.linkText("Предприниматель")).click();ready();bodyContains("Сохранённое заключение");
+        assertThat(driver.findElement(By.id("main")).getText()).doesNotContain("Другой текст во время отправки");
+    }
     @Test @Order(28) void managerDraftSurvivesTabCloseAndSnapshotFailureBlocksPost()throws Exception {
         preparedConfirmation();String id=currentApp();changes("start-analysis");String op=reportId();String hash="#/manager/"+id+"/"+op;
         go(hash);type("comment","Черновик после закрытия вкладки <b>текст</b>");
@@ -431,7 +442,7 @@ class UiBrowserE2ETest {
         String path="/api/applications/"+id+"/fact-attempts/"+aid+"/confirmations/"+root;
         ObjectNode facts=get(path).path("facts").deepCopy();((ObjectNode)facts.path("monthlyRevenue")).put("value",1500003);
         assertThat(send("POST",path+"/corrections",JSON.createObjectNode().put("expectedDataVersion",1).set("facts",facts).toString()).statusCode()).isEqualTo(201);
-        changes("confirm-correction");bodyContains("подтверждённые сведения заменены");
+        changes("confirm-correction");bodyContains("Финансовые сведения заменены");
         assertThat(find("monthlyRevenue-value").getAttribute("value")).isEqualTo("1500002");
         assertThat(new Select(find("confirmation-select")).getFirstSelectedOption().getAttribute("value")).isEqualTo(root);
         assertThat(get("/api/applications/"+id+"/fact-attempts/"+aid+"/confirmations").path("nodes")).hasSize(2);

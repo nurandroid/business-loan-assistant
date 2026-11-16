@@ -54,6 +54,7 @@ async function action(form,work){
     notice(spec.context.label+'…');
     spec.context={...spec.context,...(spec.context.draft?{draftSnapshot:spec.context.draftSnapshot ?? JSON.stringify(readDraft(spec.context.draft))}:{})};
     const result=await execute(spec);
+    if(spec.context.kind==='manager')completeManagerDraft(result);
     if(spec.context.kind==='create')try{remember(result.data.id);}catch{/* Server ID remains in the command Location. */}
     if(turn!==generation||location.hash!==hash)return Promise.reject(new Error('Команда завершена в прежнем контексте.'));
     await completed(result,hash,true);hash=location.hash;changed=true;
@@ -63,11 +64,18 @@ async function action(form,work){
   catch(error){if(turn===generation){showError(error,form);if(['CONFIRMATION_SUPERSEDED','DATA_VERSION_CONFLICT','REVIEW_STATE_CONFLICT','DIALOG_STATE_CONFLICT','ANALYSIS_ALREADY_COMPLETED'].includes(error.body?.code))changed=true;}}
   finally{if(changed&&turn===generation&&location.hash===hash)await render();mutating=false;buttons.forEach(([b,disabled])=>b.disabled=disabled);recoveryView();}
 }
+function completeManagerDraft(result){
+  const c=result.context;
+  if(c.kind==='manager'&&result.status!==202&&typeof c.draftSnapshot==='string'){
+    manager.completedDraft(c.draft,c.draftSnapshot);
+    clearDraft(c.draft,c.draftSnapshot);
+  }
+}
 async function completed(result,startedHash,defer=false,startedTurn=generation){
+  completeManagerDraft(result);
   const c=result.context;
   if(c.kind==='create')try{remember(result.data.id);}catch{/* URL also retains ID */}
   if(location.hash!==startedHash||startedTurn!==generation)return;
-  if(c.kind==='manager'&&result.status!==202)manager.completedDraft(c.draft,c.draftSnapshot);
   const cleared=result.status!==202&&c.draft&&typeof c.draftSnapshot==='string'&&clearDraft(c.draft,c.draftSnapshot);
   if(c.kind==='edit'&&cleared)clearDraft('editing.'+c.app,JSON.stringify({version:c.editingVersion}));
   let destination=location.hash;
