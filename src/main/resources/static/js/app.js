@@ -1,7 +1,7 @@
 import {get,raw} from './api.js';
 import {execute,replay,pending,isBusy,observed} from './commands.js';
 import {el,button,link,text,errors,errorMessage} from './view.js';
-import {clearDraft,remember,readDraft} from './drafts.js';
+import {clearDraft,remember,readDraft,writeDraft} from './drafts.js';
 import * as entrepreneur from './entrepreneur.js';
 import * as manager from './manager.js';
 const main=document.getElementById('main'),noticeBox=document.getElementById('notice'),recovery=document.getElementById('recovery');
@@ -9,6 +9,12 @@ let mode=null,product=null,generation=0,mutating=false;
 function notice(message,success=false){noticeBox.replaceChildren(el('div',{class:success?'success':'info'},message));}
 function showError(error,form){if(form)errors(form,error);noticeBox.replaceChildren(el('div',{class:'error-box',role:'alert'},errorMessage(error)));}
 function env(){const turn=generation;return{mode,product,current:()=>turn===generation,notice:(...args)=>{if(turn===generation)notice(...args);},error:(...args)=>{if(turn===generation)showError(...args);},command,action,refresh:()=>render(),canonical:hash=>{if(turn===generation&&location.hash!==hash)history.replaceState(null,'',hash);}};}
+function roleLinks(){
+  const role=location.hash.startsWith('#/manager')?'manager':'entrepreneur';
+  const routes=readDraft('navigation.roles') || {};
+  routes[role]=location.hash || '#/entrepreneur';writeDraft('navigation.roles',routes);
+  for(const name of ['entrepreneur','manager'])document.getElementById(name+'-role').href=routes[name] || '#/'+name;
+}
 async function render(navigation=false){
   const turn=++generation,hash=location.hash || '#/entrepreneur';
   const [path,search='']=hash.slice(2).split('?'),parts=path.split('/'),query=new URLSearchParams(search);
@@ -20,6 +26,7 @@ async function render(navigation=false){
     const content=parts[0]==='manager'?(parts.length===3?await manager.details(env(),parts[1],parts[2]):await manager.list(env(),query)):(parts[1]?await entrepreneur.application(env(),parts[1],query):await entrepreneur.home(env()));
     if(turn===generation){main.replaceChildren(content);main.removeAttribute('aria-busy');if(navigation){main.focus({preventScroll:true});window.scrollTo(0,0);}const fact=query.get('fact');if(['monthlyRevenue','operatingExpenses','existingObligationPayments','repaymentSource'].includes(fact))main.querySelector('[data-edit-fact="'+fact+'"]')?.click();}
   }catch(error){if(turn===generation){main.replaceChildren(el('h1',{},'Данные недоступны'),el('div',{class:'error-box'},errorMessage(error)),button('Повторить чтение',()=>render()),link('К началу','#/entrepreneur'));main.removeAttribute('aria-busy');}}
+  if(turn===generation)roleLinks();
   recoveryView();
 }
 async function config(){
@@ -65,7 +72,8 @@ async function completed(result,startedHash,defer=false,startedTurn=generation){
   if(c.kind==='confirm'||c.kind==='correction')destination=entrepreneur.route(c.app,c.attempt,null,result.data.confirmationId);
   const noChange=c.kind==='edit'&&raw(result.data.dataVersion)===String(c.baseVersion);
   if(c.kind==='edit'&&!noChange)destination=entrepreneur.route(c.app, null,null,null,'application');
-  notice(result.status===202?'Операция продолжается. Связь сохранена; можно проверить состояние или повторить исходную команду.':noChange?'Изменений нет: версия осталась прежней.':c.kind==='correction'?'Обновлённые сведения подтверждены. Получите новый предварительный результат':c.kind==='answer'?'Ответ сохранён.':'Команда сохранена. Актуальное состояние перечитано с сервера.',result.status!==202);
+  const message=result.status===202?'Обработка продолжается. Можно проверить готовность результата.':noChange?'Изменений нет: версия осталась прежней.':c.kind==='correction'?'Обновлённые сведения подтверждены. Получите новый предварительный результат':c.kind==='confirm'?'Сведения подтверждены':c.kind==='answer'?'Ответ сохранён':null;
+  if(message)notice(message,result.status!==202);else noticeBox.replaceChildren();
   if(defer){history.replaceState(null,'',destination);return;}
   if(location.hash!==destination)location.hash=destination;else await render();
   if(result.status===202)poll(result.key,startedHash,generation);

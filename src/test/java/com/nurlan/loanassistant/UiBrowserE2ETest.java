@@ -86,8 +86,8 @@ class UiBrowserE2ETest {
         Files.write(dir.resolve(name+".png"),driver.getScreenshotAs(OutputType.BYTES));
     }
     void ready(){wait.until(d->d.findElement(By.id("main")).getAttribute("aria-busy")==null && !d.findElements(By.cssSelector("#main h1")).isEmpty());var checks=driver.findElements(By.linkText("Проверить сведения"));if(!checks.isEmpty()){checks.getFirst().click();wait.until(d->!d.findElements(By.id("confirm-facts")).isEmpty());}}
-    WebElement find(String id){if(id.equals("confirm-facts")){wait.until(d->!d.findElements(By.id(id)).isEmpty()||!d.findElements(By.linkText("Проверить сведения")).isEmpty());var checks=driver.findElements(By.linkText("Проверить сведения"));if(!checks.isEmpty()){checks.getFirst().click();ready();}}return wait.until(ExpectedConditions.visibilityOfElementLocated(By.id(id)));}
-    void type(String id,String value){openFact(id);var input=find(id);input.clear();input.sendKeys(value);}
+    WebElement find(String id){if(id.equals("confirm-facts")){wait.until(d->!d.findElements(By.id(id)).isEmpty()||!d.findElements(By.linkText("Проверить сведения")).isEmpty());var checks=driver.findElements(By.linkText("Проверить сведения"));if(!checks.isEmpty()){checks.getFirst().click();ready();}}var found=wait.until(ExpectedConditions.presenceOfElementLocated(By.id(id)));driver.executeScript("for(let p=arguments[0].parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true",found);return wait.until(ExpectedConditions.visibilityOfElementLocated(By.id(id)));}
+    void type(String id,String value){if(id.equals("applicationId")){driver.executeScript("const f=document.getElementById('applicationId');for(let p=f?.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true");}openFact(id);var input=find(id);input.clear();input.sendKeys(value);}
     void choose(String id,String value){openFact(id);new Select(find(id)).selectByValue(value);}
     void openFact(String id){String name=id.split("-")[0];var buttons=driver.findElements(By.cssSelector("[data-edit-fact=\""+name+"\"]"));if(!buttons.isEmpty()&&!driver.findElement(By.id(id)).isDisplayed())buttons.getFirst().click();}
     void click(String id){wait.until(ExpectedConditions.elementToBeClickable(By.id(id))).click();}
@@ -123,50 +123,50 @@ class UiBrowserE2ETest {
         var response=send("POST",path+"/corrections",JSON.createObjectNode().put("expectedDataVersion",1).set("facts",facts).toString());
         assertThat(response.statusCode()).as(response.body()).isEqualTo(201);String current=JSON.readTree(response.body()).path("confirmationId").asText();
         driver.executeScript("localStorage.clear();sessionStorage.clear()");go("#/entrepreneur/"+id);
-        bodyContains("Исправления подтверждены. Нового успешного анализа ещё нет.");bodyContains(current);assertThat(find("start-analysis").isEnabled()).isFalse();
+        bodyContains("Исправления подтверждены. Нового успешного анализа ещё нет.");assertThat(new Select(find("confirmation-select")).getFirstSelectedOption().getAttribute("value")).isEqualTo(current);assertThat(find("start-analysis").isEnabled()).isFalse();
         assertThat(get("/api/applications/"+id+"/fact-attempts/"+attempt).path("confirmationId").asText()).isEqualTo(root);
         go("#/manager/"+id+"/"+op);bodyContains("Финансовые сведения заменены");assertThat(driver.findElements(By.id("take-review"))).isEmpty();assertThat(driver.findElements(By.id("close-review"))).isEmpty();
     }
 
+    void settled(){wait.until(d->d.findElement(By.id("main")).getAttribute("aria-busy")==null&&!d.findElements(By.cssSelector("#main h1")).isEmpty());}
+    WebElement namedButton(String name){return wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//button[normalize-space()='"+name+"']")));}
+    void namedAction(String name){var old=namedButton(name);old.click();wait.until(ExpectedConditions.stalenessOf(old));settled();}
+    void namedLink(String name){var old=driver.findElement(By.linkText(name));old.click();wait.until(ExpectedConditions.stalenessOf(old));settled();}
     @Test @Order(1) void emptyManagerAndFullPreparedDemo()throws Exception {
-        go("#/manager");find("empty-reviews");
-        go("#/entrepreneur");
+        driver.get(origin+"/");settled();
+        namedButton("Подставить учебный пример").click();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class)).isZero();
-        click("fill-demo");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class)).isZero();
-        changes("create-application");demoApp=currentApp();start();demoAttempt=attemptId();
+        namedAction("Продолжить с помощником");
         bodyContains("Укажите источник погашения");
-        answer("  Источник: бизнес.  ");
-        find("confirm-facts");
-        type("monthlyRevenue-value","1500000");type("operatingExpenses-value","1000000");
-        choose("existingObligationPayments-state","NONE");type("repaymentSource-value","Доход бизнеса");
-        assertThat(driver.findElement(By.id("existingObligationPayments-value")).isDisplayed()).isFalse();
-        driver.manage().window().setSize(new Dimension(390,844));
-        assertThat((Boolean)driver.executeScript("return document.documentElement.scrollWidth<=innerWidth")).isTrue();
-        assertThat(find("confirm-facts").isEnabled()).isTrue();screenshot("narrow-summary");
-        driver.manage().window().setSize(new Dimension(1360,1000));
-        screenshot("demo-editable-summary");changes("confirm-facts");
-        bodyContains("Неизменяемое подтверждение");
-        verify(analysis,never()).analyze(any());
-        changes("start-analysis");demoReport=reportId();
-        bodyContains("Рекомендуется к рассмотрению");bodyContains("55 008,00 RUB");
+        assertThat(driver.findElements(By.xpath("//*[normalize-space(text())='Укажите источник погашения (DEMO).']")).stream().filter(WebElement::isDisplayed).count()).isEqualTo(1);
+        assertThat(driver.findElements(By.xpath("//h2[normalize-space()='Предварительный результат']"))).isEmpty();
+        namedButton("Подставить учебный ответ").click();
+        assertThat(driver.findElement(By.cssSelector("textarea[name='answer']")).getAttribute("value")).isEqualTo("Источник: бизнес.");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM fact_answers",Integer.class)).isZero();
+        screenshot("fix1-question-desktop");namedAction("Отправить ответ");
+        namedLink("Проверить сведения");
+        bodyContains("Если всё верно — подтвердите");
+        assertThat(driver.findElement(By.cssSelector("[data-fact='monthlyRevenue']")).getText()).contains("900000");
+        assertThat(driver.findElement(By.cssSelector("[data-fact='existingObligationPayments']")).getText()).contains("50000");
+        narrowCapture("fix1-primary-check");
+        namedAction("Подтвердить сведения");verify(analysis,never()).analyze(any());
+        narrowCapture("fix1-analysis-action");namedAction("Получить предварительный результат");
+        bodyContains("Рекомендуется к рассмотрению");bodyContains("подготовленный учебный анализ");
         assertThat(driver.findElements(By.cssSelector("[aria-label='График платежей'] tbody tr"))).hasSize(12);
+        narrowCapture("fix1-result");
+        String resultHash=driver.getCurrentUrl();demoApp=currentApp();demoAttempt=attemptId();demoReport=reportId();
         var stored=get("/api/applications/"+demoApp+"/analyses/"+demoReport);
         assertThat(stored.path("status").asText()).isEqualTo("SUCCEEDED");
         assertThat(stored.path("repaymentPlan").path("totalRepayment").decimalValue()).isEqualByComparingTo("660095.96");
-        String hash=driver.getCurrentUrl();driver.navigate().refresh();ready();assertThat(driver.getCurrentUrl()).isEqualTo(hash);
-        assertThat(attemptId()).isEqualTo(demoAttempt);assertThat(reportId()).isEqualTo(demoReport);
-        screenshot("demo-succeeded-analysis");
-        go("#/manager/"+demoApp+"/"+demoReport);
-        assertThat(find("close-review").isEnabled()).isFalse();
-        changes("take-review");bodyContains("В работе");
-        type("comment","Сведения и график рассмотрены. Учебное рассмотрение завершено.");changes("close-review");bodyContains("Рассмотрение закрыто");
-        assertThat(get("/api/manager/applications/"+demoApp+"/reviews/"+demoReport).path("actions")).hasSize(2);
-        assertThat(jdbc.queryForObject("SELECT original_answer FROM fact_answers WHERE application_id=?::uuid",String.class,demoApp)).isEqualTo("  Источник: бизнес.  ");
-        verify(analysis,times(1)).analyze(any());screenshot("demo-manager-closed");
-        go("#/entrepreneur/"+demoApp+"?report="+demoReport);bodyContains("Комментарий при завершении рассмотрения");bodyContains("Сведения и график рассмотрены. Учебное рассмотрение завершено.");bodyContains("Рассмотрение завершено");screenshot("entrepreneur-closed-review");
+        driver.findElement(By.linkText("Менеджер")).click();settled();
+        namedLink("Учебная пекарня");
+        namedAction("Взять в работу");type("comment","Сведения и график рассмотрены. Учебное рассмотрение завершено.");namedAction("Закрыть рассмотрение");
+        driver.findElement(By.linkText("Предприниматель")).click();settled();
+        assertThat(driver.getCurrentUrl()).isEqualTo(resultHash);
+        namedAction("Обновить статус рассмотрения");bodyContains("Комментарий при завершении рассмотрения");bodyContains("Сведения и график рассмотрены. Учебное рассмотрение завершено.");
+        assertThat(jdbc.queryForObject("SELECT original_answer FROM fact_answers WHERE application_id=?::uuid",String.class,demoApp)).isEqualTo("Источник: бизнес.");
+        verify(analysis,times(1)).analyze(any());screenshot("entrepreneur-closed-review");
     }
-
     @Test @Order(2) void lostRealCreateResponseRefreshAndExactExplicitReplay()throws Exception {
         int before=jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class);
         click("fill-demo");loseNext("/api/applications");click("create-application");
@@ -288,7 +288,7 @@ class UiBrowserE2ETest {
         assertThat(find("comment").getAttribute("value")).isEqualTo("Сохранить мой комментарий");
         click("accept-review-status");changes("close-review");bodyContains("Рассмотрение закрыто");
         // A second review loses TAKE's response after commit, then closes externally before explicit replay.
-        go("#/entrepreneur/"+id);driver.findElement(By.xpath("//summary[normalize-space()='Другой разговор по этой заявке']")).click();changes("new-attempt");answer(DemoFactDialogueAdapter.ANSWER);confirmPreparedSummary();changes("start-analysis");op=reportId();base="/api/manager/applications/"+id+"/reviews/"+op;
+        go("#/entrepreneur/"+id);changes("new-attempt");answer(DemoFactDialogueAdapter.ANSWER);confirmPreparedSummary();changes("start-analysis");op=reportId();base="/api/manager/applications/"+id+"/reviews/"+op;
         go("#/manager/"+id+"/"+op);loseNext(base+"/take");click("take-review");bodyContains("Повторить сохранённый запрос");
         assertThat(send("POST",base+"/close","{\"expectedDataVersion\":1,\"expectedReviewStatus\":\"IN_PROGRESS\",\"comment\":\"Закрыто извне\"}").statusCode()).isEqualTo(201);
         driver.navigate().refresh();ready();driver.findElement(By.cssSelector("[data-replay]")).click();bodyContains("Рассмотрение закрыто");
@@ -324,6 +324,7 @@ class UiBrowserE2ETest {
         driver.executeScript("location.hash=arguments[0]","#/entrepreneur/"+id);
         driver.executeScript("location.hash=arguments[0]","#/entrepreneur/"+other);
         wait.until(d->d.getCurrentUrl().contains(other));ready();
+        driver.findElement(By.xpath("//summary[normalize-space()='О заявке']")).click();
         new WebDriverWait(driver,Duration.ofSeconds(3)).until(d->d.findElement(By.id("main")).getText().contains(other));
         Thread.sleep(800);
         assertThat(driver.getCurrentUrl()).contains(other);assertThat(driver.findElement(By.id("main")).getText()).contains(other);
@@ -359,7 +360,8 @@ class UiBrowserE2ETest {
             driver.executeScript("window.scrollTo(0,0)");
             screenshot(name+"-"+width);
             var detail=driver.findElements(By.cssSelector("[data-testid='application-form'],[data-testid='facts-form'],[data-analysis-status],#answer")).stream().filter(WebElement::isDisplayed).toList();
-            if(!detail.isEmpty()){driver.executeScript("arguments[0].scrollIntoView({block:'start'})",detail.getFirst());screenshot(name+"-"+width+"-detail");}
+            if(detail.isEmpty()){var actions=driver.findElements(By.id("start-analysis")).stream().filter(WebElement::isDisplayed).toList();if(!actions.isEmpty())detail=List.of(actions.getFirst().findElement(By.xpath("ancestor::section[1]")));}
+            if(!detail.isEmpty()){driver.executeScript("(arguments[0].id==='answer'?arguments[0].closest('form'):arguments[0]).scrollIntoView({block:'start'})",detail.getFirst());screenshot(name+"-"+width+"-detail");}
             if(!detail.isEmpty()&&detail.getFirst().getTagName().equals("form")){var submit=detail.getFirst().findElement(By.cssSelector("button[type='submit']"));driver.executeScript("arguments[0].scrollIntoView({block:'center'})",submit);screenshot(name+"-"+width+"-action");}
             if(name.equals("result-with-review")){var schedule=driver.findElement(By.cssSelector(".table-wrap"));driver.executeScript("arguments[0].scrollIntoView({block:'start'})",schedule);screenshot(name+"-"+width+"-schedule");}
         }
@@ -462,6 +464,75 @@ class UiBrowserE2ETest {
         String id=createByHttp(DemoFactDialogueAdapter.COMPLETE);type("applicationId",id);
         driver.executeScript("Storage.prototype.setItem=function(){throw new DOMException('Injected quota failure','QuotaExceededError')}");
         changes("open-application");assertThat(currentApp()).isEqualTo(id);find("start-attempt");verifyNoInteractions(dialogue,analysis);
-        bodyContains("ID "+id);
+        find("businessName");bodyContains("ID "+id);
+    }
+
+    @Test @Order(20) void unsupportedDemoAnswersHaveExplicitRestartAndKeepOriginals()throws Exception {
+        for(String bad:List.of("бизнес","Не знаю")){
+            go("#/entrepreneur");namedButton("Подставить учебный пример").click();namedAction("Продолжить с помощником");
+            String id=currentApp(),aid=attemptId();
+            if(bad.equals("Не знаю")){namedButton("Не знаю").click();assertThat(find("answer").getAttribute("value")).isEqualTo(bad);}
+            else type("answer",bad);
+            assertThat(get("/api/applications/"+id+"/fact-attempts/"+aid).path("completedRounds").asInt()).isZero();
+            if(bad.equals("бизнес"))loseNext("/api/applications/"+id+"/fact-attempts/"+aid+"/advance");
+            namedAction("Отправить ответ");bodyContains("Это ограничение DEMO");
+            assertThat(driver.findElements(By.id("advance-attempt"))).isEmpty();
+            if(bad.equals("бизнес")){
+                assertThat(find("restart-demo").isEnabled()).isFalse();
+                driver.findElement(By.cssSelector("[data-replay]")).click();wait.until(d->d.findElements(By.cssSelector("[data-replay]")).isEmpty());settled();
+            }
+            narrowCapture("fix1-blocked-"+(bad.equals("бизнес")?"business":"unknown"));
+            namedAction("Начать уточнение заново");namedButton("Подставить учебный ответ").click();
+            var old=get("/api/applications/"+id+"/fact-attempts/"+aid);
+            assertThat(old.path("dialogue").get(0).path("answer").path("text").asText()).isEqualTo(bad);
+            assertThat(old.path("processedRounds").asInt()).isZero();assertThat(get("/api/applications/"+id+"/fact-attempts")).hasSize(2);
+            assertThat(attemptId()).isNotEqualTo(aid);assertThat(currentApp()).isEqualTo(id);
+        }
+    }
+
+    @Test @Order(21) void unsupportedUnanalyzedConfirmationOffersCorrectionAndNeverReserves()throws Exception {
+        createDemo();answer(DemoFactDialogueAdapter.ANSWER);type("monthlyRevenue-value","900001");changes("confirm-facts");
+        String id=currentApp(),aid=attemptId();String cid=get("/api/applications/"+id+"/fact-attempts/"+aid+"/confirmations").path("currentConfirmationId").asText();
+        bodyContains("Для этих сведений нет подготовленного учебного анализа");assertThat(find("start-analysis").isEnabled()).isFalse();
+        int count=jdbc.queryForObject("SELECT count(*) FROM ai_extractions",Integer.class);
+        var rejected=send("POST","/api/applications/"+id+"/analyses","{\"expectedDataVersion\":1,\"confirmationId\":\""+cid+"\",\"expectedProductVersion\":\"working-capital-demo-v1\"}");
+        assertThat(rejected.statusCode()).isEqualTo(409);assertThat(JSON.readTree(rejected.body()).path("code").asText()).isEqualTo("DEMO_UNSUPPORTED_INPUT");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ai_extractions",Integer.class)).isEqualTo(count);
+        namedLink("Исправить финансовые сведения");assertThat(currentApp()).isEqualTo(id);openFact("monthlyRevenue-value");assertThat(find("monthlyRevenue-value").getAttribute("value")).isEqualTo("900001");
+        assertThat(get("/api/applications/"+id+"/fact-attempts")).hasSize(1);verify(analysis,never()).analyze(any());
+    }
+
+    @Test @Order(22) void roleRoundTripPreservesSelectedApplicationAndSeparateDrafts()throws Exception {
+        preparedConfirmation();changes("start-analysis");String hash=driver.getCurrentUrl(),id=currentApp(),op=reportId();editDetails();type("industry","Несохранённая отрасль предпринимателя");
+        driver.findElement(By.linkText("Менеджер")).click();settled();
+        driver.findElement(By.cssSelector("[data-review='"+op+"'] a")).click();settled();type("comment","Неотправленный комментарий менеджера");String managerHash=driver.getCurrentUrl();
+        driver.findElement(By.linkText("Предприниматель")).click();settled();assertThat(driver.getCurrentUrl()).isEqualTo(hash);assertThat(currentApp()).isEqualTo(id);
+        editDetails();assertThat(find("industry").getAttribute("value")).isEqualTo("Несохранённая отрасль предпринимателя");
+        driver.findElement(By.linkText("Менеджер")).click();settled();assertThat(driver.getCurrentUrl()).isEqualTo(managerHash);assertThat(find("comment").getAttribute("value")).isEqualTo("Неотправленный комментарий менеджера");
+        assertThat(get("/api/manager/applications/"+id+"/reviews/"+op).path("actions")).isEmpty();verify(analysis,times(1)).analyze(any());
+    }
+
+    @Test @Order(23) void previousBuildV2DraftAndV1UnknownCreateReplayWithoutClearingStorage()throws Exception {
+        String exact=applicationBody(DemoFactDialogueAdapter.INCOMPLETE).toString(),key=UUID.randomUUID().toString();
+        var request=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/applications")).header("Content-Type","application/json").header("Idempotency-Key",key).POST(HttpRequest.BodyPublishers.ofString(exact)).build();
+        var committed=HttpClient.newHttpClient().send(request,HttpResponse.BodyHandlers.ofString());assertThat(committed.statusCode()).isEqualTo(201);String id=JSON.readTree(committed.body()).path("id").asText();
+        ObjectNode draft=JSON.createObjectNode();var fields=JSON.readTree(exact);fields.fields().forEachRemaining(e->draft.put(e.getKey(),e.getValue().asText()));draft.putNull("expectedDataVersion");String oldDraft=draft.toString();
+        var command=JSON.createObjectNode().put("method","POST").put("url","/api/applications").put("body",exact).put("key",key).put("state","pending").put("createdAt","2026-11-16T07:00:00Z");
+        command.putObject("context").put("kind","create").put("slot","new").put("draft","new").put("draftSnapshot",oldDraft).put("label","Создание заявки");String journal=JSON.createArrayNode().add(command).toString();
+        driver.executeScript("localStorage.setItem('bla.draft.v2.new',arguments[0]);localStorage.setItem('bla.commands.v1',arguments[1]);localStorage.setItem('bla.history.v1',arguments[2])",oldDraft,journal,JSON.createArrayNode().add(id).toString());
+        driver.navigate().refresh();settled();assertThat(find("businessName").getAttribute("value")).isEqualTo(draft.path("businessName").asText());
+        assertThat(driver.executeScript("return localStorage.getItem('bla.commands.v1')")).isEqualTo(journal);
+        int count=jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class);type("businessName","Новый ввод поверх старого черновика");namedButton("Продолжить с помощником").click();bodyContains("неизвестный результат");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class)).isEqualTo(count);
+        driver.findElement(By.cssSelector("[data-replay]")).click();wait.until(d->d.getCurrentUrl().contains(id));settled();
+        assertThat(currentApp()).isEqualTo(id);assertThat(jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class)).isEqualTo(count);
+        var saved=JSON.readTree((String)driver.executeScript("return localStorage.getItem('bla.commands.v1')")).get(0);assertThat(saved.path("key").asText()).isEqualTo(key);assertThat(saved.path("body").asText()).isEqualTo(exact);
+        assertThat(JSON.readTree((String)driver.executeScript("return localStorage.getItem('bla.draft.v2.new')")).path("businessName").asText()).isEqualTo("Новый ввод поверх старого черновика");
+        assertThat(get("/api/applications/"+id+"/fact-attempts")).isEmpty();
+        String aid=JSON.readTree(send("POST","/api/applications/"+id+"/fact-attempts","{\"dataVersion\":1}").body()).path("attemptId").asText();send("POST","/api/applications/"+id+"/fact-attempts/"+aid+"/advance","{\"expectedDataVersion\":1}");
+        String answerKey="bla.draft.v2.answer."+id+".1."+aid+".1",oldAnswer="{\"answer\":\"Неотправленный ответ предыдущей сборки\"}";
+        driver.executeScript("localStorage.setItem(arguments[0],arguments[1])",answerKey,oldAnswer);go("#/entrepreneur/"+id+"?attempt="+aid);
+        assertThat(find("answer").getAttribute("value")).isEqualTo("Неотправленный ответ предыдущей сборки");assertThat(driver.executeScript("return localStorage.getItem(arguments[0])",answerKey)).isEqualTo(oldAnswer);
+        assertThat(get("/api/applications/"+id+"/fact-attempts/"+aid).path("completedRounds").asInt()).isZero();
     }
 }

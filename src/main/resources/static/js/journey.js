@@ -2,7 +2,7 @@ import {raw} from './api.js';
 import {el,text,money} from './view.js';
 
 export function journey(stage, app) {
-  return el('div',{},el('ol',{class:'steps','aria-label':'Путь заявки'},['Заявка','Уточнение','Проверка','Результат','Рассмотрение'].map(s=>el('li',{'aria-current':s===stage?'step':null},s))),app?el('aside',{class:'business-context','aria-label':'Выбранная заявка'},el('strong',{},app.businessName),text(money(app.requestedAmount)+' · '+raw(app.termMonths)+' мес. · версия '+raw(app.dataVersion))):null);
+  return el('div',{},app?el('aside',{class:'business-context','aria-label':'Выбранная заявка'},text(money(app.requestedAmount)+' · '+raw(app.termMonths)+' мес.')):null,el('ol',{class:'steps','aria-label':'Путь заявки'},['Заявка','Уточнение','Проверка','Результат','Рассмотрение'].map(s=>el('li',{'aria-current':s===stage?'step':null},s))));
 }
 
 // These two concrete user gestures reuse the durable command sender for every step.

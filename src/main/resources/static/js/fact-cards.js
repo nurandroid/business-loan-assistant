@@ -7,7 +7,8 @@ export function factsForm(env, app, attempt, confirmation=null) {
   const key=correction?'correction.'+app.id+'.'+raw(confirmation.dataVersion)+'.'+attempt.attemptId+'.'+confirmation.confirmationId:'facts.'+app.id+'.'+raw(attempt.dataVersion)+'.'+attempt.attemptId;
   const saved=readDraft(key);
   const form=el('form',{'data-testid':'facts-form'});
-  if(correction)form.append(el('h2',{},'Исправить финансовые сведения'),text('Исправления ещё не применены; прежние материалы сохраняются. Черновик относится к подтверждению '+confirmation.confirmationId));
+  if(correction)form.append(el('h2',{},'Исправить финансовые сведения'),text('Исправления ещё не применены; прежние материалы сохраняются.'));
+  else form.append(text('Проверьте сведения. Если всё верно — подтвердите. Если есть ошибка — исправьте'));
   for(const [name,title] of Object.entries(names)) {
     const proposal=source[name],original={state:proposal.state,value:raw(proposal.value),period:proposal.period || 'MONTH',conflictDescription:proposal.conflictDescription || '',selected:proposal.candidates.map((_,i)=>i)},data=saved?.[name] || original;
     const textFact=name==='repaymentSource';
@@ -21,7 +22,7 @@ export function factsForm(env, app, attempt, confirmation=null) {
     block.querySelector('legend').remove();
     const editor=el('div',{'data-editor':name},...block.childNodes);
     editor.hidden=!saved?.[name];
-    block.append(el('legend',{},title),el('small',{},'Прежнее значение'),badge(original.state),text(original.state==='KNOWN'?(name==='repaymentSource'?original.value:raw(original.value)+(original.period?' RUB · '+label(original.period):'')):'Значение не указано'),text(proposal.conflictDescription),el('details',{},el('summary',{},'Источники и исходные слова'),evidence(proposal.candidates)),button('Исправить',()=>{editor.hidden=false;editor.querySelector('select').focus();},{class:'secondary','data-edit-fact':name}),editor);
+    block.append(el('legend',{},title),el('small',{},correction?'Подтверждённые сведения':'Предложение помощника'),badge(original.state),text(original.state==='KNOWN'?(name==='repaymentSource'?original.value:raw(original.value)+(original.period?' RUB · '+label(original.period):'')):'Значение не указано'),text(proposal.conflictDescription),el('details',{},el('summary',{},'Источники и исходные слова'),evidence(proposal.candidates)),button('Исправить',()=>{editor.hidden=false;editor.querySelector('select').focus();},{class:'secondary','data-edit-fact':name}),editor);
     editor.prepend(text('Ваши правки ещё не подтверждены'));
     editor.append(button('Вернуть как было',()=>{
       for(const part of ['state','value','period','conflict']){const input=editor.querySelector('[name="'+name+'-'+part+'"]');if(input)input.value=part==='conflict'?original.conflictDescription:original[part];}

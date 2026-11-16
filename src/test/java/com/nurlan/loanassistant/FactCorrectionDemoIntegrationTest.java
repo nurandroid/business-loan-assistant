@@ -30,7 +30,7 @@ class FactCorrectionDemoIntegrationTest {
             }
         };h.port=port;
         com.fasterxml.jackson.databind.JsonNode fixture;
-        try(var in=getClass().getResourceAsStream("/ai/credit-analysis-demo-v1.json")){var fixtures=FactDialogueHttpIntegrationTest.JSON.readTree(in);fixture=fixtures.get(fixtures.size()-1);}
+        try(var in=getClass().getResourceAsStream("/ai/credit-analysis-demo-v1.json")){var fixtures=FactDialogueHttpIntegrationTest.JSON.readTree(in);fixture=null;for(var f:fixtures)if(f.path("name").asText().equals("task019-dialogue-edited"))fixture=f;assertThat(fixture).isNotNull();}
         String app=h.send("POST","/api/applications",fixture.path("application").toString(),key()).headers().firstValue("location").orElseThrow();
         String attempt=h.send("POST",app+"/fact-attempts","{\"dataVersion\":1}",key()).headers().firstValue("location").orElseThrow();
         var question=h.body(h.advance(attempt,key()));h.success(h.send("POST",attempt+"/answers",h.answer(question,DemoFactDialogueAdapter.ANSWER),key()));

@@ -41,6 +41,24 @@ class AnalysisResponseValidatorTest {
         ObjectNode valid=fixture.get("wire").deepCopy();((ObjectNode)valid.get("report")).put("summary","🙂".repeat(750));
         assertThat(AnalysisResponseValidator.validate(valid.toString(),input,null).report().summary().length()).isEqualTo(1500);
     }
+    @Test void bakeryFixtureRequiresExactApplicationFactsAndTerms()throws Exception {
+        JsonNode bakery=null;for(var f:fixtures())if(f.path("name").asText().equals("task021-bakery-reviewed"))bakery=f;
+        assertThat(bakery).isNotNull();var demo=new DemoAnalysisAdapter();assertThat(demo.supports(input(bakery))).isTrue();
+        for(String field:List.of("businessName","industry","businessAgeMonths","requestedAmount","termMonths","loanPurpose","businessDescription")){
+            ObjectNode changed=bakery.deepCopy(),app=(ObjectNode)changed.get("application");
+            if(field.equals("businessAgeMonths"))app.put(field,19);
+            else if(field.equals("requestedAmount"))app.put(field,new java.math.BigDecimal("600000.01"));
+            else if(field.equals("termMonths"))app.put(field,13);
+            else app.put(field,app.path(field).asText()+" другое");
+            assertThat(demo.supports(input(changed))).as(field).isFalse();
+        }
+        for(String name:List.of("monthlyRevenue","operatingExpenses","existingObligationPayments","repaymentSource")){
+            ObjectNode changed=bakery.deepCopy(),fact=(ObjectNode)changed.path("facts").path(name);
+            if(name.equals("repaymentSource"))fact.put("value","Другой источник");else fact.put("value",fact.path("value").decimalValue().add(java.math.BigDecimal.ONE));
+            assertThat(demo.supports(input(changed))).as(name).isFalse();
+        }
+        ObjectNode changed=bakery.deepCopy();((ObjectNode)changed.get("loanTerms")).put("productVersion","other-product");assertThat(demo.supports(input(changed))).isFalse();
+    }
     @Test void everyUnknownConflictMustBeReferencedEvenWithStopFactor()throws Exception {
         var personal=fixtures().get(3);var input=input(personal);var facts=(ObjectNode)input.confirmation().facts();
         ((ObjectNode)facts.get("operatingExpenses")).put("state","UNKNOWN").putNull("value").putNull("period");

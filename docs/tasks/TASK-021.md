@@ -4,6 +4,45 @@ Status: local implementation; independent exact-SHA review and architecture
 acceptance pending. BASE `1f03e193651e352634f4e581251e9d555c020288`, tree
 `37ff3305cce941263bc017ce5e50864fdd45900d`. No merge, push or closure in this pass.
 
+## USER-FIX-1 — limited user-walkthrough corrections
+
+Continues local HEAD `a9edceced93edcc04ea169867de509feedb36b5c` (tree
+`c92a1dbcac27ba4fb0e7bae5cd699df3a9566044`). No independent technical review
+of the complete TASK-021 diff has occurred; external evaluations of the assignment
+are not code review. Preserve existing branches/worktrees and owner data.
+
+Diagnosis A: `DemoFactDialogueAdapter.process` selects the exact incomplete bakery
+description and checks each saved answer against `ANSWER` after Java `strip()`.
+`бизнес` and `Не знаю` are rejected by that explicit guard, before quote validation;
+`unsupported` maps them to INVALID_RESPONSE. The answer remains accepted while
+processedRounds stays zero. The prepared complete/FIVE cases have their own rules;
+this is not a classification of every INVALID_RESPONSE as unsupported DEMO.
+
+Diagnosis B: the valid answer produces 900000 / 600000 / KNOWN 50000 / `бизнес`.
+The historical `task019-dialogue-edited` case matches the same seven application
+fields but requires 1500000 / 1000000 / NONE / `Доход бизнеса`. The other six cases
+have a description unsupported by this dialogue and different canonical facts.
+No unchanged dialogue output matched an old analysis case. Confirmation selection
+was correct; capability and pre-reservation rejection were authoritative.
+
+The owner explicitly authorized one appended exact analysis case,
+`task021-bakery-reviewed`, for the existing full bakery application and unedited
+facts. Its prepared report is marked educational; credit calculation stays on the
+server. Registration is the existing JSON-array iteration: no Java provider,
+matcher, migration, policy or old fixture changes. Near-miss application fields, facts and product terms remain unsupported. Existing histories/replays are untouched.
+
+The UI provides a fill-only prepared answer next to its single current question,
+explains the limited `Не знаю` case, and offers explicit restart after a known
+unsupported saved reply. A pending unknown command must be recovered first.
+Technical context/history is secondary; the primary path uses unchanged fact
+cards and separate confirmation/analysis. Unsupported confirmed facts have an
+explicit correction/new-form exit. Role navigation restores each role's route;
+all existing draft/command storage formats and keys are preserved.
+
+Final diagnostics, exact final-SHA source lines, HTTP evidence, tested-tree proof
+and representative working-block screenshots belong to the external USER-FIX-1
+handoff/verification report. Both normal verification and ui-e2e remain mandatory.
+
 ## Existing API map
 
 All paths below are relative to `/api`.

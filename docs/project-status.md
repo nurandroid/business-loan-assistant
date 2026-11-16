@@ -10,6 +10,8 @@ review and architecture acceptance remain required; this is not closure or
 publication. The external handoff records actual verification and the tested tree.
 Manager workspace redesign and the full new teaching story remain TASK-022/023.
 
+USER-FIX-1 addresses the two diagnosed DEMO stops and moves history/technical context behind the current task. The owner approved one exact prepared bakery analysis case; existing cases and matcher/provider rules remain unchanged. Independent technical review of the full TASK-021 diff is still pending.
+
 ## TASK-020 accepted base
 
 Immutable fact correction chains, V10 PostgreSQL guards, correction preview/live

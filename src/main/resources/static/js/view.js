@@ -77,17 +77,19 @@ export function dialogue(attempt) {
 export function applicationView(a) {
   return el('div',{},el('h3',{},a.businessName),text(a.industry+' · '+raw(a.businessAgeMonths)+' мес. работы'),text(money(a.requestedAmount)+' · '+raw(a.termMonths)+' мес.'),text('Цель: '+a.loanPurpose),text(a.businessDescription),text('Версия '+raw(a.dataVersion)));
 }
-export function analysisView(a) {
+export function analysisView(a,{compact=false}={}) {
   if (!a) return text('Выберите анализ.');
-  const root=el('div',{'data-analysis-status':a.status},badge(a.status),text('Версия '+raw(a.dataVersion)+' · подтверждение '+a.confirmationId),el('p',{class:'id'},'Анализ '+a.operationId));
+  const identity=el('details',{},el('summary',{},'О результате'),text('Версия '+raw(a.dataVersion)+' · подтверждение '+a.confirmationId),el('p',{class:'id'},'Анализ '+a.operationId));
+  const root=el('div',{'data-analysis-status':a.status},badge(a.status));
+  if(!compact)root.append(...[...identity.childNodes].slice(1));
   if(a.status==='RUNNING')root.append(text('Обработка продолжается. Обновление страницы не запускает AI.'));
   if(a.status==='FAILED')root.append(el('div',{class:'error-box'},'Техническая ошибка: '+(a.error?.code || 'неизвестная')+'. Рекомендация не сформирована. Можно явно повторить анализ новой командой.'));
   const terms=a.loanTerms ? el('details',{open:true},el('summary',{},'Сохранённые условия продукта'),text(a.loanTerms.productVersion),text('Ставка '+raw(a.loanTerms.annualRatePercent)+'% годовых · аннуитет · ежемесячно'),text('Алгоритм '+a.loanTerms.calculationVersion),text('Диапазон '+money(a.loanTerms.minAmount)+' — '+money(a.loanTerms.maxAmount)+' · '+raw(a.loanTerms.minTermMonths)+'–'+raw(a.loanTerms.maxTermMonths)+' мес.')) : null;
   if(a.report){ const r=a.report; root.append(el('h2',{'data-verdict':r.verdict},label(r.verdict)),text('Это предварительное мнение помощника, не решение банка'),text(r.summary),text(r.rationale));
     for(const [key,title] of [['positiveFactors','Положительные факторы'],['riskFactors','Риски'],['contradictions','Противоречия'],['missingInformation','Пробелы в сведениях'],['stopFactors','Стоп-факторы'],['limitations','Ограничения']])root.append(el('details',{open:true},el('summary',{},title),r[key].length?el('ul',{},r[key].map(f=>el('li',{},typeof f==='string'?f:el('div',{},text(f.text),el('small',{},'Данные: '+f.inputRefs.map(inputRef).join(', ')))))):text('Нет.')));
   }
-  if(terms)root.append(terms);
+  if(terms){if(compact){terms.removeAttribute('open');terms.querySelectorAll('p').forEach((p,i)=>{if(i===0||i===2){identity.append(p);}});}root.append(terms);}
   if(a.repaymentPlan){ const p=a.repaymentPlan;
     root.append(el('div',{class:'grid'},[['Обычный платёж',p.regularPayment],['Последний платёж',p.lastPayment],['Общие проценты',p.totalInterest],['Всего к возврату',p.totalRepayment]].map(([title,value])=>el('div',{},el('p',{class:'muted'},title),el('p',{class:'metric'},money(value))))),el('details',{open:true},el('summary',{},'Полный помесячный график'),el('div',{class:'table-wrap',tabindex:'0','aria-label':'Прокручиваемый график платежей'},el('table',{'aria-label':'График платежей'},el('thead',{},el('tr',{},['Месяц','Остаток до','Платёж','Проценты','Основной долг','Остаток после'].map(t=>el('th',{},t)))),el('tbody',{},p.schedule.map(s=>el('tr',{},el('td',{},raw(s.period)),['openingPrincipal','payment','interest','principalPart','closingPrincipal'].map(k=>el('td',{class:'money'},money(s[k]))))))))));
-  }return root;
+  }if(compact)root.append(identity);return root;
 }

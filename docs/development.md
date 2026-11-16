@@ -20,7 +20,7 @@ text, DOM HTML and available ARIA attributes in `target/ui-screenshots`.
 Selected screens are checked at 1360, 390 and 320 px. Inspect the actual PNGs
 before reporting visual QA. Use the full verification script followed by the
 separate ui-e2e profile; missing or skipped tests are not PASS.
-No production fixture/provider/backend policy changes are part of TASK-021.
+USER-FIX-1 adds only the explicitly authorized exact `task021-bakery-reviewed` analysis case. The seven previous fixtures, provider and matcher rules are unchanged. The visible default E2E uses the client example and fill-only answer without mandatory card edits. Role routes and old v2/v1 persisted data are covered by regression checks.
 
 ## TASK-020 verification additions
 

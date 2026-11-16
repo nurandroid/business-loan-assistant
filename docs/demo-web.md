@@ -29,22 +29,15 @@ not a bank decision. Use the default product `working-capital-demo-v1`, 18% annu
 2. Click **Продолжить с помощником**. The client saves the application, creates
    its conversation and requests the first question sequentially. Every mutation
    has its own immutable command snapshot. The question asks about repayment.
-3. Enter exactly `Источник: бизнес.` and click **Отправить ответ**.
-   The client saves the original answer, then processes it separately. If the
-   second step fails, the answer remains saved and continuation is explicit.
-   Click **Проверить сведения** to review the summary.
-4. Make the following deliberate manual corrections in the ordinary fact form:
-
-   | Fact | State | Value | Period |
-   | --- | --- | --- | --- |
-   | Monthly revenue | Известно | 1500000 | в месяц |
-   | Operating expenses | Известно | 1000000 | в месяц |
-   | Obligation payments | Явно отсутствует | disabled | disabled |
-   | Repayment source | Известно | Доход бизнеса | not applicable |
-
-   Use **Исправить** on each relevant card. Leave evidence checkboxes as supplied.
-   The server retains supporting references
-   and records USER_EDIT itself; rejected proposal evidence remains in history.
+3. Click **Подставить учебный ответ**, then **Отправить ответ**. The application
+   explains the prepared scenario beside the current question. Filling never sends.
+   **Не знаю** also only fills; its limitation in this particular DEMO is explained.
+   If an unsupported answer was already saved, **Начать уточнение заново** starts
+   a new conversation only after an explicit click, preserving the original history.
+4. Click **Проверить сведения**. The four suggested facts are 900000 RUB/MONTH,
+   600000 RUB/MONTH, KNOWN 50000 RUB/MONTH and repayment source `бизнес`.
+   Review them and confirm without mandatory edits. Sources remain available at
+   each card. Corrections are optional and may leave the prepared DEMO boundary.
 5. Click **Подтвердить сведения**. Inspect the immutable confirmation, separate from
    the original AI proposal. No analysis is started by confirmation.
 6. Click **Получить предварительный результат**. The saved result is SUCCEEDED /
@@ -64,7 +57,7 @@ The server decides no-op, stale context and eligibility. Drafts survive closing
 the tab in the same browser/origin; refresh never submits a POST automatically.
 
 The dialog uses the existing INCOMPLETE/ANSWER prepared fixtures. Analysis uses the
-named `task019-dialogue-edited` case appended to `credit-analysis-demo-v1.json`.
+owner-approved `task021-bakery-reviewed` case appended to `credit-analysis-demo-v1.json`. The seven older records, including `task019-dialogue-edited`, remain unchanged. That historical case still supports the deliberate 1500000 / 1000000 / NONE / «Доход бизнеса» edits; they are no longer required for the default route.
 The selector matches exact application fields, reviewed canonical facts and terms;
 other combinations can produce technical DEMO_UNSUPPORTED_INPUT. It is not a score
 or a general-purpose interpretation of new text. REAL has no DEMO fallback.
