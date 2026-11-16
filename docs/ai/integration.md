@@ -439,9 +439,16 @@ Candidates carry origin and nullable round; Java restores attemptId/dataVersion,
 checks SOURCE_TEXT against description and USER_ANSWER against the referenced raw
 answer, and rejects USER_EDIT and all extra fields. Questions are never evidence.
 All values retain exact BigDecimal semantics and numeric candidate uniqueness.
-Sufficient true requires all four facts KNOWN/NONE. Before round five it requires
+Sufficient means readiness to end the clarification and hand the collected facts to
+the person for review (TASK-023); it is not a financial-sufficiency claim. True is
+allowed with UNKNOWN facts but never with CONFLICT. Before round five it requires
 null question; false requires a question. At five question is always null and
 insufficiency remains a successful incomplete-information proposal, not a verdict.
+The REAL instruction is `fact-dialogue-instruction-v2.txt` (metadata instructionVersion
+v2; schema stays v1). It asks for a useful clarification first and allows ending only
+when the person says the information is unknown and repeating the question would add
+nothing; it is not a rule that any unknown fact ends the dialogue. The v1 file is kept
+as history; stored operations keep their recorded version.
 
 Separate limits: 16 candidates/fact (64 total), quote/string values 256 UTF-16,
 conflict descriptions 512, question.text 2000, output JSON 262144 UTF-16,

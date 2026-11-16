@@ -7,7 +7,7 @@ Spring Boot serves both the Russian HTML/vanilla JavaScript interface and the RE
 API on the same origin. No Node/npm, browser extension, separate UI server or CDN
 is required. See the exact [DEMO walkthrough](docs/demo-web.md).
 
-As entrepreneur, fill the seven fields (or use **Подставить учебный пример**), create
+As entrepreneur, fill the seven fields (or use **Быстрый пример: пекарня** / **Полный пример: мастерская** in DEMO), create
 the draft, start an attempt and explicitly process it. Save an answer, then process
 it separately. Review the editable facts, explicitly confirm, then separately request
 the recommendation. Saved reports include immutable terms and the complete schedule.

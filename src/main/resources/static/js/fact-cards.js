@@ -1,6 +1,7 @@
 import {raw, integer, decimal, clone, stringify, request} from './api.js';
 import {el,text,badge,button,field,names,evidence,label} from './view.js';
 import {readDraft,writeDraft,clearDraft} from './drafts.js';
+import {WORKSHOP} from './demo.js';
 export function factsForm(env, app, attempt, confirmation=null) {
   const correction=Boolean(confirmation),source=confirmation?.facts || attempt.facts;
   const requiresPreview=correction&&env.mode!=='REAL';
@@ -28,6 +29,23 @@ export function factsForm(env, app, attempt, confirmation=null) {
       for(const part of ['state','value','period','conflict']){const input=editor.querySelector('[name="'+name+'-'+part+'"]');if(input)input.value=part==='conflict'?original.conflictDescription:original[part];}
       editor.querySelectorAll('input[type=checkbox]').forEach(c=>c.checked=true);update();persist();
     },{class:'secondary'}));
+    if(correction&&name==='existingObligationPayments'&&env.mode==='DEMO'&&app.businessDescription===WORKSHOP.businessDescription){
+      // Educational helper: it only fills this card's fields; preview, confirmation and analysis stay separate actions.
+      const fillBox=el('div',{'aria-live':'polite'});
+      const apply=()=>{
+        form.elements.namedItem(name+'-state').value='KNOWN';form.elements.namedItem(name+'-value').value='50000';form.elements.namedItem(name+'-period').value='MONTH';
+        update();persist();form.elements.namedItem(name+'-value').focus();
+      };
+      editor.append(el('div',{class:'demo-help'},text('Учебная подстановка: платёж 50000 RUB в месяц. Она только заполняет поля этой карточки; проверка и подтверждение выполняются отдельными действиями.'),
+        button('Подставить 50000 RUB в месяц',()=>{
+          const s=form.elements.namedItem(name+'-state').value,v=form.elements.namedItem(name+'-value').value,p=form.elements.namedItem(name+'-period').value;
+          const edited=(s!==original.state||v!==original.value||p!==original.period)&&!(s==='KNOWN'&&v==='50000'&&p==='MONTH');
+          if(!edited){apply();return;}
+          const replace=button('Заменить на 50000',()=>{fillBox.replaceChildren();apply();},{id:'confirm-payment-replace'});
+          fillBox.replaceChildren(el('div',{class:'info',role:'group','aria-label':'Заменить значение платежа'},text('В карточке уже есть ваше значение. Заменить его на 50000 RUB в месяц?'),replace,button('Оставить моё значение',()=>fillBox.replaceChildren(),{class:'secondary',id:'cancel-payment-replace'})));
+          replace.focus();
+        },{id:'fill-demo-payment',class:'secondary'}),fillBox));
+    }
     function update(){
       const state=form.elements.namedItem(name+'-state').value;
       const value=form.elements.namedItem(name+'-value');value.disabled=state!=='KNOWN';value.parentElement.hidden=state!=='KNOWN';

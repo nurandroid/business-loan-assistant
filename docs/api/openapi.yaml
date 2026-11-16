@@ -1619,6 +1619,9 @@ components:
       description: >-
         Model proposal only. A question is rejected when five rounds have
         completed. Server checks citations, amounts and current attempt guard.
+        sufficient=true means readiness to end the clarification and hand the
+        collected facts to the person for review; it may coexist with UNKNOWN
+        facts but not CONFLICT and does not mean the data suffice for a positive analysis.
     FactConfirmation:
       type: object
       additionalProperties: false

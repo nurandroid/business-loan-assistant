@@ -7,14 +7,17 @@ combines mechanical save/start steps, keeps durable drafts, and includes a
 correction editor with read-only DEMO preview. Unsupported values may be confirmed,
 but there is no prepared analysis for them; REAL never falls back to DEMO.
 Replaced analyses remain history based on server eligibility. The full new
-teaching scenario belongs to TASK-023. See [the correction contract](api/fact-corrections.md).
+teaching scenario was added by TASK-023 (see "Guided workshop scenario" below).
+See [the correction contract](api/fact-corrections.md).
 
 
 Start with `docker compose up --build -d` in DEMO (the default), then open
 http://localhost:8080. No API key is needed. This is a fictional preliminary review,
 not a bank decision. Use the default product `working-capital-demo-v1`, 18% annual.
 
-1. Choose **Предприниматель → Подставить учебный пример**. This only fills the form:
+The start form offers two DEMO examples: **Быстрый пример: пекарня** (this section) and
+**Полный пример: мастерская** (see the workshop section). Choose
+**Предприниматель → Быстрый пример: пекарня**. This only fills the form:
 
    | Field | Exact value |
    | --- | --- |
@@ -77,3 +80,62 @@ technical IDs remain available through disclosures. CLOSE requires a comment
 visible to the entrepreneur and cannot be edited after completion.
 Manager drafts persist in browser localStorage for the specific review/context.
 Storage failures are reported; uncertain commands require explicit exact replay.
+
+## Guided workshop scenario (TASK-023)
+
+The workshop example shows an unknown payment, a first incomplete result, a correction
+and a second, separate result. Everything below is a DEMO with prepared answers: no
+real model is called, no API key is needed, and every result is a fictional preliminary
+opinion, not a bank decision or an approval. The bakery path above is unchanged.
+
+Prepared application (filled by **Полный пример: мастерская**; filling creates nothing):
+
+| Field | Exact value |
+| --- | --- |
+| Business name | Учебная мастерская |
+| Industry | Ремонт бытовой техники |
+| Age, months | 18 |
+| Amount, RUB | 600000 |
+| Term, months | 12 |
+| Purpose | Закупка запчастей и расходных материалов |
+| Description | Мастерская ремонтирует бытовую технику. Ежемесячная выручка 900000 RUB, операционные расходы 600000 RUB в месяц. Есть действующий кредит. Источник погашения нового кредита — выручка мастерской. |
+
+If the form already holds different text of your own, the example is not applied
+silently: you choose **Заменить примером** or **Оставить мой ввод**. An untouched example
+can be replaced by the other example without a question. Existing drafts of other
+applications are not touched. Use **Новая заявка** on any application screen to return to
+the form; history and drafts stay.
+
+| Step | Action | Expected screen | If it stops |
+| --- | --- | --- | --- |
+| 1 | **Полный пример: мастерская**, then **Продолжить с помощником** | The assistant asks for the monthly payment on the existing loan. A hint beside the question explains the prepared answer. | A lost response shows **Повторить сохранённый запрос** at the top. It replays the same key and body; nothing is created twice. Refresh sends nothing. |
+| 2 | **Не знаю**, then separately **Отправить ответ** | The button only fills the field with `Не знаю.`. The saved original answer is exactly what was sent. The clarification ends after this one answer. | If processing fails, the answer stays saved and **Продолжить обработку** is a separate action. |
+| 3 | **Проверить сведения** | Revenue 900000 RUB/MONTH, expenses 600000 RUB/MONTH, repayment source from the description, and payments **Неизвестно / Значение не указано**. Unknown is not zero. | Edits are optional. |
+| 4 | **Подтвердить сведения**, then separately **Получить предварительный результат** | Saved result **Недостаточно информации**; it names the missing payment and refers to that fact. Confirmation alone starts no analysis. | A failed analysis is shown as a technical error with **Повторить предварительный анализ**; a running one with a read-only status button. |
+| 5 | **Указать размер платежа** (from the result) | The correction screen for exactly this confirmation, with the payment card open. | **Отказаться от исправлений** keeps everything as it was. |
+| 6 | **Подставить 50000 RUB в месяц**, **Проверить исправления**, **Подтвердить исправления** | The helper only fills the card (state known, 50000, per month). Preview writes nothing. Confirming saves a new confirmation linked to the old one; no analysis starts. A value you typed in the card is replaced only after **Заменить на 50000**. | If the value is not the prepared one (for example 30000) the screen says there is no prepared educational analysis. The correction is saved, no report is shown, and **Исправить размер платежа** leads to the next correction. |
+| 7 | **Получить предварительный результат** | A new separate result **Рекомендуется к рассмотрению** that mentions the 50000 RUB monthly payment; the schedule is the server's saved calculation. The first result and its history remain. | Same recovery as step 4. |
+| 8 | Switch to **Менеджер** | The manager returns to the last manager screen. Use **← К списку** and open the new material. The first material, if still open, is shown as **Прежние материалы** without actions (the server blocks new actions right after the replacing confirmation, even before the new analysis exists). The manager could also have reviewed the first result before the correction; a CLOSED review stays CLOSED. | The manager's text is a local draft until the action is sent; a lost response is replayed with **Повторить сохранённый запрос**. |
+| 9 | Write a conclusion, for example `Платёж 50000 RUB в месяц учтён, материалы рассмотрены.`, and click **Завершить рассмотрение** | The text is never filled in automatically. History shows it. | A conflicting state keeps your text for copying. |
+| 10 | Switch back to **Предприниматель**, **Обновить статус рассмотрения** | The same application is restored; **Комментарий при завершении рассмотрения** shows exactly the comment of this review. | The first result keeps its own status and comments. |
+
+What the DEMO does and does not do:
+
+- The dialogue accepts only this exact description, one question and the answer `Не знаю.`
+  (the dot-less `Не знаю` is accepted for this scenario only; other replies are
+  technical errors that the bakery rules do not change). The analysis uses two exact
+  records of `credit-analysis-demo-v1.json`: payment UNKNOWN and payment KNOWN
+  50000 RUB/MONTH. Other values, zero, `NONE` or other products are unsupported
+  (`DEMO_UNSUPPORTED_INPUT`, rejected before any reservation). It is not a score and not
+  an interpretation of new text; REAL never falls back to DEMO.
+- Two applications of the workshop run independently of each other and of the bakery.
+
+### Meaning of `sufficient` (changed in TASK-023)
+
+`sufficient` now means "ready to end the clarification and hand the collected facts to
+the person for review". It does not mean that the financial data suffice for a
+positive analysis. A dialogue may therefore end early with `UNKNOWN`; an unresolved
+`CONFLICT` may still not end it early. The analysis rules are unchanged: an `UNKNOWN`
+required fact never allows `RECOMMEND_FOR_REVIEW`. The REAL dialogue instruction is
+versioned: `fact-dialogue-instruction-v2.txt` replaces v1 (kept for history) and new
+operations record instruction version `v2`. See [integration](ai/integration.md).

@@ -150,3 +150,5 @@ It is not connected to public advance, answers or confirmations; those remain
 planned. See [integration](ai/integration.md) for trust and resource boundaries.
 
 TASK-022: manager flow locally implemented; verification recorded in the external handoff; acceptance and closure pending.
+
+TASK-023: guided workshop DEMO scenario locally implemented (`sufficient` redefined, instruction v2, two analysis records, UI examples and substitutions); verification is recorded in the external handoff; independent review, acceptance and closure pending.

@@ -4,7 +4,8 @@ import {readDraft,writeDraft,values,knownIds,remember,clearDraft,readSelection,s
 import {factsForm} from './fact-cards.js';
 import {journey,startAssistant,sendAnswer} from './journey.js';
 import {pending} from './commands.js';
-export const DEMO = {businessName:'Учебная пекарня',industry:'Производство продуктов',businessAgeMonths:'18',requestedAmount:'600000.00',termMonths:'12',loanPurpose:'Пополнение запасов',businessDescription:'Выручка 900000 рублей в месяц. Расходы 600000 рублей в месяц. Платежи 50000 рублей в месяц.'};
+import {DEMO,WORKSHOP} from './demo.js';
+export {DEMO};
 const fields = [['businessName','Название бизнеса'],['industry','Отрасль'],['businessAgeMonths','Возраст бизнеса, месяцев'],['requestedAmount','Сумма кредита, RUB'],['termMonths','Срок кредита, месяцев'],['loanPurpose','Цель кредита'],['businessDescription','Описание бизнеса и финансов']];
 export function route(id, attempt, report, confirmation, screen) {
   const q=new URLSearchParams(); if(attempt)q.set('attempt',attempt);if(report)q.set('report',report);if(confirmation)q.set('confirmation',confirmation);if(screen)q.set('screen',screen);
@@ -30,14 +31,30 @@ function applicationForm(env, application) {
     if(expected!==raw(application.dataVersion))form.append(el('div',{class:'info'},text('Форма основана на версии '+expected+'. Текущие серверные сведения показаны выше. Сравните их с вашим вводом.'),button('Использовать текущую версию для повторения',e=>{expected=raw(application.dataVersion);persist();e.currentTarget.parentElement.replaceChildren(text('Вы выбрали текущую версию '+expected+'. Нажмите «Сохранить изменения», чтобы отправить правку.'));},{id:'accept-current-version',class:'secondary'})));
   }
   const actions=el('div',{class:'row'});
-  if(!application&&env.mode==='DEMO')actions.append(button('Подставить учебный пример',()=>{
-    fields.forEach(([name])=>form.elements.namedItem(name).value=DEMO[name]);persist();
-    env.notice('Пример заполнил форму. Продолжите с помощником; подготовленный ответ будет доступен рядом с вопросом.');
-  },{id:'fill-demo',class:'secondary',disabled:env.mode!=='DEMO'}));
+  let exampleChoice=null;
+  if(!application&&env.mode==='DEMO'){
+    // Examples only fill the single existing draft slot. Differing user input is never replaced silently.
+    exampleChoice=el('div',{'aria-live':'polite'});
+    const apply=example=>{
+      fields.forEach(([name])=>form.elements.namedItem(name).value=example[name]);persist();
+      env.notice('Пример заполнил форму. Ничего не создано и не отправлено. Нажмите «Продолжить с помощником», когда будете готовы.');
+    };
+    const offer=(title,example)=>{
+      // An untouched prepared example is not the user's own input and may be replaced by another example.
+      const untouched=[DEMO,WORKSHOP].some(known=>fields.every(([name])=>form.elements.namedItem(name).value===known[name]));
+      const differs=!untouched&&fields.some(([name])=>{const current=form.elements.namedItem(name).value;return current.trim()!==''&&current!==example[name];});
+      if(!differs){exampleChoice.replaceChildren();apply(example);return;}
+      const replace=button('Заменить примером',()=>{exampleChoice.replaceChildren();apply(example);form.elements.namedItem('businessName').focus();},{id:'confirm-example-replace'});
+      exampleChoice.replaceChildren(el('div',{class:'info',role:'group','aria-label':'Заменить введённое примером'},text('В форме уже есть ваш ввод, отличающийся от примера «'+title+'». Заменить его примером?'),replace,button('Оставить мой ввод',()=>exampleChoice.replaceChildren(),{class:'secondary',id:'cancel-example-replace'})));
+      replace.focus();
+    };
+    actions.append(button('Быстрый пример: пекарня',()=>offer('пекарня',DEMO),{id:'fill-demo',class:'secondary'}),button('Полный пример: мастерская',()=>offer('мастерская',WORKSHOP),{id:'fill-demo-workshop',class:'secondary'}));
+  }
   actions.append(el('button',{type:'submit',id:application?'save-application':'create-application',disabled:!application&&!env.mode},application?'Сохранить изменения':'Продолжить с помощником'));
   if(application)actions.append(button('Отменить редактирование',()=>{clearDraft(key);clearDraft('editing.'+application.id);env.refresh();},{class:'secondary'}));
   else form.append(text('Сохраним заявку и уточним необходимые сведения. Затем вы сможете всё проверить и исправить'));
   form.append(actions);
+  if(exampleChoice)form.append(exampleChoice);
   form.addEventListener('submit',async e=>{
     e.preventDefault();persist();
     try {
@@ -93,7 +110,8 @@ export async function application(env, id, query) {
   let unresolved=true;
   try{unresolved=pending().some(c=>c.context.app===id);}catch{/* The existing recovery notice explains unavailable storage. */}
   const about=el('details',{class:'about'},el('summary',{},'О заявке'),text('Сохраните номер, чтобы позже открыть эту заявку'),el('p',{class:'id'},'ID '+app.id+' · версия '+raw(app.dataVersion)),button('Копировать номер заявки',async()=>{try{await navigator.clipboard.writeText(app.id);env.notice('Номер заявки скопирован.');}catch{env.notice('Номер заявки: '+app.id);}},{class:'secondary'}),applicationView(app),el('details',{'data-application-edit':''},el('summary',{},'Редактировать заявку'),applicationForm(env,app)));
-  const root=el('div',{},link('← Заявки', '#/entrepreneur'),el('h1',{},app.businessName),journey(stage,app),about);
+  const newApplication=link('Новая заявка','#/entrepreneur');newApplication.id='new-application';
+  const root=el('div',{},el('div',{class:'row'},link('← Заявки', '#/entrepreneur'),newApplication),el('h1',{},app.businessName),journey(stage,app),about);
   const attemptSection=card(el('h2',{},confirmation?'Сведения подтверждены':'Уточнение сведений'));
   const extras=el('details',{class:'supporting',...(attempts.length>1&&!chosenAttempt?{open:true}:{})},el('summary',{},'Разговоры и подробности'));
   if(attempts.length){
@@ -112,6 +130,7 @@ export async function application(env, id, query) {
     if(!current)attemptSection.append(text('Историческая версия: материалы доступны для чтения.'),button('Продолжить с помощником по текущей заявке',()=>startAssistant(env,attemptSection,app),{id:'start-attempt',disabled:!env.mode||unresolved}));
     const last=a.operations.at(-1);
     const preparedDialogue=env.mode==='DEMO'&&original.businessDescription===DEMO.businessDescription;
+    const workshopDialogue=env.mode==='DEMO'&&original.businessDescription===WORKSHOP.businessDescription;
     const unsupportedAnswer=preparedDialogue&&last?.status==='FAILED'&&last.error?.code==='INVALID_RESPONSE'&&a.dialogue.some(d=>d.answer&&d.answer.text.trim()!=='Источник: бизнес.');
     if(unsupportedAnswer)attemptSection.append(el('div',{class:'info',role:'status'},'Ответ сохранён, но этот подготовленный учебный сценарий не умеет его обрабатывать. Это ограничение DEMO, а не ошибка ваших сведений.'),text('Начнётся новый разговор по той же заявке. Прежние вопросы и оригинальные ответы сохранятся в истории. После запуска воспользуйтесь подстановкой учебного ответа.'),button('Начать уточнение заново',()=>startAssistant(env,attemptSection,app),{id:'restart-demo',disabled:!current||unresolved}),unresolved?text('Сначала проверьте исход сохранённого запроса в блоке восстановления.'):null);
     else if(last?.status==='FAILED')attemptSection.append(el('div',{class:'error-box',role:'alert'},'Техническая ошибка обработки: '+last.error?.code+'. Сохранённые ответы не потеряны. Это не отказ по кредиту. Повторная обработка — отдельное действие.'));
@@ -123,6 +142,10 @@ export async function application(env, id, query) {
       const answerForm=el('form',{},el('h3',{},'Текущий вопрос'),text(unanswered.question.text),field('answer','Ваш ответ',readDraft(key,{kind:'answer',app:id,version:raw(a.dataVersion),attempt:a.attemptId,round:raw(unanswered.question.round)})?.answer || '',{area:true,required:true,maxlength:10000}),button('Не знаю',()=>{answerForm.elements.answer.value='Не знаю.';writeDraft(key,values(answerForm));answerForm.elements.answer.focus();},{class:'secondary',id:'unknown-answer'}),el('button',{type:'submit',id:'save-answer',disabled:!env.mode},'Отправить ответ'));
       if(preparedDialogue){
         const help=el('div',{class:'demo-help'},text('Для этого учебного примера подготовлен ответ. Нажмите «Подставить учебный ответ», затем отправьте его.'),text('Ответ «Не знаю» в этом подготовленном сценарии не обрабатывается. Можно подставить учебный ответ; подстановка ничего не отправляет.'),button('Подставить учебный ответ',()=>{answerForm.elements.answer.value='Источник: бизнес.';writeDraft(key,values(answerForm));answerForm.elements.answer.focus();},{id:'fill-demo-answer',class:'secondary'}));
+        answerForm.insertBefore(help,answerForm.querySelector('label').parentElement);
+      }
+      if(workshopDialogue){
+        const help=el('div',{class:'demo-help',id:'workshop-help'},text('Это учебный пример «Мастерская»: размер платежа по действующему кредиту неизвестен. Нажмите «Не знаю», затем отдельно «Отправить ответ». Кнопка «Не знаю» только заполняет поле.'),text('Неизвестное значение не превращается в ноль: на следующем шаге платёж будет показан как «Неизвестно».'));
         answerForm.insertBefore(help,answerForm.querySelector('label').parentElement);
       }
       answerForm.addEventListener('input',()=>{if(!writeDraft(key,values(answerForm)))env.notice('Черновик не сохранён в браузере. Ваш ввод остаётся на экране.');});
@@ -149,7 +172,7 @@ export async function application(env, id, query) {
       else{
         if(context.nodes.length>1&&!node.analyses.some(o=>o.status==='SUCCEEDED'))attemptSection.append(text('Исправления подтверждены. Нового успешного анализа ещё нет. Получите новый предварительный результат.'));
         const launch=node.analysisLaunch;
-        if(!launch.capability.supported)attemptSection.append(text('Для этих сведений нет подготовленного учебного анализа. Подтверждение сохранено; результат не подменяется.'),current&&!node.superseded?link('Исправить финансовые сведения',route(id,a.attemptId,null,c.confirmationId,'correction')):null,el('p',{},link('Начать новую учебную заявку','#/entrepreneur')));
+        if(!launch.capability.supported)attemptSection.append(text('Для этих сведений нет подготовленного учебного анализа. Подтверждение сохранено; результат не подменяется.'),current&&!node.superseded?link('Исправить финансовые сведения',route(id,a.attemptId,null,c.confirmationId,'correction')):null,current&&!node.superseded&&workshopDialogue?el('p',{},link('Исправить размер платежа',route(id,a.attemptId,null,c.confirmationId,'correction')+'&fact=existingObligationPayments')):null,el('p',{},link('Начать новую учебную заявку','#/entrepreneur')));
         if(launch.reasons.includes('OPERATION_IN_PROGRESS'))attemptSection.append(text('Ожидаем завершения прежней обработки. Операция не отменяется; новый анализ автоматически не запускается.'),button('Проверить готовность результата',env.refresh,{class:'secondary'}));
         if(launch.reasons.includes('AI_BUDGET_EXCEEDED'))attemptSection.append(text('Сведения сохранены. Обработка сейчас недоступна: недостаточно бюджета приложения.'));
         const success=node.analyses.filter(o=>o.status==='SUCCEEDED'&&o.productVersion===env.product?.productVersion);
@@ -175,6 +198,9 @@ export async function application(env, id, query) {
       reports.append(button('Обновить статус рассмотрения',env.refresh,{class:'secondary',id:'refresh-review'}));
       if(chosenReport.report.verdict==='RECOMMEND_FOR_REVIEW')reports.append(text('Обязательных действий сейчас нет.'));
       else reports.append(text(chosenReport.report.verdict==='NOT_RECOMMENDED'?'Посмотрите причины и исправьте неверные сведения.':'Уточните сведения в соответствующей карточке. Результат после исправлений может измениться.'));
+      const workshopResult=env.mode==='DEMO'&&m.applicationVersion.businessDescription===WORKSHOP.businessDescription&&m.isCurrentDataVersion&&!m.eligibility.confirmationSuperseded;
+      if(workshopResult&&chosenReport.report.verdict==='INSUFFICIENT_INFORMATION')reports.append(el('div',{class:'demo-help',id:'workshop-correct-help'},text('Учебный шаг: размер платежа неизвестен. Откройте исправление платежа, подставьте 50000 RUB в месяц, проверьте и подтвердите исправление. Новый результат запрашивается отдельным действием. Менеджер может рассмотреть и этот результат до исправления.')));
+      if(workshopResult&&chosenReport.report.verdict==='RECOMMEND_FOR_REVIEW')reports.append(el('div',{class:'demo-help',id:'workshop-manager-help'},text('Следующий учебный шаг: переключитесь вверху в роль «Менеджер», откройте этот материал и сохраните заключение. Ничего не запускается автоматически.')));
       if(m.isCurrentDataVersion&&!m.eligibility.confirmationSuperseded){
         const correctionRoute=route(id,m.attempt.attemptId,chosenReport.operationId,m.confirmation.confirmationId,'correction');
         reports.append(link('Исправить финансовые сведения',correctionRoute));

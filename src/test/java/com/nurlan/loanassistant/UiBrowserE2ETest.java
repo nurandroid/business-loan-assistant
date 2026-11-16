@@ -103,7 +103,8 @@ class UiBrowserE2ETest {
     }
     ObjectNode applicationBody(String source){return FactAttemptHttpIntegrationTest.draft().put("requestedAmount",600000).put("termMonths",12).put("businessDescription",source);}
     String createByHttp(String source)throws Exception{return JSON.readTree(send("POST","/api/applications",applicationBody(source).toString()).body()).path("id").asText();}
-    void createDemo(){click("fill-demo");changes("create-application");}
+    void fillDemo(){click("fill-demo");var replace=driver.findElements(By.id("confirm-example-replace"));if(!replace.isEmpty())replace.getFirst().click();}
+    void createDemo(){fillDemo();changes("create-application");}
     void start(){if(!driver.findElements(By.id("start-attempt")).isEmpty())changes("start-attempt");}
     void answer(String value){type("answer",value);changes("save-answer");}
     String attemptId(){return new Select(find("attempt-select")).getFirstSelectedOption().getAttribute("value");}
@@ -253,7 +254,7 @@ class UiBrowserE2ETest {
     void namedLink(String name){var old=driver.findElement(By.linkText(name));old.click();wait.until(ExpectedConditions.stalenessOf(old));settled();}
     @Test @Order(1) void emptyManagerAndFullPreparedDemo()throws Exception {
         driver.get(origin+"/");settled();
-        namedButton("Подставить учебный пример").click();
+        namedButton("Быстрый пример: пекарня").click();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class)).isZero();
         namedAction("Продолжить с помощником");
         bodyContains("Укажите источник погашения");
@@ -288,7 +289,7 @@ class UiBrowserE2ETest {
     }
     @Test @Order(2) void lostRealCreateResponseRefreshAndExactExplicitReplay()throws Exception {
         int before=jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class);
-        click("fill-demo");loseNext("/api/applications");click("create-application");
+        fillDemo();loseNext("/api/applications");click("create-application");
         bodyContains("Повторить сохранённый запрос");
         var snapshot=JSON.readTree((String)driver.executeScript("return localStorage.getItem('bla.commands.v1')")).get(0);
         assertThat(snapshot.path("state").asText()).isEqualTo("pending");
@@ -309,7 +310,7 @@ class UiBrowserE2ETest {
         final String huge="9007199254740993.27";
         final String source="Выручка "+huge+" рублей в месяц. Расходы 1.25 рублей в месяц. Платежи отсутствуют. Источник: бизнес.";
         doAnswer(a->largePrepared(a.getArgument(0),huge)).when(dialogue).process(any());
-        click("fill-demo");type("requestedAmount","600000.27");type("businessDescription",source);changes("create-application");String id=currentApp();start();
+        fillDemo();type("requestedAmount","600000.27");type("businessDescription",source);changes("create-application");String id=currentApp();start();
         openFact("monthlyRevenue-value");assertThat(find("monthlyRevenue-value").getAttribute("value")).isEqualTo(huge);
         driver.findElement(By.cssSelector("[data-fact='monthlyRevenue'] > details > summary")).click();bodyContains("Заявлено: "+huge);
         type("operatingExpenses-value","1.25e0");
@@ -422,14 +423,14 @@ class UiBrowserE2ETest {
     }
 
     @Test @Order(8) void fieldErrorsHtmlTextStorageFailureAndNarrowScreen()throws Exception {
-        click("fill-demo");type("requestedAmount","1");click("create-application");bodyContains("Проверьте отмеченные поля");
+        fillDemo();type("requestedAmount","1");click("create-application");bodyContains("Проверьте отмеченные поля");
         assertThat(find("requestedAmount-error").getText()).isEqualTo("Проверьте значение, допустимые границы и связанные свидетельства.");assertThat(find("businessName").getAttribute("value")).isEqualTo("Учебная пекарня");
         type("requestedAmount","600000.00");type("businessName","<img src=x onerror=alert(1)>");changes("create-application");
         bodyContains("<img src=x onerror=alert(1)>");assertThat(driver.findElements(By.cssSelector("#main img"))).isEmpty();
         driver.manage().window().setSize(new Dimension(390,844));
         assertThat((Boolean)driver.executeScript("return document.documentElement.scrollWidth<=innerWidth")).isTrue();
         screenshot("narrow-application");
-        go("#/entrepreneur");click("fill-demo");
+        go("#/entrepreneur");fillDemo();
         int before=jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class);
         driver.executeScript("Storage.prototype.setItem=function(){throw new DOMException('Injected quota failure','QuotaExceededError')}");
         click("create-application");bodyContains("Отправка остановлена");
@@ -536,10 +537,10 @@ class UiBrowserE2ETest {
     }
 
     @Test @Order(14) void localDraftsSurviveClosingTheirTabAndNoPostOnReturn()throws Exception {
-        click("fill-demo");type("businessName","Черновик после закрытия вкладки");
+        fillDemo();type("businessName","Черновик после закрытия вкладки");
         String previous=driver.getWindowHandle();driver.switchTo().newWindow(WindowType.TAB);driver.get(origin+"/");ready();driver.switchTo().window(previous);driver.close();driver.switchTo().window(driver.getWindowHandles().iterator().next());ready();
         assertThat(find("businessName").getAttribute("value")).isEqualTo("Черновик после закрытия вкладки");verifyNoInteractions(dialogue,analysis);
-        click("fill-demo");changes("create-application");type("answer","Неотправленный ответ <script>draft</script>");String hash=driver.getCurrentUrl();
+        fillDemo();changes("create-application");type("answer","Неотправленный ответ <script>draft</script>");String hash=driver.getCurrentUrl();
         driver.navigate().refresh();ready();assertThat(find("answer").getAttribute("value")).isEqualTo("Неотправленный ответ <script>draft</script>");
         assertThat(get("/api/applications/"+currentApp()+"/fact-attempts/"+attemptId()).path("completedRounds").asInt()).isZero();
         narrowCapture("question-with-draft");answer(DemoFactDialogueAdapter.ANSWER);type("monthlyRevenue-value","1500004.27");driver.navigate().refresh();ready();
@@ -559,7 +560,7 @@ class UiBrowserE2ETest {
 
     @Test @Order(16) void resultAndErrorLayoutsAndAiTextAreSafe()throws Exception {
         find("businessName").click();find("businessName").sendKeys(Keys.TAB);assertThat(driver.switchTo().activeElement().getAttribute("id")).isEqualTo("industry");
-        narrowCapture("new-application");click("fill-demo");type("requestedAmount","1");click("create-application");bodyContains("Проверьте отмеченные поля");assertThat(driver.switchTo().activeElement().getAttribute("id")).isEqualTo("requestedAmount");narrowCapture("application-field-error");
+        narrowCapture("new-application");fillDemo();type("requestedAmount","1");click("create-application");bodyContains("Проверьте отмеченные поля");assertThat(driver.switchTo().activeElement().getAttribute("id")).isEqualTo("requestedAmount");narrowCapture("application-field-error");
         type("requestedAmount","600000.00");changes("create-application");answer(DemoFactDialogueAdapter.ANSWER);confirmPreparedSummary();
         var r=AnalysisHttpIntegrationTest.report();String hostile="<img src=x onerror=alert(1)> <script>window.injected=true</script>";
         doReturn(new AnalysisResult(new AnalysisReport(r.verdict(),hostile,r.rationale(),r.positiveFactors(),r.riskFactors(),r.contradictions(),r.missingInformation(),r.stopFactors(),r.limitations()),new ExtractionMetadata(null,"v1","v1",Duration.ZERO,0,null,null))).when(analysis).analyze(any());
@@ -594,7 +595,7 @@ class UiBrowserE2ETest {
 
     @Test @Order(20) void unsupportedDemoAnswersHaveExplicitRestartAndKeepOriginals()throws Exception {
         for(String bad:List.of("бизнес","Не знаю.")){
-            go("#/entrepreneur");namedButton("Подставить учебный пример").click();namedAction("Продолжить с помощником");
+            go("#/entrepreneur");namedButton("Быстрый пример: пекарня").click();namedAction("Продолжить с помощником");
             String id=currentApp(),aid=attemptId();
             if(bad.equals("Не знаю.")){namedButton("Не знаю").click();assertThat(find("answer").getAttribute("value")).isEqualTo(bad);}
             else type("answer",bad);
@@ -664,7 +665,7 @@ class UiBrowserE2ETest {
     @Test @Order(24) void failedAnalysisRetryIsVisibleWithoutExpandingDetailsAndUsesNewKey()throws Exception {
         // This visibility path deliberately never uses ready(), find(), changes()
         // or another helper that opens details or presses the review link.
-        driver.get(origin+"/");settled();namedButton("Подставить учебный пример").click();namedAction("Продолжить с помощником");
+        driver.get(origin+"/");settled();namedButton("Быстрый пример: пекарня").click();namedAction("Продолжить с помощником");
         namedButton("Подставить учебный ответ").click();namedAction("Отправить ответ");namedLink("Проверить сведения");namedAction("Подтвердить сведения");
         doThrow(new ExtractionException(ExtractionException.Kind.INVALID_RESPONSE,new ExtractionMetadata(null,"v1","v1",Duration.ZERO,0,null,null))).when(analysis).analyze(any());
         namedAction("Получить предварительный результат");
@@ -746,5 +747,175 @@ class UiBrowserE2ETest {
         String oldAnswer="{\"answer\":\"Ответ из опубликованной вкладки\"}",oldKey="bla.draft.answer."+answerAttempt+".1";driver.executeScript("sessionStorage.setItem(arguments[0],arguments[1]);sessionStorage.setItem(arguments[2],'{\"answer\":\"Другой раунд\"}')",oldKey,oldAnswer,"bla.draft.answer."+answerAttempt+".2");go("#/entrepreneur/"+answerApp+"?attempt="+answerAttempt);
         assertThat(find("answer").getAttribute("value")).isEqualTo("Ответ из опубликованной вкладки");assertThat(driver.executeScript("return sessionStorage.getItem(arguments[0])",oldKey)).isEqualTo(oldAnswer);assertThat(driver.executeScript("return localStorage.getItem(arguments[0])","bla.draft.v2.answer."+answerApp+".1."+answerAttempt+".2")).isNull();
         assertThat(get("/api/applications/"+answerApp+"/fact-attempts/"+answerAttempt).path("completedRounds").asInt()).isZero();
+    }
+
+    // ---- TASK-023: guided workshop story. Every step below uses visible controls; nothing is prepared through API/SQL. ----
+    int rowCount(String table){return jdbc.queryForObject("SELECT count(*) FROM "+table,Integer.class);}
+    String hashParam(String name){return (String)driver.executeScript("return new URLSearchParams(location.hash.split('?')[1]||'').get(arguments[0])",name);}
+    String commandJournal(){Object value=driver.executeScript("return localStorage.getItem('bla.commands.v1')");return value==null?"":value.toString();}
+    String fieldValue(String name){return driver.findElement(By.cssSelector("textarea[name='"+name+"'],input[name='"+name+"'],select[name='"+name+"']")).getAttribute("value");}
+    void fillExample(String button){namedButton(button).click();}
+    /** Visible path up to the first saved result: example, question, «Не знаю», check, confirm, separate analysis. */
+    void workshopToFirstResult()throws Exception {
+        driver.get(origin+"/#/entrepreneur");settled();
+        fillExample("Полный пример: мастерская");
+        namedAction("Продолжить с помощником");bodyContains("платежа по действующему кредиту");
+        assertThat(driver.findElement(By.id("workshop-help")).isDisplayed()).isTrue();
+        namedButton("Не знаю").click();assertThat(driver.findElement(By.cssSelector("textarea[name='answer']")).getAttribute("value")).isEqualTo("Не знаю.");
+        namedAction("Отправить ответ");
+        namedLink("Проверить сведения");
+        var payments=driver.findElement(By.cssSelector("[data-fact='existingObligationPayments']"));
+        assertThat(payments.getText()).contains("Неизвестно").contains("Значение не указано").doesNotContain("0 RUB");
+        namedAction("Подтвердить сведения");
+        namedAction("Получить предварительный результат");
+        wait.until(d->!d.findElements(By.cssSelector("[data-verdict]")).isEmpty());
+    }
+
+    @Test @Order(34) void workshopMainPathThroughVisibleActionsFromUnknownToManagerConclusion()throws Exception {
+        driver.get(origin+"/");settled();
+        assertThat(driver.findElements(By.id("fill-demo")).getFirst().isDisplayed()).isTrue();assertThat(driver.findElement(By.id("fill-demo-workshop")).isDisplayed()).isTrue();
+        int drafts=rowCount("application_drafts"),attempts=rowCount("fact_attempts"),answers=rowCount("fact_answers"),analyses=rowCount("ai_extractions");
+        fillExample("Полный пример: мастерская");
+        assertThat(fieldValue("businessName")).isEqualTo("Учебная мастерская");assertThat(fieldValue("industry")).isEqualTo("Ремонт бытовой техники");
+        assertThat(fieldValue("loanPurpose")).isEqualTo("Закупка запчастей и расходных материалов");assertThat(fieldValue("businessDescription")).contains("Есть действующий кредит.");
+        assertThat(rowCount("application_drafts")).isEqualTo(drafts);assertThat(commandJournal()).isEmpty(); // filling creates nothing and sends nothing
+        narrowCapture("task023-workshop-form");
+        namedAction("Продолжить с помощником");bodyContains("платежа по действующему кредиту");
+        String id=currentApp();
+        assertThat(rowCount("application_drafts")).isEqualTo(drafts+1);assertThat(rowCount("fact_attempts")).isEqualTo(attempts+1);
+        narrowCapture("task023-workshop-question");
+        namedButton("Не знаю").click();assertThat(rowCount("fact_answers")).isEqualTo(answers); // filling does not send
+        namedAction("Отправить ответ");
+        assertThat(jdbc.queryForObject("SELECT original_answer FROM fact_answers WHERE application_id=?::uuid",String.class,id)).isEqualTo("Не знаю.");
+        namedLink("Проверить сведения");
+        var payments=driver.findElement(By.cssSelector("[data-fact='existingObligationPayments']"));
+        assertThat(payments.getText()).contains("Неизвестно").contains("Значение не указано").doesNotContain("0 RUB");
+        narrowCapture("task023-workshop-check");
+        namedAction("Подтвердить сведения");verify(analysis,never()).analyze(any());
+        assertThat(rowCount("ai_extractions")).isEqualTo(analyses+2); // question + summary only: confirmation starts no analysis
+        namedAction("Получить предварительный результат");
+        wait.until(d->!d.findElements(By.cssSelector("[data-verdict]")).isEmpty());
+        assertThat(driver.findElement(By.cssSelector("[data-verdict]")).getAttribute("data-verdict")).isEqualTo("INSUFFICIENT_INFORMATION");
+        bodyContains("Размер платежа");assertThat(driver.findElement(By.id("workshop-correct-help")).isDisplayed()).isTrue();
+        String firstReport=hashParam("report");
+        narrowCapture("task023-workshop-first-result");
+        // the manager may already review this first result; the guided path corrects first
+        namedLink("Указать размер платежа");
+        namedButton("Подставить 50000 RUB в месяц").click();
+        assertThat(fieldValue("existingObligationPayments-value")).isEqualTo("50000");assertThat(fieldValue("existingObligationPayments-state")).isEqualTo("KNOWN");assertThat(fieldValue("existingObligationPayments-period")).isEqualTo("MONTH");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM fact_confirmations WHERE application_id=?::uuid",Integer.class,id)).isEqualTo(1);
+        narrowCapture("task023-workshop-correction");
+        previewCorrection();bodyContains("Сведения проверены");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM fact_confirmations WHERE application_id=?::uuid",Integer.class,id)).isEqualTo(1);
+        namedAction("Подтвердить исправления");bodyContains("Обновлённые сведения подтверждены");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM fact_confirmations WHERE application_id=?::uuid",Integer.class,id)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ai_extractions WHERE application_id=?::uuid AND purpose='CREDIT_ANALYSIS'",Integer.class,id)).isEqualTo(1); // the correction itself starts no analysis
+        // old manager actions are blocked right after the correction, before any new analysis exists
+        go("#/manager/"+id+"/"+firstReport);bodyContains("Прежние материалы");assertThat(driver.findElements(By.id("take-review"))).isEmpty();assertThat(driver.findElements(By.id("close-review"))).isEmpty();
+        narrowCapture("task023-workshop-old-review-blocked");
+        driver.findElement(By.linkText("Предприниматель")).click();settled();
+        bodyContains("Исправления подтверждены");
+        namedAction("Получить предварительный результат");
+        wait.until(d->d.findElements(By.cssSelector("[data-verdict]")).stream().anyMatch(e->e.getAttribute("data-verdict").equals("RECOMMEND_FOR_REVIEW")));
+        bodyContains("50000 RUB в месяц");assertThat(driver.findElement(By.id("workshop-manager-help")).isDisplayed()).isTrue();
+        String secondReport=hashParam("report");assertThat(secondReport).isNotEqualTo(firstReport);String entrepreneurSecond=driver.getCurrentUrl();
+        narrowCapture("task023-workshop-second-result");
+        // the manager role returns to its last screen (the blocked old review); the list is one visible step away
+        driver.findElement(By.linkText("Менеджер")).click();settled();bodyContains("Прежние материалы");
+        namedLink("← К списку");
+        wait.until(d->!d.findElements(By.cssSelector("[data-review='"+secondReport+"'] a")).isEmpty());
+        driver.findElement(By.cssSelector("[data-review='"+secondReport+"'] a")).click();settled();
+        bodyContains("Подтверждённые сведения предпринимателя");
+        driver.findElement(By.name("comment")).sendKeys("Платёж 50000 RUB в месяц учтён, материалы рассмотрены.");
+        narrowCapture("task023-workshop-manager");
+        namedAction("Завершить рассмотрение");bodyContains("Платёж 50000 RUB в месяц учтён");
+        driver.findElement(By.linkText("Предприниматель")).click();settled();
+        assertThat(driver.getCurrentUrl()).isEqualTo(entrepreneurSecond);
+        namedAction("Обновить статус рассмотрения");bodyContains("Комментарий при завершении рассмотрения");bodyContains("Платёж 50000 RUB в месяц учтён, материалы рассмотрены.");
+        narrowCapture("task023-workshop-employer-conclusion");
+        // the conclusion belongs to this review only; the first result keeps its own state and history
+        assertThat(get("/api/manager/applications/"+id+"/reviews/"+firstReport).path("actions")).isEmpty();
+        assertThat(get("/api/manager/applications/"+id+"/reviews/"+secondReport).path("actions").get(0).path("comment").asText()).isEqualTo("Платёж 50000 RUB в месяц учтён, материалы рассмотрены.");
+        assertThat(get("/api/applications/"+id+"/analyses/"+firstReport).path("report").path("verdict").asText()).isEqualTo("INSUFFICIENT_INFORMATION");
+        verify(analysis,times(2)).analyze(any());
+    }
+
+    @Test @Order(35) void examplesAndPaymentSubstitutionSendNothingAndReplacementNeedsExplicitChoice()throws Exception {
+        driver.get(origin+"/#/entrepreneur");settled();
+        int drafts=rowCount("application_drafts");
+        fillExample("Быстрый пример: пекарня");type("businessName","Мой собственный ввод");
+        fillExample("Полный пример: мастерская");
+        assertThat(driver.findElement(By.id("confirm-example-replace")).isDisplayed()).isTrue();assertThat(fieldValue("businessName")).isEqualTo("Мой собственный ввод");
+        narrowCapture("task023-replace-example");
+        driver.findElement(By.id("cancel-example-replace")).click();assertThat(driver.findElements(By.id("confirm-example-replace"))).isEmpty();assertThat(fieldValue("businessName")).isEqualTo("Мой собственный ввод");
+        fillExample("Полный пример: мастерская");driver.findElement(By.id("confirm-example-replace")).click();assertThat(fieldValue("businessName")).isEqualTo("Учебная мастерская");
+        // an untouched example is replaced by the other example without a question, because nothing of the user's is lost
+        fillExample("Быстрый пример: пекарня");assertThat(driver.findElements(By.id("confirm-example-replace"))).isEmpty();assertThat(fieldValue("businessName")).isEqualTo("Учебная пекарня");
+        assertThat(rowCount("application_drafts")).isEqualTo(drafts);assertThat(commandJournal()).isEmpty();
+        verify(analysis,never()).analyze(any());verifyNoInteractions(dialogue);
+        // the draft survives reload; nothing is posted by the reload
+        driver.navigate().refresh();settled();assertThat(fieldValue("businessName")).isEqualTo("Учебная пекарня");assertThat(rowCount("application_drafts")).isEqualTo(drafts);
+        // payment helper: replacing a value the user typed needs an explicit choice, and filling saves nothing
+        workshopToFirstResult();String id=currentApp();int confirmations=rowCount("fact_confirmations");int analyses=rowCount("ai_extractions");
+        namedLink("Указать размер платежа");
+        choose("existingObligationPayments-state","KNOWN");type("existingObligationPayments-value","12345");
+        namedButton("Подставить 50000 RUB в месяц").click();
+        assertThat(driver.findElement(By.id("confirm-payment-replace")).isDisplayed()).isTrue();assertThat(fieldValue("existingObligationPayments-value")).isEqualTo("12345");
+        narrowCapture("task023-replace-payment");
+        driver.findElement(By.id("cancel-payment-replace")).click();assertThat(fieldValue("existingObligationPayments-value")).isEqualTo("12345");
+        namedButton("Подставить 50000 RUB в месяц").click();driver.findElement(By.id("confirm-payment-replace")).click();assertThat(fieldValue("existingObligationPayments-value")).isEqualTo("50000");
+        assertThat(rowCount("fact_confirmations")).isEqualTo(confirmations);assertThat(rowCount("ai_extractions")).isEqualTo(analyses);
+        // refresh keeps the draft and starts neither a correction nor an analysis
+        driver.navigate().refresh();settled();assertThat(rowCount("fact_confirmations")).isEqualTo(confirmations);assertThat(rowCount("ai_extractions")).isEqualTo(analyses);
+        assertThat(find("existingObligationPayments-value").getAttribute("value")).isEqualTo("50000");
+        // «Новая заявка» leaves the application and its history untouched
+        driver.findElement(By.id("new-application")).click();wait.until(d->!d.findElements(By.id("fill-demo-workshop")).isEmpty());
+        assertThat(driver.findElement(By.id("fill-demo-workshop")).isDisplayed()).isTrue();assertThat(get("/api/applications/"+id).path("dataVersion").asInt()).isEqualTo(1);
+        bodyContains("Учебная мастерская");
+    }
+
+    @Test @Order(36) void unsupported30000KeepsHistoryThenSupported50000GivesNewAnalysisAndRefreshStartsNothing()throws Exception {
+        workshopToFirstResult();String id=currentApp(),firstReport=hashParam("report");
+        namedLink("Указать размер платежа");
+        choose("existingObligationPayments-state","KNOWN");type("existingObligationPayments-value","30000");
+        previewCorrection();bodyContains("нет подготовленного учебного анализа");
+        int analyses=rowCount("ai_extractions");
+        namedAction("Подтвердить исправления");bodyContains("Исправления подтверждены");
+        bodyContains("Для этих сведений нет подготовленного учебного анализа");
+        assertThat(driver.findElement(By.id("start-analysis")).isEnabled()).isFalse();
+        narrowCapture("task023-unsupported-30000");
+        assertThat(rowCount("ai_extractions")).isEqualTo(analyses);verify(analysis,times(1)).analyze(any());
+        driver.navigate().refresh();settled();bodyContains("Исправить финансовые сведения");assertThat(rowCount("ai_extractions")).isEqualTo(analyses);verify(analysis,times(1)).analyze(any());
+        assertThat(get("/api/applications/"+id+"/analyses/"+firstReport).path("report").path("verdict").asText()).isEqualTo("INSUFFICIENT_INFORMATION"); // no foreign report, history kept
+        namedLink("Исправить размер платежа"); // opens the payment card of the unsupported confirmation
+        namedButton("Подставить 50000 RUB в месяц").click();assertThat(fieldValue("existingObligationPayments-value")).isEqualTo("50000"); // unedited base value is replaced without a question
+        previewCorrection();namedAction("Подтвердить исправления");bodyContains("Обновлённые сведения подтверждены");
+        assertThat(driver.findElement(By.id("start-analysis")).isEnabled()).isTrue();assertThat(rowCount("ai_extractions")).isEqualTo(analyses);
+        namedAction("Получить предварительный результат");
+        wait.until(d->d.findElements(By.cssSelector("[data-verdict]")).stream().anyMatch(e->e.getAttribute("data-verdict").equals("RECOMMEND_FOR_REVIEW")));
+        assertThat(hashParam("report")).isNotEqualTo(firstReport);verify(analysis,times(2)).analyze(any());
+        String attempt=hashParam("attempt");assertThat(get("/api/applications/"+id+"/fact-attempts/"+attempt+"/confirmations").path("nodes")).hasSize(3);
+    }
+
+    @Test @Order(37) void secondWorkshopRunIsIndependentAndBakeryKeepsItsOwnDialogueAndAnalysis()throws Exception {
+        workshopToFirstResult();String one=currentApp(),oneReport=hashParam("report");
+        driver.findElement(By.id("new-application")).click();wait.until(d->!d.findElements(By.id("fill-demo-workshop")).isEmpty());
+        workshopToFirstResult();String two=currentApp(),twoReport=hashParam("report");
+        assertThat(two).isNotEqualTo(one);assertThat(twoReport).isNotEqualTo(oneReport);
+        assertThat(get("/api/applications/"+one+"/fact-attempts")).hasSize(1);assertThat(get("/api/applications/"+two+"/fact-attempts")).hasSize(1);
+        // history is kept: both applications stay openable from the browser history
+        driver.get(origin+"/#/entrepreneur");settled();bodyContains("Недавние заявки");
+        assertThat(driver.findElements(By.cssSelector("a[href*='"+one+"']"))).isNotEmpty();assertThat(driver.findElements(By.cssSelector("a[href*='"+two+"']"))).isNotEmpty();
+        // the quick bakery example still selects the older dialogue (source question) and the bakery analysis
+        driver.get(origin+"/#/entrepreneur");settled();
+        fillExample("Быстрый пример: пекарня");
+        namedAction("Продолжить с помощником");bodyContains("Укажите источник погашения");
+        assertThat(driver.findElements(By.id("workshop-help"))).isEmpty();
+        namedButton("Подставить учебный ответ").click();namedAction("Отправить ответ");
+        namedLink("Проверить сведения");
+        assertThat(driver.findElement(By.cssSelector("[data-fact='existingObligationPayments']")).getText()).contains("50000");
+        namedAction("Подтвердить сведения");namedAction("Получить предварительный результат");
+        wait.until(d->!d.findElements(By.cssSelector("[data-verdict]")).isEmpty());
+        assertThat(driver.findElement(By.cssSelector("[data-verdict]")).getAttribute("data-verdict")).isEqualTo("RECOMMEND_FOR_REVIEW");
     }
 }
