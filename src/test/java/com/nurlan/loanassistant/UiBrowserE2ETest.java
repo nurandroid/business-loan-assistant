@@ -115,6 +115,45 @@ class UiBrowserE2ETest {
     }
     void preparedConfirmation(){createDemo();start();answer(DemoFactDialogueAdapter.ANSWER);confirmPreparedSummary();}
 
+
+    @Test @Order(32) void fix1CommittedLostTakeAndCloseRefreshReplayOwnOnly()throws Exception {
+        for(String action:List.of("take","close"))for(String fresh:List.of("","Новый ввод","Отправленный текст")){
+            go("#/entrepreneur");preparedConfirmation();String id=currentApp();changes("start-analysis");String op=reportId(),base="/api/manager/applications/"+id+"/reviews/"+op;
+            go("#/manager/"+id+"/"+op);type("comment","Отправленный текст");loseNext(base+"/"+action);click(action+"-review");bodyContains("Повторить сохранённый запрос");
+            var before=JSON.readTree((String)driver.executeScript("return localStorage.getItem('bla.commands.v1')"));
+            JsonNode command=null;for(var item:before)if(item.path("context").path("report").asText().equals(op))command=item;
+            assertThat(command).isNotNull();String key=command.path("key").asText(),body=command.path("body").asText(),context=command.path("context").toString();
+            String foreign="{\"comment\":\"Копия другой команды\",\"sourceSnapshot\":\"other-generation\",\"commandKey\":\"other-command\"}";
+            driver.executeScript("localStorage.setItem(arguments[0],arguments[1]);localStorage.setItem(arguments[2],JSON.stringify([JSON.parse(arguments[1])]))","bla.draft.v2.managerUnsent.other-material",foreign,"bla.draft.v2.managerUnsent."+op);
+            if(!fresh.isEmpty())type("comment",fresh);
+            driver.navigate().refresh();ready();assertThat(get(base).path("actions")).hasSize(1);
+            assertThat((String)driver.executeScript("return localStorage.getItem('bla.commands.v1')")).contains("\"state\":\"pending\"");
+            driver.findElement(By.cssSelector("[data-replay='"+key+"']")).click();wait.until(d->d.findElements(By.cssSelector("[data-replay='"+key+"']")).isEmpty());ready();
+            assertThat(driver.getCurrentUrl()).contains(op);assertThat(get(base).path("actions")).hasSize(1);assertThat(get(base).path("actions").get(0).path("comment").asText()).isEqualTo("Отправленный текст");
+            var copies=JSON.readTree((String)driver.executeScript("return localStorage.getItem(arguments[0])","bla.draft.v2.managerUnsent."+op));
+            assertThat(copies).hasSize(fresh.isEmpty()?1:2);assertThat(copies.toString()).doesNotContain(key);assertThat(copies.toString()).contains("Копия другой команды");assertThat((String)driver.executeScript("return localStorage.getItem('bla.draft.v2.managerUnsent.other-material')")).isEqualTo(foreign);
+            if(fresh.isEmpty())assertThat(copies.toString()).doesNotContain("Отправленный текст");else {assertThat(copies.toString()).contains(fresh);bodyContains("Ваш несохранённый комментарий");}
+            var after=JSON.readTree((String)driver.executeScript("return localStorage.getItem('bla.commands.v1')"));for(var item:after)if(item.path("key").asText().equals(key)){assertThat(item.path("body").asText()).isEqualTo(body);assertThat(item.path("context").toString()).isEqualTo(context);}
+            if(fresh.isEmpty()){driver.findElement(By.xpath("//summary[normalize-space()='История действий']")).click();bodyContains("Отправленный текст");}
+            screenshot("fix1-"+action+"-"+(fresh.isEmpty()?"sent-only":fresh.equals("Отправленный текст")?"fresh-equal":"fresh-different"));
+        }
+    }
+
+    @Test @Order(33) void fix1RealBasePendingSnapshotRetainedTruthfully()throws Exception {
+        for(String action:List.of("take","close")){
+            go("#/entrepreneur");preparedConfirmation();String id=currentApp();changes("start-analysis");String op=reportId(),base="/api/manager/applications/"+id+"/reviews/"+op;
+            String old="{\"comment\":\"Текст из BASE\",\"expectedReviewStatus\":\"NEW\"}";
+            driver.executeScript("sessionStorage.setItem(arguments[0],arguments[1])","bla.draft.manager."+op,old);loseNext(base+"/"+action);
+            var outcome=driver.executeAsyncScript("const done=arguments[arguments.length-1],app=arguments[0],report=arguments[1],action=arguments[2],snapshot=arguments[3];import('/js/commands.js').then(m=>m.execute({url:'/api/manager/applications/'+app+'/reviews/'+report+'/'+action,body:{expectedDataVersion:1,expectedReviewStatus:'NEW',comment:'Текст из BASE'},context:{kind:'manager',app,report,slot:'manager.'+report,draft:'manager.'+report,draftSnapshot:snapshot,label:'BASE manager action'}})).then(()=>done('unexpected response'),()=>done('lost after commit'));",id,op,action,old);
+            assertThat(outcome).isEqualTo("lost after commit");var journal=JSON.readTree((String)driver.executeScript("return localStorage.getItem('bla.commands.v1')"));JsonNode command=null;for(var c:journal)if(c.path("context").path("report").asText().equals(op))command=c;assertThat(command).isNotNull();assertThat(command.path("context").path("draftSnapshot").asText()).isEqualTo(old);String key=command.path("key").asText(),body=command.path("body").asText(),context=command.path("context").toString();
+            go("#/manager/"+id+"/"+op);driver.navigate().refresh();ready();assertThat(get(base).path("actions")).hasSize(1);
+            driver.findElement(By.cssSelector("[data-replay='"+key+"']")).click();wait.until(d->d.findElements(By.cssSelector("[data-replay='"+key+"']")).isEmpty());bodyContains("Действие сохранено. Локальный текст оставлен для проверки");
+            assertThat(driver.findElement(By.id("main")).getText()).doesNotContain("Ваш несохранённый комментарий");bodyContains("Текст из BASE");assertThat(get(base).path("actions")).hasSize(1);assertThat(driver.getCurrentUrl()).contains(op);
+            journal=JSON.readTree((String)driver.executeScript("return localStorage.getItem('bla.commands.v1')"));for(var c:journal)if(c.path("key").asText().equals(key)){assertThat(c.path("body").asText()).isEqualTo(body);assertThat(c.path("context").toString()).isEqualTo(context);assertThat(c.path("method").asText()).isEqualTo("POST");assertThat(c.path("url").asText()).isEqualTo(base+"/"+action);}
+            driver.navigate().refresh();ready();bodyContains("Действие сохранено. Локальный текст оставлен для проверки");screenshot("fix1-base-"+action);
+        }
+    }
+
     @Test @Order(31) void managerMigrationFailureRetainsSourceAndNewCopyWins()throws Exception {
         preparedConfirmation();String id=currentApp();changes("start-analysis");String op=reportId();String key="manager."+op,hash="#/manager/"+id+"/"+op;
         String legacy="{\"comment\":\"Старый менеджерский текст\",\"expectedReviewStatus\":\"NEW\"}";

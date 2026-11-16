@@ -67,7 +67,7 @@ async function action(form,work){
 function completeManagerDraft(result){
   const c=result.context;
   if(c.kind==='manager'&&result.status!==202&&typeof c.draftSnapshot==='string'){
-    manager.completedDraft(c.draft,c.draftSnapshot);
+    manager.completedDraft(c.draft,c.draftSnapshot,result.key);
     clearDraft(c.draft,c.draftSnapshot);
   }
 }

@@ -1,8 +1,28 @@
 import {get,raw,managerMaterials} from './api.js';
 import {el,card,text,badge,button,field,link,money,date,label,applicationView,dialogue,factsView,analysisView,names} from './view.js';
 import {readDraft,writeDraft} from './drafts.js';
+import {commands} from './commands.js';
 const volatileDrafts=new Map();
-export function completedDraft(key,snapshot){if(JSON.stringify(volatileDrafts.get(key))===snapshot)volatileDrafts.delete(key);}
+function copies(report){
+  const saved=readDraft('managerUnsent.'+report);
+  return (Array.isArray(saved)?saved:saved?[saved]:[]).filter(c=>typeof c?.comment==='string');
+}
+function commandForDraft(key,draft){
+  try{return commands().filter(c=>c.context?.kind==='manager'&&c.context.draft===key&&c.context.app===draft.app&&c.context.report===draft.report&&(()=>{
+    if(draft.editToken)return c.context.draftSnapshot===JSON.stringify(draft);
+    try{const old=JSON.parse(c.context.draftSnapshot);return Object.keys(old).length===2&&old.comment===draft.comment&&old.expectedReviewStatus===draft.expectedReviewStatus;}catch{return false;}
+  })());}catch{return [];}
+}
+export function completedDraft(key,snapshot,commandKey){
+  if(typeof commandKey!=='string')return;
+  if(JSON.stringify(volatileDrafts.get(key))===snapshot)volatileDrafts.delete(key);
+  const report=key.slice('manager.'.length),retained=copies(report).flatMap(c=>{
+    if(c.commandKey!==commandKey)return [c];
+    if(!c.uncertain&&c.sourceSnapshot===snapshot)return [];
+    return [{...c,settled:true}];
+  });
+  writeDraft('managerUnsent.'+report,retained);
+}
 const statuses=['NEW','IN_PROGRESS','CLOSED'];
 function filters(query){
   const saved=readDraft('navigation.managerFilters') || {};
@@ -24,7 +44,10 @@ export async function list(env,query){
   root.append(card(rows.length?el('div',{class:'table-wrap',tabindex:'0'},table):el('div',{class:'empty',id:'empty-reviews'},text('По выбранным фильтрам успешных материалов нет. Попробуйте изменить данные заявки, подтверждённые сведения или состояние рассмотрения.'),link('Посмотреть также прежние материалы','#/manager?scope=all&confirmationScope=all'))));return root;
 }
 function copyText(value,env){return button('Копировать комментарий',async()=>{try{await navigator.clipboard.writeText(value);env.notice('Комментарий скопирован.');}catch{env.notice('Копирование недоступно. Выделите сохранённый текст.');}},{class:'secondary'});}
-function unsent(value,env){return card(el('h2',{},'Ваш несохранённый комментарий'),text(value),copyText(value,env),text('Текст относится к прежнему контексту. Он не перенесён в новое действие.'));}
+function unsent(copy,env){
+  const uncertain=copy.uncertain||!copy.sourceSnapshot;
+  return card(el('h2',{},uncertain?'Локальный текст для проверки':'Ваш несохранённый комментарий'),text(copy.comment),copyText(copy.comment,env),text(uncertain?(copy.settled?'Действие сохранено. Локальный текст оставлен для проверки и копирования: прежних метаданных недостаточно, чтобы отличить отправленный текст от нового ввода.':'Принадлежность локального текста отправленному действию не установлена. Проверьте историю или исход сохранённого запроса. Текст оставлен для копирования.'):'Текст относится к прежнему контексту. Он не перенесён в новое действие.'));
+}
 function reportView(m){
   const report=analysisView({...m.analysis,loanTerms:null,repaymentPlan:null},{compact:true});
   report.lastElementChild?.remove(); // Identity is presented in the separate technical section.
@@ -79,8 +102,16 @@ export async function details(env,id,operationId,query=new URLSearchParams()){
   const saved=candidate&&typeof candidate.comment==='string'&&statuses.includes(candidate.expectedReviewStatus)&&candidate.app===id&&candidate.report===operationId&&typeof candidate.version==='string'?candidate:null;
   if(saved&&!writeDraft(key,saved))env.notice('Черновик не сохранён в браузере. Текст доступен на экране; после закрытия вкладки сохранность не гарантируется.');
   const mismatch=saved&&(saved.version!==raw(a.dataVersion)||saved.expectedReviewStatus!==m.reviewStatus);
-  if(saved?.comment&&(mismatch||!m.eligibility.closeAvailable)){side.append(unsent(saved.comment,env));writeDraft('managerUnsent.'+operationId,{comment:saved.comment});}
-  const preserved=readDraft('managerUnsent.'+operationId);if(typeof preserved?.comment==='string'&&preserved.comment&&preserved.comment!==saved?.comment)side.append(unsent(preserved.comment,env));
+  let retained=copies(operationId);
+  if(saved?.comment&&(mismatch||!m.eligibility.closeAvailable)){
+    const sourceSnapshot=JSON.stringify(saved);
+    if(!retained.some(c=>c.sourceSnapshot===sourceSnapshot)){
+      const matches=commandForDraft(key,saved),owner=matches.length===1?matches[0]:null;
+      retained.push({comment:saved.comment,sourceSnapshot,uncertain:!saved.editToken,commandKey:owner?.key,settled:owner?.state==='done'});
+      if(!writeDraft('managerUnsent.'+operationId,retained))env.notice('Локальная копия не сохранена в браузере. Текст доступен на экране.');
+    }
+  }
+  retained.forEach(c=>side.append(unsent(c,env)));
   const closeAction=m.actions.find(x=>x.action==='CLOSE');if(closeAction)side.append(card(el('h2',{},'Комментарий при завершении рассмотрения'),text(closeAction.comment)));
   if(m.eligibility.closeAvailable){
     const form=el('form',{},field('comment','Комментарий менеджера',mismatch?'':saved?.comment||'',{area:true,maxlength:2000}),text('Текст сохранится с выбранным действием. Комментарий при завершении увидит предприниматель'),text('После завершения изменить комментарий нельзя. Это завершение рассмотрения материалов, не выдача кредита'));
