@@ -11,7 +11,11 @@ function showError(error,form){if(form)errors(form,error);noticeBox.replaceChild
 function env(){const turn=generation;return{mode,product,current:()=>turn===generation,notice:(...args)=>{if(turn===generation)notice(...args);},error:(...args)=>{if(turn===generation)showError(...args);},command,action,refresh:()=>render(),canonical:hash=>{if(turn===generation&&location.hash!==hash)history.replaceState(null,'',hash);}};}
 function roleLinks(){
   const role=location.hash.startsWith('#/manager')?'manager':'entrepreneur';
-  const routes=readDraft('navigation.roles') || {};
+  const saved=readDraft('navigation.roles'),routes={};
+  if(saved&&typeof saved==='object'&&!Array.isArray(saved))for(const name of ['entrepreneur','manager']){
+    const route=saved[name],prefix='#/'+name;
+    if(typeof route==='string'&&(route===prefix||route.startsWith(prefix+'/')||route.startsWith(prefix+'?')))routes[name]=route;
+  }
   routes[role]=location.hash || '#/entrepreneur';writeDraft('navigation.roles',routes);
   for(const name of ['entrepreneur','manager'])document.getElementById(name+'-role').href=routes[name] || '#/'+name;
 }
@@ -26,8 +30,8 @@ async function render(navigation=false){
     const content=parts[0]==='manager'?(parts.length===3?await manager.details(env(),parts[1],parts[2]):await manager.list(env(),query)):(parts[1]?await entrepreneur.application(env(),parts[1],query):await entrepreneur.home(env()));
     if(turn===generation){main.replaceChildren(content);main.removeAttribute('aria-busy');if(navigation){main.focus({preventScroll:true});window.scrollTo(0,0);}const fact=query.get('fact');if(['monthlyRevenue','operatingExpenses','existingObligationPayments','repaymentSource'].includes(fact))main.querySelector('[data-edit-fact="'+fact+'"]')?.click();}
   }catch(error){if(turn===generation){main.replaceChildren(el('h1',{},'Данные недоступны'),el('div',{class:'error-box'},errorMessage(error)),button('Повторить чтение',()=>render()),link('К началу','#/entrepreneur'));main.removeAttribute('aria-busy');}}
-  if(turn===generation)roleLinks();
-  recoveryView();
+  try{if(turn===generation)roleLinks();}catch{/* Optional navigation preferences must not block the view. */}
+  finally{recoveryView();}
 }
 async function config(){
   mode=null;

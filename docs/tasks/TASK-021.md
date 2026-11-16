@@ -123,6 +123,24 @@ relevant input. It distinguishes domain codes rather than classifying all 409s.
 
 ## Verification protocol
 
+### USER-FIX-2 (targeted review follow-up)
+
+FAILED analysis keeps its explanation and explicit retry in the main work area;
+RUNNING keeps its status check there. A known failure permits a new guarded
+command, while an unresolved command requires exact replay. SUCCEEDED remains
+the main saved result. Navigation preferences validate object and route types,
+and preference failure cannot suppress command recovery.
+
+The four published BASE session drafts (`new`, `application.<id>`,
+`answer.<attempt>.<round>`, `facts.<attempt>`) can be read only with a known
+shape and matching server scope, when the corresponding v2 draft is absent.
+An edit retains its explicit BASE expectedDataVersion; answer and facts use
+the selected server attempt and round. Original session keys remain intact.
+An explicit v2 null prevents a successfully cleared draft from reappearing;
+failed storage writes retain the source and visible input without a success
+claim. Commands and immutable snapshots are unchanged. The fill-only unknown
+answer now uses the existing FIVE literal `Не знаю.`.
+
 Use `tools/verify.ps1`, then separately `mvnw.cmd -B -Pui-e2e verify`, without
 cleaning between captures and validation. Browser tests use real server commits
 before intentionally losing responses. Synthetic providers remain test-only;

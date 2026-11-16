@@ -1,6 +1,6 @@
 import {get, raw, integer, decimal,managerMaterials} from './api.js';
 import {el,card,text,badge,button,link,field,names,factsView,dialogue,analysisView,applicationView,money,label,date} from './view.js';
-import {readDraft,writeDraft,values,knownIds,remember,clearDraft,readSelection,saveSelection} from './drafts.js';
+import {readDraft,writeDraft,values,knownIds,remember,clearDraft,readSelection,saveSelection,applicationDraftVersion} from './drafts.js';
 import {factsForm} from './fact-cards.js';
 import {journey,startAssistant,sendAnswer} from './journey.js';
 import {pending} from './commands.js';
@@ -12,9 +12,9 @@ export function route(id, attempt, report, confirmation, screen) {
 }
 function productView(product) { return product?el('div',{class:'info'},raw(product.annualRatePercent)+'% годовых · RUB. Сумма '+money(product.minAmount)+' — '+money(product.maxAmount)+', срок '+raw(product.minTermMonths)+'–'+raw(product.maxTermMonths)+' мес. Платежи ежемесячные, аннуитетные.'):text('Условия продукта не загружены.'); }
 function applicationForm(env, application) {
-  const editingVersion=application?(readDraft('editing.'+application.id)?.version || raw(application.dataVersion)):null;
+  const editingVersion=application?applicationDraftVersion(application.id,raw(application.dataVersion)):null;
   const key=application?'application.'+application.id+'.'+editingVersion:'new';
-  const saved=readDraft(key);
+  const saved=readDraft(key,application?{kind:'application',app:application.id,version:editingVersion}:{kind:'new'});
   const initial=saved || Object.fromEntries(fields.map(([name])=>[name,raw(application?.[name]) || '']));
   let expected=saved?.expectedDataVersion || (application?raw(application.dataVersion):null);
   const form=el('form',{'data-testid':'application-form'},el('div',{class:'grid'},fields.map(([name,title])=>{
@@ -120,7 +120,7 @@ export async function application(env, id, query) {
     const unanswered=a.dialogue.find(d=>!d.answer);
     if(current&&a.state==='AWAITING_ANSWER'&&unanswered){
       const key='answer.'+id+'.'+raw(a.dataVersion)+'.'+a.attemptId+'.'+raw(unanswered.question.round);
-      const answerForm=el('form',{},el('h3',{},'Текущий вопрос'),text(unanswered.question.text),field('answer','Ваш ответ',readDraft(key)?.answer || '',{area:true,required:true,maxlength:10000}),button('Не знаю',()=>{answerForm.elements.answer.value='Не знаю';writeDraft(key,values(answerForm));answerForm.elements.answer.focus();},{class:'secondary',id:'unknown-answer'}),el('button',{type:'submit',id:'save-answer',disabled:!env.mode},'Отправить ответ'));
+      const answerForm=el('form',{},el('h3',{},'Текущий вопрос'),text(unanswered.question.text),field('answer','Ваш ответ',readDraft(key,{kind:'answer',app:id,version:raw(a.dataVersion),attempt:a.attemptId,round:raw(unanswered.question.round)})?.answer || '',{area:true,required:true,maxlength:10000}),button('Не знаю',()=>{answerForm.elements.answer.value='Не знаю.';writeDraft(key,values(answerForm));answerForm.elements.answer.focus();},{class:'secondary',id:'unknown-answer'}),el('button',{type:'submit',id:'save-answer',disabled:!env.mode},'Отправить ответ'));
       if(preparedDialogue){
         const help=el('div',{class:'demo-help'},text('Для этого учебного примера подготовлен ответ. Нажмите «Подставить учебный ответ», затем отправьте его.'),text('Ответ «Не знаю» в этом подготовленном сценарии не обрабатывается. Можно подставить учебный ответ; подстановка ничего не отправляет.'),button('Подставить учебный ответ',()=>{answerForm.elements.answer.value='Источник: бизнес.';writeDraft(key,values(answerForm));answerForm.elements.answer.focus();},{id:'fill-demo-answer',class:'secondary'}));
         answerForm.insertBefore(help,answerForm.querySelector('label').parentElement);
@@ -137,6 +137,10 @@ export async function application(env, id, query) {
     }
     if(confirmation){
       const c=confirmation;
+      if(chosenReport?.status==='FAILED'){
+        attemptSection.querySelector('h2').textContent='Предварительный анализ не завершён';
+        attemptSection.append(el('div',{class:'error-box',role:'alert'},'Техническая ошибка: '+(chosenReport.error?.code||'неизвестная')+'. Это не отказ по кредиту. Можно явно повторить анализ, если обработка сейчас доступна.'));
+      }
       const select=field('confirmation-select','Выбранное подтверждение',c.confirmationId,{options:context.nodes.map((n,i)=>[n.confirmationId,'Подтверждение '+(i+1)+' · '+(n.superseded?'история':'действующее')])});
       select.querySelector('select').addEventListener('change',e=>location.hash=route(id,a.attemptId,null,e.target.value));extras.append(select);
       if(node.superseded)attemptSection.append(text('Это подтверждение заменено. Прежние материалы остаются в истории.'),link('Открыть действующие сведения',route(id,a.attemptId,null,context.currentConfirmationId)));
@@ -150,7 +154,7 @@ export async function application(env, id, query) {
         if(launch.reasons.includes('AI_BUDGET_EXCEEDED'))attemptSection.append(text('Сведения сохранены. Обработка сейчас недоступна: недостаточно бюджета приложения.'));
         const success=node.analyses.filter(o=>o.status==='SUCCEEDED'&&o.productVersion===env.product?.productVersion);
         if(success.length===1)attemptSection.append(link('Открыть предварительный результат',route(id,a.attemptId,success[0].analysisOperationId,c.confirmationId)));
-        else attemptSection.append(text('После успешного анализа заявка, сведения и результат станут доступны менеджеру.'),button('Получить предварительный результат',()=>env.command({url:base+'/analyses',body:{expectedDataVersion:c.dataVersion,confirmationId:c.confirmationId,expectedProductVersion:env.product.productVersion},context:{kind:'analysis',app:id,attempt:a.attemptId,confirmation:c.confirmationId,slot:'analysis.'+c.confirmationId+'.'+env.product?.productVersion,label:'Получаем предварительный результат',ai:true}},attemptSection),{id:'start-analysis',disabled:!current||!env.mode||!env.product||!launch.available}));
+        else attemptSection.append(text('После успешного анализа заявка, сведения и результат станут доступны менеджеру.'),...(unresolved?[text('Исход сохранённого запроса ещё не подтверждён. Сначала используйте его точный повтор в блоке восстановления.')]:[]),button(chosenReport?.status==='FAILED'?'Повторить предварительный анализ':'Получить предварительный результат',()=>env.command({url:base+'/analyses',body:{expectedDataVersion:c.dataVersion,confirmationId:c.confirmationId,expectedProductVersion:env.product.productVersion},context:{kind:'analysis',app:id,attempt:a.attemptId,confirmation:c.confirmationId,slot:'analysis.'+c.confirmationId+'.'+env.product?.productVersion,label:'Получаем предварительный результат',ai:true}},attemptSection),{id:'start-analysis',disabled:!current||!env.mode||!env.product||!launch.available||unresolved}));
       }
     }
   }
@@ -159,7 +163,7 @@ export async function application(env, id, query) {
   if(analyses.length){
     const select=field('report-select','Выбранный анализ',chosenReport?.operationId || '',{options:[['','Выберите анализ'],...analyses.map((a,i)=>[a.operationId,'Результат '+(i+1)+' · '+(raw(a.dataVersion)===raw(app.dataVersion)?'текущая заявка':'история')+' · '+label(a.status)])]});
     select.querySelector('select').addEventListener('change',e=>{const report=analyses.find(r=>r.operationId===e.target.value);location.hash=route(id,report?.attemptId,report?.operationId,report?.confirmationId);});extras.append(select);if(chosenReport)reports.append(analysisView(chosenReport,{compact:true}));
-    if(chosenReport?.status==='RUNNING')reports.append(button('Проверить готовность результата',env.refresh,{class:'secondary'}));
+    if(chosenReport?.status==='RUNNING'&&!confirmation)reports.append(button('Проверить готовность результата',env.refresh,{class:'secondary'}));
     if(chosenReport?.status==='SUCCEEDED'){
       const m=await managerMaterials(id,chosenReport.operationId);
       if(!env.current())return el('div');
@@ -183,8 +187,8 @@ export async function application(env, id, query) {
     }
   }
   if(chosenReport)root.append(reports);
-  if(chosenReport&&!correction)root.insertBefore(reports,attemptSection);
-  if(chosenReport&&!correction)extras.append(el('details',{},el('summary',{},'Сведения этого результата'),attemptSection));
+  if(chosenReport?.status==='SUCCEEDED'&&!correction)root.insertBefore(reports,attemptSection);
+  if(chosenReport?.status==='SUCCEEDED'&&!correction)extras.append(el('details',{},el('summary',{},'Сведения этого результата'),attemptSection));
   if(chosenReport&&correction)extras.append(el('details',{},el('summary',{},'Предыдущий результат'),reports));
   root.append(extras);
   const editing=root.querySelector('[data-application-edit]');

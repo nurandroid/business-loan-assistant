@@ -227,7 +227,12 @@ class UiBrowserE2ETest {
         String id=createByHttp(DemoFactDialogueAdapter.FIVE);go("#/entrepreneur/"+id);start();
         for(int round=1;round<=5;round++){
             if(round==5)doThrow(new IllegalStateException("Explicit test provider failure")).when(dialogue).process(any());
-            answer(round==5?DemoFactDialogueAdapter.FIFTH:"Не знаю.");
+            if(round<5){
+                namedButton("Не знаю").click();
+                assertThat(driver.findElement(By.cssSelector("textarea[name='answer']")).getAttribute("value")).isEqualTo("Не знаю.");
+                assertThat(get("/api/applications/"+id+"/fact-attempts/"+attemptId()).path("completedRounds").asInt()).isEqualTo(round-1);
+                namedAction("Отправить ответ");ready();
+            }else answer(DemoFactDialogueAdapter.FIFTH);
             if(round==5){bodyContains("Техническая ошибка");assertThat(driver.findElements(By.id("confirm-facts"))).isEmpty();
                 doAnswer(a->new DemoFactDialogueAdapter().process(a.getArgument(0))).when(dialogue).process(any());changes("advance-attempt");
             }else assertThat(driver.findElements(By.id("confirm-facts"))).isEmpty();
@@ -235,6 +240,7 @@ class UiBrowserE2ETest {
         var a=get("/api/applications/"+id+"/fact-attempts/"+attemptId());
         assertThat(a.path("dialogue")).hasSize(5);assertThat(a.path("processedRounds").asInt()).isEqualTo(5);
         assertThat(a.path("completedRounds").asInt()).isEqualTo(5);assertThat(driver.findElements(By.id("save-answer"))).isEmpty();
+        for(int i=0;i<4;i++)assertThat(a.path("dialogue").get(i).path("answer").path("text").asText()).isEqualTo("Не знаю.");
     }
 
     @Test @Order(5) void failedAnalysisIsTechnicalAndAllVerdictsAreVisible()throws Exception {
@@ -468,10 +474,10 @@ class UiBrowserE2ETest {
     }
 
     @Test @Order(20) void unsupportedDemoAnswersHaveExplicitRestartAndKeepOriginals()throws Exception {
-        for(String bad:List.of("бизнес","Не знаю")){
+        for(String bad:List.of("бизнес","Не знаю.")){
             go("#/entrepreneur");namedButton("Подставить учебный пример").click();namedAction("Продолжить с помощником");
             String id=currentApp(),aid=attemptId();
-            if(bad.equals("Не знаю")){namedButton("Не знаю").click();assertThat(find("answer").getAttribute("value")).isEqualTo(bad);}
+            if(bad.equals("Не знаю.")){namedButton("Не знаю").click();assertThat(find("answer").getAttribute("value")).isEqualTo(bad);}
             else type("answer",bad);
             assertThat(get("/api/applications/"+id+"/fact-attempts/"+aid).path("completedRounds").asInt()).isZero();
             if(bad.equals("бизнес"))loseNext("/api/applications/"+id+"/fact-attempts/"+aid+"/advance");
@@ -534,5 +540,92 @@ class UiBrowserE2ETest {
         driver.executeScript("localStorage.setItem(arguments[0],arguments[1])",answerKey,oldAnswer);go("#/entrepreneur/"+id+"?attempt="+aid);
         assertThat(find("answer").getAttribute("value")).isEqualTo("Неотправленный ответ предыдущей сборки");assertThat(driver.executeScript("return localStorage.getItem(arguments[0])",answerKey)).isEqualTo(oldAnswer);
         assertThat(get("/api/applications/"+id+"/fact-attempts/"+aid).path("completedRounds").asInt()).isZero();
+    }
+
+    @Test @Order(24) void failedAnalysisRetryIsVisibleWithoutExpandingDetailsAndUsesNewKey()throws Exception {
+        // This visibility path deliberately never uses ready(), find(), changes()
+        // or another helper that opens details or presses the review link.
+        driver.get(origin+"/");settled();namedButton("Подставить учебный пример").click();namedAction("Продолжить с помощником");
+        namedButton("Подставить учебный ответ").click();namedAction("Отправить ответ");namedLink("Проверить сведения");namedAction("Подтвердить сведения");
+        doThrow(new ExtractionException(ExtractionException.Kind.INVALID_RESPONSE,new ExtractionMetadata(null,"v1","v1",Duration.ZERO,0,null,null))).when(analysis).analyze(any());
+        namedAction("Получить предварительный результат");
+        assertThat(driver.findElement(By.cssSelector("[data-analysis-status]")).getAttribute("data-analysis-status")).isEqualTo("FAILED");
+        var retry=driver.findElement(By.xpath("//button[normalize-space()='Повторить предварительный анализ']"));
+        assertThat(retry.isDisplayed()).isTrue();assertThat(retry.isEnabled()).isTrue();
+        assertThat(driver.executeScript("for(let p=arguments[0].parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS'&&!p.open)return false;return true",retry)).isEqualTo(true);
+        String id=currentApp(),failed=(String)driver.executeScript("return new URLSearchParams(location.hash.split('?')[1]).get('report')");
+        var oldJournal=JSON.readTree((String)driver.executeScript("return localStorage.getItem('bla.commands.v1')"));JsonNode oldCommand=null;for(var c:oldJournal)if(c.path("context").path("kind").asText().equals("analysis"))oldCommand=c;
+        assertThat(oldCommand).isNotNull();assertThat(oldCommand.path("state").asText()).isEqualTo("done");
+        for(int width:List.of(1360,390)){
+            driver.manage().window().setSize(new Dimension(width,900));driver.executeScript("arguments[0].closest('section').scrollIntoView({block:'start'})",retry);
+            assertThat((Boolean)driver.executeScript("return document.documentElement.scrollWidth<=innerWidth")).isTrue();screenshot("fix2-failed-visible-action-"+width);
+        }
+        driver.manage().window().setSize(new Dimension(1360,1000));doCallRealMethod().when(analysis).analyze(any());namedAction("Повторить предварительный анализ");
+        String succeeded=(String)driver.executeScript("return new URLSearchParams(location.hash.split('?')[1]).get('report')");assertThat(succeeded).isNotEqualTo(failed);
+        assertThat(get("/api/applications/"+id+"/analyses/"+failed).path("status").asText()).isEqualTo("FAILED");assertThat(get("/api/applications/"+id+"/analyses/"+succeeded).path("status").asText()).isEqualTo("SUCCEEDED");
+        var commands=JSON.readTree((String)driver.executeScript("return localStorage.getItem('bla.commands.v1')"));JsonNode newCommand=null;for(var c:commands)if(c.path("context").path("kind").asText().equals("analysis"))newCommand=c;
+        assertThat(newCommand.path("key").asText()).isNotEqualTo(oldCommand.path("key").asText());assertThat(newCommand.path("body")).isEqualTo(oldCommand.path("body"));verify(analysis,times(2)).analyze(any());
+    }
+
+    ObjectNode baseFormDraft(String businessName,String expectedVersion)throws Exception {
+        ObjectNode result=JSON.createObjectNode();applicationBody(DemoFactDialogueAdapter.INCOMPLETE).fields().forEachRemaining(e->result.put(e.getKey(),e.getValue().asText()));
+        result.put("businessName",businessName);if(expectedVersion==null)result.putNull("expectedDataVersion");else result.put("expectedDataVersion",expectedVersion);return result;
+    }
+    @Test @Order(25) void malformedRoleContextKeepsViewDraftAndUnresolvedRecovery()throws Exception {
+        String key=UUID.randomUUID().toString(),exact=applicationBody(DemoFactDialogueAdapter.INCOMPLETE).toString();
+        var command=JSON.createObjectNode().put("method","POST").put("url","/api/applications").put("key",key).put("body",exact).put("state","pending").put("createdAt","2026-11-16T07:00:00Z");
+        command.putObject("context").put("kind","create").put("slot","new").put("label","Неизвестное создание заявки");String journal=JSON.createArrayNode().add(command).toString(),draft=baseFormDraft("Сохранённый новый ввод",null).toString();
+        driver.executeScript("localStorage.setItem('bla.commands.v1',arguments[0]);localStorage.setItem('bla.draft.v2.new',arguments[1])",journal,draft);
+        int count=jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class);
+        for(String invalid:List.of("\"bad\"","42","true","false","null","[]","{\"entrepreneur\":42,\"manager\":{}}","{\"entrepreneur\":\"javascript:alert(1)\",\"manager\":\"#/entrepreneur/wrong-role\"}")){
+            driver.executeScript("localStorage.setItem('bla.draft.v2.navigation.roles',arguments[0])",invalid);driver.navigate().refresh();settled();
+            assertThat(driver.findElement(By.cssSelector("#main h1")).getText()).isEqualTo("Заявка на развитие бизнеса");
+            assertThat(driver.findElement(By.cssSelector("[data-replay='"+key+"']")).isDisplayed()).isTrue();
+            assertThat(driver.findElement(By.name("businessName")).getAttribute("value")).isEqualTo("Сохранённый новый ввод");
+            assertThat(driver.executeScript("return localStorage.getItem('bla.commands.v1')")).isEqualTo(journal);assertThat(driver.executeScript("return localStorage.getItem('bla.draft.v2.new')")).isEqualTo(draft);
+            assertThat(driver.findElement(By.id("entrepreneur-role")).getDomAttribute("href")).startsWith("#/entrepreneur");assertThat(driver.findElement(By.id("manager-role")).getDomAttribute("href")).startsWith("#/manager");
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class)).isEqualTo(count);verifyNoInteractions(dialogue,analysis);
+    }
+
+    @Test @Order(26) void publishedBaseNewDraftPriorityAndStorageFailureAreSafe()throws Exception {
+        String old=baseFormDraft("Черновик опубликованного BASE",null).toString();
+        driver.executeScript("sessionStorage.setItem('bla.draft.new',arguments[0])",old);driver.navigate().refresh();settled();
+        assertThat(driver.findElement(By.name("businessName")).getAttribute("value")).isEqualTo("Черновик опубликованного BASE");assertThat(driver.executeScript("return sessionStorage.getItem('bla.draft.new')")).isEqualTo(old);
+        assertThat(JSON.readTree((String)driver.executeScript("return localStorage.getItem('bla.draft.v2.new')"))).isEqualTo(JSON.readTree(old));
+        String newer=baseFormDraft("Приоритет нового черновика",null).toString();driver.executeScript("localStorage.setItem('bla.draft.v2.new',arguments[0])",newer);driver.navigate().refresh();settled();
+        assertThat(driver.findElement(By.name("businessName")).getAttribute("value")).isEqualTo("Приоритет нового черновика");
+        // Removing only this isolated test fixture exercises the absent-new case;
+        // user storage and the retained BASE source are never cleared.
+        driver.executeScript("localStorage.removeItem('bla.draft.v2.new');Storage.prototype.setItem=function(){throw new DOMException('Injected quota failure','QuotaExceededError')};dispatchEvent(new HashChangeEvent('hashchange'))");
+        wait.until(d->d.findElement(By.id("main")).getAttribute("aria-busy")==null&&d.findElement(By.name("businessName")).getAttribute("value").equals("Черновик опубликованного BASE"));
+        assertThat(driver.executeScript("return localStorage.getItem('bla.draft.v2.new')")).isNull();assertThat(driver.executeScript("return sessionStorage.getItem('bla.draft.new')")).isEqualTo(old);
+        assertThat(driver.findElements(By.cssSelector("#notice .success"))).isEmpty();verifyNoInteractions(dialogue,analysis);
+        // A successful explicit submit clears only the new copy. Returning home
+        // must not resurrect the retained BASE source from the same open tab.
+        driver.navigate().refresh();settled();namedAction("Продолжить с помощником");go("#/entrepreneur");
+        assertThat(driver.findElement(By.name("businessName")).getAttribute("value")).isEmpty();
+        assertThat(driver.executeScript("return localStorage.getItem('bla.draft.v2.new')")).isEqualTo("null");
+        assertThat(driver.executeScript("return sessionStorage.getItem('bla.draft.new')")).isEqualTo(old);
+    }
+
+    @Test @Order(27) void publishedBaseEditAnswerAndFactsDraftScopesAreRecovered()throws Exception {
+        String id=createByHttp(DemoFactDialogueAdapter.COMPLETE),oldEdit=baseFormDraft("Старое название из BASE","1").toString();
+        driver.executeScript("sessionStorage.setItem(arguments[0],arguments[1])","bla.draft.application."+id,oldEdit);go("#/entrepreneur/"+id);editDetails();
+        assertThat(find("businessName").getAttribute("value")).isEqualTo("Старое название из BASE");
+        ObjectNode newer=baseFormDraft("Новый черновик поверх BASE","1");driver.executeScript("localStorage.setItem(arguments[0],arguments[1])","bla.draft.v2.application."+id+".1",newer.toString());
+        var update=applicationBody(DemoFactDialogueAdapter.COMPLETE).put("expectedDataVersion",1).put("industry","Новая версия на сервере");assertThat(send("PUT","/api/applications/"+id,update.toString()).statusCode()).isEqualTo(200);
+        driver.navigate().refresh();ready();editDetails();assertThat(find("businessName").getAttribute("value")).isEqualTo("Новый черновик поверх BASE");bodyContains("Форма основана на версии 1");
+        assertThat(driver.executeScript("return sessionStorage.getItem(arguments[0])","bla.draft.application."+id)).isEqualTo(oldEdit);
+        String aid=JSON.readTree(send("POST","/api/applications/"+id+"/fact-attempts","{\"dataVersion\":2}").body()).path("attemptId").asText();
+        var summary=JSON.readTree(send("POST","/api/applications/"+id+"/fact-attempts/"+aid+"/advance","{\"expectedDataVersion\":2}").body());ObjectNode oldFacts=JSON.createObjectNode();
+        summary.path("facts").fields().forEachRemaining(e->{var f=e.getValue();var d=oldFacts.putObject(e.getKey()).put("state",f.path("state").asText()).put("value",f.path("value").isNull()?"":f.path("value").asText()).put("conflictDescription",f.path("conflictDescription").isNull()?"":f.path("conflictDescription").asText());if(e.getKey().equals("repaymentSource"))d.putNull("period");else d.put("period",f.path("period").isNull()?"MONTH":f.path("period").asText());var selected=d.putArray("selected");for(int i=0;i<f.path("candidates").size();i++)selected.add(i);});
+        ((ObjectNode)oldFacts.path("monthlyRevenue")).put("value","900000.27");String oldFactsText=oldFacts.toString();driver.executeScript("sessionStorage.setItem(arguments[0],arguments[1])","bla.draft.facts."+aid,oldFactsText);go("#/entrepreneur/"+id+"?attempt="+aid);
+        assertThat(find("monthlyRevenue-value").getAttribute("value")).isEqualTo("900000.27");assertThat(driver.executeScript("return sessionStorage.getItem(arguments[0])","bla.draft.facts."+aid)).isEqualTo(oldFactsText);
+        assertThat(get("/api/applications/"+id+"/fact-attempts/"+aid).path("facts").path("monthlyRevenue").path("value").decimalValue()).isEqualByComparingTo("900000");
+        String answerApp=createByHttp(DemoFactDialogueAdapter.INCOMPLETE),answerAttempt=JSON.readTree(send("POST","/api/applications/"+answerApp+"/fact-attempts","{\"dataVersion\":1}").body()).path("attemptId").asText();send("POST","/api/applications/"+answerApp+"/fact-attempts/"+answerAttempt+"/advance","{\"expectedDataVersion\":1}");
+        String oldAnswer="{\"answer\":\"Ответ из опубликованной вкладки\"}",oldKey="bla.draft.answer."+answerAttempt+".1";driver.executeScript("sessionStorage.setItem(arguments[0],arguments[1]);sessionStorage.setItem(arguments[2],'{\"answer\":\"Другой раунд\"}')",oldKey,oldAnswer,"bla.draft.answer."+answerAttempt+".2");go("#/entrepreneur/"+answerApp+"?attempt="+answerAttempt);
+        assertThat(find("answer").getAttribute("value")).isEqualTo("Ответ из опубликованной вкладки");assertThat(driver.executeScript("return sessionStorage.getItem(arguments[0])",oldKey)).isEqualTo(oldAnswer);assertThat(driver.executeScript("return localStorage.getItem(arguments[0])","bla.draft.v2.answer."+answerApp+".1."+answerAttempt+".2")).isNull();
+        assertThat(get("/api/applications/"+answerApp+"/fact-attempts/"+answerAttempt).path("completedRounds").asInt()).isZero();
     }
 }

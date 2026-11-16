@@ -5,7 +5,7 @@ export function factsForm(env, app, attempt, confirmation=null) {
   const correction=Boolean(confirmation),source=confirmation?.facts || attempt.facts;
   const requiresPreview=correction&&env.mode!=='REAL';
   const key=correction?'correction.'+app.id+'.'+raw(confirmation.dataVersion)+'.'+attempt.attemptId+'.'+confirmation.confirmationId:'facts.'+app.id+'.'+raw(attempt.dataVersion)+'.'+attempt.attemptId;
-  const saved=readDraft(key);
+  const saved=readDraft(key,correction?null:{kind:'facts',app:app.id,version:raw(attempt.dataVersion),attempt:attempt.attemptId,counts:Object.fromEntries(Object.entries(source).map(([name,f])=>[name,f.candidates.length]))});
   const form=el('form',{'data-testid':'facts-form'});
   if(correction)form.append(el('h2',{},'Исправить финансовые сведения'),text('Исправления ещё не применены; прежние материалы сохраняются.'));
   else form.append(text('Проверьте сведения. Если всё верно — подтвердите. Если есть ошибка — исправьте'));
