@@ -1,33 +1,97 @@
-import {get,raw,integer,managerMaterials} from './api.js';
-import {el,card,text,badge,button,field,link,money,date,label,applicationView,dialogue,factsView,analysisView} from './view.js';
+import {get,raw,managerMaterials} from './api.js';
+import {el,card,text,badge,button,field,link,money,date,label,applicationView,dialogue,factsView,analysisView,names} from './view.js';
 import {readDraft,writeDraft} from './drafts.js';
-export async function list(env,query) {
-  const scope=query.get('scope') || 'current',status=query.get('status') || '';
-  const params=new URLSearchParams({scope});if(status)params.set('status',status);
-  const rows=await get('/api/manager/reviews?'+params);
-  const root=el('div',{},el('h1',{},'Рассмотрение заявок'),text('Одна строка — один сохранённый успешный анализ. Вердикт AI и статус рассмотрения независимы.'));
-  const filters=el('form',{class:'grid'},field('scope','Версии',scope,{options:[['current','Текущие'],['all','Все, включая историю']]}),field('status','Статус рассмотрения',status,{options:[['','Все'],['NEW','Новое'],['IN_PROGRESS','В работе'],['CLOSED','Закрыто']]}));
-  filters.addEventListener('change',()=>{const q=new URLSearchParams({scope:filters.elements.scope.value});if(filters.elements.status.value)q.set('status',filters.elements.status.value);location.hash='#/manager?'+q;});
-  root.append(card(filters,button('Обновить список',env.refresh,{class:'secondary',id:'refresh-reviews'})));
-  root.append(card(rows.length?el('div',{class:'table-wrap'},el('table',{'aria-label':'Рассмотрение заявок'},el('thead',{},el('tr',{},['Бизнес','Сумма','Версия','Рекомендация AI','Рассмотрение','Дата анализа'].map(t=>el('th',{},t)))),el('tbody',{},rows.map(r=>el('tr',{'data-review':r.analysisOperationId},el('td',{},link(r.businessName,'#/manager/'+r.applicationId+'/'+r.analysisOperationId)),el('td',{class:'money'},money(r.requestedAmount)),el('td',{},raw(r.dataVersion)+(r.isCurrentDataVersion?'':' · история')),el('td',{},label(r.verdict)),el('td',{},badge(r.reviewStatus)),el('td',{},date(r.analysisCompletedAt))))))):el('p',{class:'empty',id:'empty-reviews'},'Заявок по выбранным фильтрам пока нет.')));return root;
+const volatileDrafts=new Map();
+export function completedDraft(key,snapshot){if(JSON.stringify(volatileDrafts.get(key))===snapshot)volatileDrafts.delete(key);}
+const statuses=['NEW','IN_PROGRESS','CLOSED'];
+function filters(query){
+  const saved=readDraft('navigation.managerFilters') || {};
+  const source=query.size?Object.fromEntries(query):saved;
+  return {scope:['current','all'].includes(source.scope)?source.scope:'current',confirmationScope:['active','all'].includes(source.confirmationScope)?source.confirmationScope:'active',status:statuses.includes(source.status)?source.status:''};
 }
-export async function details(env,id,operationId) {
-  const base='/api/manager/applications/'+encodeURIComponent(id)+'/reviews/'+encodeURIComponent(operationId),m=await managerMaterials(id,operationId);
-  const root=el('div',{},link('← К списку', '#/manager'),el('div',{class:'row between'},el('h1',{},m.applicationVersion.businessName),button('Обновить материалы',env.refresh,{class:'secondary',id:'refresh-materials'})),badge(m.reviewStatus));
-  if(!m.isCurrentDataVersion)root.append(el('div',{class:'info',id:'historical-review'},'Историческая версия '+raw(m.applicationVersion.dataVersion)+'. Текущая версия '+raw(m.currentDataVersion)+'. Новые действия недоступны.'));
-  if(m.eligibility.confirmationSuperseded)root.append(el('div',{class:'info'},'Финансовые сведения заменены. Этот анализ сохранён в истории; новые действия недоступны.'));
-  root.append(card(el('h2',{},'Сохранённая версия заявки'),applicationView(m.applicationVersion)),card(el('h2',{},'Диалог соответствующей попытки'),text('Попытка '+m.attempt.attemptId+' · версия '+raw(m.attempt.dataVersion)),dialogue(m.attempt)),card(el('details',{},el('summary',{},'Исходное предложение AI'),factsView(m.attempt.facts))),card(el('details',{},el('summary',{},'Подтверждённый предпринимателем снимок'),text('Подтверждение '+m.confirmation.confirmationId),factsView(m.confirmation.facts))),card(el('h2',{},'Сохранённый анализ и график'),analysisView(m.analysis)));
-  const key='manager.'+operationId,saved=readDraft(key);
-  let expected=saved?.expectedReviewStatus || m.reviewStatus;
-  const form=el('form',{},field('comment','Комментарий менеджера (обязателен для закрытия)',saved?.comment || '',{area:true,maxlength:2000}));
-  const persist=()=>writeDraft(key,{comment:form.elements.comment.value,expectedReviewStatus:expected});form.addEventListener('input',persist);
-  const actions=el('div',{class:'row'});
-  if(m.eligibility.closeAvailable){
-    if(expected!==m.reviewStatus)form.append(el('div',{class:'info'},text('Серверный статус изменился на «'+label(m.reviewStatus)+'». Комментарий сохранён. Проверьте историю.'),button('Использовать текущий статус',e=>{expected=m.reviewStatus;persist();e.currentTarget.parentElement.replaceChildren(text('Выбран текущий статус. Действие отправляется отдельной кнопкой.'));},{id:'accept-review-status',class:'secondary'})));
-    const take=button('Взять в работу',()=>act('take'),{id:'take-review',disabled:m.reviewStatus!=='NEW'}),close=button('Закрыть рассмотрение',()=>act('close'),{id:'close-review',disabled:!form.elements.comment.value.trim()});
-    form.addEventListener('input',()=>close.disabled=!form.elements.comment.value.trim());actions.append(take,close);form.append(actions);
-  }else form.append(text(m.reviewStatus==='CLOSED'?'Рассмотрение закрыто. История доступна ниже.':'Материалы доступны только для чтения.'));
+function params(f){const q=new URLSearchParams({scope:f.scope,confirmationScope:f.confirmationScope});if(f.status)q.set('status',f.status);return q;}
+function route(id,op,f){return '#/manager/'+id+'/'+op+'?'+params(f);}
+function disclosure(title,...nodes){return el('details',{},el('summary',{},title),...nodes);}
+export async function list(env,query){
+  const f=filters(query);writeDraft('navigation.managerFilters',f);
+  const rows=await get('/api/manager/reviews?'+params(f));
+  const root=el('div',{},el('h1',{},'Рассмотрение заявок'),text('Одна строка — один сохранённый успешный анализ. Вердикт AI и состояние рассмотрения независимы.'));
+  const form=el('form',{class:'grid'},field('scope','Данные заявки',f.scope,{options:[['current','Текущие'],['all','Текущие и прежние']]}),field('confirmationScope','Подтверждённые сведения',f.confirmationScope,{options:[['active','Действующие'],['all','Действующие и заменённые']]}),field('status','Рассмотрение',f.status,{options:[['','Все состояния'],['NEW','Ожидает рассмотрения'],['IN_PROGRESS','В работе'],['CLOSED','Завершено']]}));
   form.addEventListener('submit',e=>e.preventDefault());
-  async function act(action){persist();if(action==='close'&&!form.elements.comment.value.trim())return;await env.command({url:base+'/'+action,body:{expectedDataVersion:m.applicationVersion.dataVersion,expectedReviewStatus:expected,comment:form.elements.comment.value},context:{kind:'manager',app:id,report:operationId,slot:key,draft:key,label:action==='take'?'Взять в работу':'Закрыть рассмотрение'}},form);}
-  root.append(card(el('h2',{},'Действия менеджера'),form),card(el('h2',{},'История действий'),m.actions.length?m.actions.map(a=>el('div',{class:'history'},text((a.action==='TAKE'?'Взято в работу':'Закрыто')+' · '+label(a.fromStatus)+' → '+label(a.toStatus)),text(a.comment || 'Без комментария'),text(a.actor+' · '+date(a.createdAt)),el('span',{class:'id'},a.actionId))):text('Действий пока нет.')));return root;
+  form.addEventListener('change',()=>location.hash='#/manager?'+params(Object.fromEntries(new FormData(form))));
+  root.append(card(form,button('Обновить список',env.refresh,{class:'secondary',id:'refresh-reviews'})));
+  const table=el('table',{'aria-label':'Рассмотрение заявок'},el('thead',{},el('tr',{},['Бизнес','Сумма и срок','Дата результата','Предварительный вердикт AI','Рассмотрение','Материалы'].map(t=>el('th',{},t)))),el('tbody',{},rows.map(r=>el('tr',{'data-review':r.analysisOperationId},el('td',{},link(r.businessName,route(r.applicationId,r.analysisOperationId,f))),el('td',{},money(r.requestedAmount),text(raw(r.termMonths)+' мес.')),el('td',{},date(r.analysisCompletedAt)),el('td',{},label(r.verdict)),el('td',{},badge(r.reviewStatus)),el('td',{},!r.isCurrentDataVersion||r.eligibility.confirmationSuperseded?'Прежние материалы':'Действующие',disclosure('Технические данные',text('Заявка '+r.applicationId+' · анализ '+r.analysisOperationId),text('Версия '+raw(r.dataVersion))))))));
+  root.append(card(rows.length?el('div',{class:'table-wrap',tabindex:'0'},table):el('div',{class:'empty',id:'empty-reviews'},text('По выбранным фильтрам успешных материалов нет. Попробуйте изменить данные заявки, подтверждённые сведения или состояние рассмотрения.'),link('Посмотреть также прежние материалы','#/manager?scope=all&confirmationScope=all'))));return root;
+}
+function copyText(value,env){return button('Копировать комментарий',async()=>{try{await navigator.clipboard.writeText(value);env.notice('Комментарий скопирован.');}catch{env.notice('Копирование недоступно. Выделите сохранённый текст.');}},{class:'secondary'});}
+function unsent(value,env){return card(el('h2',{},'Ваш несохранённый комментарий'),text(value),copyText(value,env),text('Текст относится к прежнему контексту. Он не перенесён в новое действие.'));}
+function reportView(m){
+  const report=analysisView({...m.analysis,loanTerms:null,repaymentPlan:null},{compact:true});
+  report.lastElementChild?.remove(); // Identity is presented in the separate technical section.
+  report.querySelectorAll('details').forEach(d=>{if(!d.querySelector('li'))d.remove();});
+  const anchors={'/application/':'#manager-application','/confirmation/facts/':'#manager-facts','/loanTerms':'#manager-calculation','/repaymentPlan':'#manager-calculation'};
+  for(const key of ['positiveFactors','riskFactors','contradictions','missingInformation','stopFactors']){
+    for(const factor of m.analysis.report[key]){
+      const li=[...report.querySelectorAll('li')].find(n=>n.querySelector('p')?.textContent===factor.text);
+      if(li)for(const ref of factor.inputRefs){const a=link('Сохранённые сведения',Object.entries(anchors).find(([prefix])=>ref.startsWith(prefix))?.[1]||'#manager-facts');a.addEventListener('click',e=>{e.preventDefault();const target=document.querySelector(a.getAttribute('href'));if(target?.tagName==='DETAILS')target.open=true;target?.scrollIntoView();target?.focus();});li.append(a,' ');}
+    }
+  }
+  return card(el('h2',{},'Анализ AI-помощника'),report);
+}
+function confirmedFacts(m){
+  return card(el('h2',{id:'manager-facts',tabindex:'-1'},'Подтверждённые сведения предпринимателя'),text('Подтверждение предпринимателем не означает внешнюю проверку достоверности.'),Object.entries(names).map(([name,title])=>{
+    const f=m.confirmation.facts[name];
+    const sources=f.candidates.map(c=>{
+      const source=c.origin==='SOURCE_TEXT'?m.applicationVersion.businessDescription:c.origin==='USER_ANSWER'?m.attempt.dialogue.find(d=>raw(d.question.round)===raw(c.round))?.answer?.text:null;
+      return el('div',{class:'evidence'},text(({SOURCE_TEXT:'Из описания бизнеса',USER_ANSWER:'Из ответа предпринимателя',USER_EDIT:'Исправлено предпринимателем'})[c.origin]||raw(c.origin)),text(c.quote || 'Цитата отсутствует.'),text('Заявлено: '+raw(c.submittedValue)+(c.period?' · '+label(c.period):'')),source?disclosure('Полный источник',text(source)):text('Полный текст источника отсутствует.'));
+    });
+    return el('section',{class:'fact'},el('h3',{},title),badge(f.state),text(f.value==null?'Значение не указано':name==='repaymentSource'?f.value:money(f.value)),f.period?text(label(f.period)):null,f.conflictDescription?text(f.conflictDescription):null,disclosure('Источники и цитаты',sources.length?sources:text('Источник отсутствует.')));
+  }));
+}
+async function related(m,id,op,f,env){
+  const box=card(el('h2',{},'Связанные материалы'));
+  async function load(){
+    box.replaceChildren(el('h2',{},'Связанные материалы'),text('Читаем связи…'));
+    try{
+      let candidates=[];
+      if(m.isCurrentDataVersion&&m.eligibility.currentSuccessorId){
+        candidates=m.eligibility.linkedSuccessfulReviews.filter(r=>r.confirmationId===m.eligibility.currentSuccessorId&&r.analysisOperationId!==op);
+        if(!candidates.length){const chain=await get('/api/applications/'+id+'/fact-attempts/'+m.attempt.attemptId+'/confirmations');candidates=chain.nodes.find(n=>n.confirmationId===chain.currentConfirmationId)?.analyses.filter(a=>a.status==='SUCCEEDED')||[];}
+      }
+      box.replaceChildren(el('h2',{},'Связанные материалы'));
+      if(candidates.length===1)box.append(link('Открыть обновлённые материалы',route(id,candidates[0].analysisOperationId,f)));
+      else if(candidates.length)box.append(text('Выберите конкретный результат по действующим сведениям:'),...candidates.map((r,i)=>el('p',{},link('Результат '+(i+1)+' · '+label(r.reviewStatus)+' · продукт '+r.productVersion,route(id,r.analysisOperationId,f)))));
+      else box.append(text(m.eligibility.confirmationSuperseded&&m.isCurrentDataVersion?'Сведения обновлены. Готового успешного результата по действующим сведениям ещё нет.':'Связанный обновлённый результат не установлен. Независимые уточнения не заменяют друг друга.'));
+      box.append(link('К списку материалов','#/manager?'+params(f)));
+    }catch(error){box.replaceChildren(el('h2',{},'Связанные материалы'),text('Не удалось прочитать связи: '+error.message),button('Повторить чтение связей',load,{class:'secondary'}));}
+  }
+  await load();return box;
+}
+export async function details(env,id,operationId,query=new URLSearchParams()){
+  const f=filters(query),base='/api/manager/applications/'+encodeURIComponent(id)+'/reviews/'+encodeURIComponent(operationId),m=await managerMaterials(id,operationId);
+  const a=m.applicationVersion,historical=!m.isCurrentDataVersion||m.eligibility.confirmationSuperseded;
+  const root=el('div',{},link('← К списку','#/manager?'+params(f)),el('div',{class:'row between'},el('h1',{},a.businessName),button('Обновить материалы',env.refresh,{class:'secondary',id:'refresh-materials'})),text(money(a.requestedAmount)+' · '+raw(a.termMonths)+' мес. · '+a.loanPurpose),badge(m.reviewStatus));
+  if(historical)root.append(el('div',{class:'info',id:'historical-review'},'Прежние материалы: '+(!m.isCurrentDataVersion?'исходная заявка изменилась. ':'')+(m.eligibility.confirmationSuperseded?'подтверждённые сведения заменены. ':'')+'Чтение доступно, новые действия запрещены.'));
+  const main=el('div',{class:'manager-main'},reportView(m),confirmedFacts(m),card(el('h2',{id:'manager-calculation',tabindex:'-1'},'Расчёт кредита'),analysisView({...m.analysis,report:null},{compact:true})));
+  const calc=main.querySelector('#manager-calculation').parentElement;calc.querySelector('[data-analysis-status] > .badge')?.remove();const identity=calc.querySelector('[data-analysis-status] > details:last-child');if(identity?.textContent.includes('О результате'))identity.remove();
+  const side=el('aside',{'aria-label':'Рассмотрение',class:'manager-actions'},card(el('h2',{},'Рассмотрение'),badge(m.reviewStatus)));
+  const key='manager.'+operationId,scope={kind:'manager',app:id,report:operationId,version:raw(a.dataVersion)},candidate=volatileDrafts.get(key)||readDraft(key,scope);
+  const saved=candidate&&typeof candidate.comment==='string'&&statuses.includes(candidate.expectedReviewStatus)&&candidate.app===id&&candidate.report===operationId&&typeof candidate.version==='string'?candidate:null;
+  if(saved&&!writeDraft(key,saved))env.notice('Черновик не сохранён в браузере. Текст доступен на экране; после закрытия вкладки сохранность не гарантируется.');
+  const mismatch=saved&&(saved.version!==raw(a.dataVersion)||saved.expectedReviewStatus!==m.reviewStatus);
+  if(saved?.comment&&(mismatch||!m.eligibility.closeAvailable)){side.append(unsent(saved.comment,env));writeDraft('managerUnsent.'+operationId,{comment:saved.comment});}
+  const preserved=readDraft('managerUnsent.'+operationId);if(typeof preserved?.comment==='string'&&preserved.comment&&preserved.comment!==saved?.comment)side.append(unsent(preserved.comment,env));
+  const closeAction=m.actions.find(x=>x.action==='CLOSE');if(closeAction)side.append(card(el('h2',{},'Комментарий при завершении рассмотрения'),text(closeAction.comment)));
+  if(m.eligibility.closeAvailable){
+    const form=el('form',{},field('comment','Комментарий менеджера',mismatch?'':saved?.comment||'',{area:true,maxlength:2000}),text('Текст сохранится с выбранным действием. Комментарий при завершении увидит предприниматель'),text('После завершения изменить комментарий нельзя. Это завершение рассмотрения материалов, не выдача кредита'));
+    const persist=()=>{const draft={comment:form.elements.comment.value,expectedReviewStatus:m.reviewStatus,app:id,report:operationId,version:raw(a.dataVersion)};volatileDrafts.set(key,draft);const ok=writeDraft(key,draft);if(!ok)env.notice('Черновик не сохранён в браузере. Текст остаётся на экране; после закрытия вкладки сохранность не гарантируется.');return ok;};
+    const actions=el('div',{class:'row'}),close=button('Завершить рассмотрение',()=>act('close'),{id:'close-review',disabled:!form.elements.comment.value.trim()});
+    if(m.eligibility.takeAvailable)actions.append(button('Взять в работу',()=>act('take'),{id:'take-review'}));actions.append(close);form.append(actions);
+    form.addEventListener('input',()=>{persist();close.disabled=!form.elements.comment.value.trim();});form.addEventListener('submit',e=>e.preventDefault());
+    async function act(action){persist();if(action==='close'&&!form.elements.comment.value.trim())return;await env.command({url:base+'/'+action,body:{expectedDataVersion:a.dataVersion,expectedReviewStatus:m.reviewStatus,comment:form.elements.comment.value},context:{kind:'manager',app:id,report:operationId,slot:key,draft:key,draftSnapshot:JSON.stringify(volatileDrafts.get(key)),label:action==='take'?'Взять в работу':'Завершить рассмотрение'}},form);}
+    side.append(card(form));
+  }
+  root.append(el('div',{class:'manager-layout'},main,side));
+  if(historical)root.append(await related(m,id,operationId,f,env));
+  root.append(disclosure('Дополнительные материалы',el('details',{id:'manager-application',tabindex:'-1'},el('summary',{},'Исходная заявка'),applicationView(a)),disclosure('Полный разговор',dialogue(m.attempt)),disclosure('Исходное предложение AI',factsView(m.attempt.facts))),disclosure('История действий',m.actions.length?m.actions.map(x=>el('div',{class:'history'},text((x.action==='TAKE'?'Взято в работу':'Рассмотрение завершено')+' · '+date(x.createdAt)),text(x.comment||'Без комментария'))):text('Действий пока нет.')),disclosure('Технические данные',text('Заявка '+id+' · версия '+raw(a.dataVersion)+' · текущая версия '+raw(m.currentDataVersion)),text('Анализ '+operationId+' · подтверждение '+m.confirmation.confirmationId+' · попытка '+m.attempt.attemptId),text('Продукт '+m.analysis.loanTerms.productVersion),...m.actions.map(x=>text(x.actionId+' · '+x.actor))));return root;
 }

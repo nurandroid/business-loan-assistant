@@ -27,7 +27,7 @@ async function render(navigation=false){
   main.setAttribute('aria-busy','true');
   main.replaceChildren(el('p',{class:'loading',role:'status'},'Загружаем сохранённые данные…'));
   try{
-    const content=parts[0]==='manager'?(parts.length===3?await manager.details(env(),parts[1],parts[2]):await manager.list(env(),query)):(parts[1]?await entrepreneur.application(env(),parts[1],query):await entrepreneur.home(env()));
+    const content=parts[0]==='manager'?(parts.length===3?await manager.details(env(),parts[1],parts[2],query):await manager.list(env(),query)):(parts[1]?await entrepreneur.application(env(),parts[1],query):await entrepreneur.home(env()));
     if(turn===generation){main.replaceChildren(content);main.removeAttribute('aria-busy');if(navigation){main.focus({preventScroll:true});window.scrollTo(0,0);}const fact=query.get('fact');if(['monthlyRevenue','operatingExpenses','existingObligationPayments','repaymentSource'].includes(fact))main.querySelector('[data-edit-fact="'+fact+'"]')?.click();}
   }catch(error){if(turn===generation){main.replaceChildren(el('h1',{},'Данные недоступны'),el('div',{class:'error-box'},errorMessage(error)),button('Повторить чтение',()=>render()),link('К началу','#/entrepreneur'));main.removeAttribute('aria-busy');}}
   try{if(turn===generation)roleLinks();}catch{/* Optional navigation preferences must not block the view. */}
@@ -52,7 +52,7 @@ async function action(form,work){
     if(turn!==generation||location.hash!==hash)throw new Error('Предыдущий шаг сохранён. Продолжите из выбранной заявки явно.');
     if(spec.context.ai&&!mode)throw new Error('Сначала загрузите режим сервера.');
     notice(spec.context.label+'…');
-    spec.context={...spec.context,...(spec.context.draft?{draftSnapshot:JSON.stringify(readDraft(spec.context.draft))}:{})};
+    spec.context={...spec.context,...(spec.context.draft?{draftSnapshot:spec.context.draftSnapshot ?? JSON.stringify(readDraft(spec.context.draft))}:{})};
     const result=await execute(spec);
     if(spec.context.kind==='create')try{remember(result.data.id);}catch{/* Server ID remains in the command Location. */}
     if(turn!==generation||location.hash!==hash)return Promise.reject(new Error('Команда завершена в прежнем контексте.'));
@@ -67,6 +67,7 @@ async function completed(result,startedHash,defer=false,startedTurn=generation){
   const c=result.context;
   if(c.kind==='create')try{remember(result.data.id);}catch{/* URL also retains ID */}
   if(location.hash!==startedHash||startedTurn!==generation)return;
+  if(c.kind==='manager'&&result.status!==202)manager.completedDraft(c.draft,c.draftSnapshot);
   const cleared=result.status!==202&&c.draft&&typeof c.draftSnapshot==='string'&&clearDraft(c.draft,c.draftSnapshot);
   if(c.kind==='edit'&&cleared)clearDraft('editing.'+c.app,JSON.stringify({version:c.editingVersion}));
   let destination=location.hash;

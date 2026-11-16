@@ -115,6 +115,42 @@ class UiBrowserE2ETest {
     }
     void preparedConfirmation(){createDemo();start();answer(DemoFactDialogueAdapter.ANSWER);confirmPreparedSummary();}
 
+    @Test @Order(28) void managerDraftSurvivesTabCloseAndSnapshotFailureBlocksPost()throws Exception {
+        preparedConfirmation();String id=currentApp();changes("start-analysis");String op=reportId();String hash="#/manager/"+id+"/"+op;
+        go(hash);type("comment","Черновик после закрытия вкладки <b>текст</b>");
+        String oldWindow=driver.getWindowHandle();driver.switchTo().newWindow(WindowType.TAB);String newWindow=driver.getWindowHandle();
+        driver.switchTo().window(oldWindow).close();driver.switchTo().window(newWindow);go(hash);
+        assertThat(find("comment").getAttribute("value")).isEqualTo("Черновик после закрытия вкладки <b>текст</b>");
+        narrowCapture("manager-open");
+        int before=jdbc.queryForObject("SELECT count(*) FROM manager_actions",Integer.class);
+        driver.executeScript("const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='bla.commands.v1')throw new DOMException('Injected snapshot failure','QuotaExceededError');return original.call(this,k,v)}");
+        click("close-review");bodyContains("Отправка остановлена");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM manager_actions",Integer.class)).isEqualTo(before);
+        assertThat(find("comment").getAttribute("value")).contains("Черновик после закрытия");
+        driver.navigate().refresh();ready();loseNext("/api/manager/applications/"+id+"/reviews/"+op+"/close");click("close-review");bodyContains("Повторить сохранённый запрос");
+        assertThat(get("/api/manager/applications/"+id+"/reviews/"+op).path("reviewStatus").asText()).isEqualTo("CLOSED");
+        driver.findElement(By.cssSelector("[data-replay]")).click();bodyContains("Комментарий при завершении рассмотрения");
+        wait.until(d->d.findElements(By.cssSelector("[data-replay]")).isEmpty());assertThat(driver.findElements(By.id("comment"))).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM manager_actions",Integer.class)).isEqualTo(before+1);
+        narrowCapture("manager-closed-replay");
+    }
+    @Test @Order(11) void managerDraftMigrationFiltersAndTakeText()throws Exception {
+        preparedConfirmation();String id=currentApp();changes("start-analysis");String op=reportId();
+        driver.executeScript("sessionStorage.setItem(arguments[0],JSON.stringify({comment:'Старый черновик',expectedReviewStatus:'NEW'}))","bla.draft.manager."+op);
+        go("#/manager/"+id+"/"+op);assertThat(find("comment").getAttribute("value")).isEqualTo("Старый черновик");
+        assertThat((String)driver.executeScript("return localStorage.getItem(arguments[0])","bla.draft.v2.manager."+op)).contains("Старый черновик");
+        type("comment","Отправлено с TAKE");changes("take-review");bodyContains("Отправлено с TAKE");
+        assertThat(find("comment").getAttribute("value")).isEmpty();assertThat(driver.findElements(By.id("take-review"))).isEmpty();
+        driver.navigate().refresh();ready();assertThat(find("comment").getAttribute("value")).isEmpty();
+        type("comment","Заключение после TAKE");changes("close-review");assertThat(driver.findElements(By.id("comment"))).isEmpty();bodyContains("Заключение после TAKE");
+        screenshot("manager-closed");
+        go("#/manager?scope=all&confirmationScope=all&status=CLOSED");
+        driver.findElement(By.cssSelector("[data-review='"+op+"'] a")).click();ready();
+        driver.findElement(By.linkText("← К списку")).click();ready();
+        assertThat(new Select(find("scope")).getFirstSelectedOption().getAttribute("value")).isEqualTo("all");
+        assertThat(new Select(find("confirmationScope")).getFirstSelectedOption().getAttribute("value")).isEqualTo("all");
+        assertThat(new Select(find("status")).getFirstSelectedOption().getAttribute("value")).isEqualTo("CLOSED");
+    }
     @Test @Order(9) void correctedUnanalyzedContextSurvivesWithoutBrowserJournal()throws Exception {
         preparedConfirmation();String id=currentApp(),attempt=attemptId();changes("start-analysis");String op=reportId();
         var root=get("/api/applications/"+id+"/fact-attempts/"+attempt).path("confirmationId").asText();
@@ -125,7 +161,7 @@ class UiBrowserE2ETest {
         driver.executeScript("localStorage.clear();sessionStorage.clear()");go("#/entrepreneur/"+id);
         bodyContains("Исправления подтверждены. Нового успешного анализа ещё нет.");assertThat(new Select(find("confirmation-select")).getFirstSelectedOption().getAttribute("value")).isEqualTo(current);assertThat(find("start-analysis").isEnabled()).isFalse();
         assertThat(get("/api/applications/"+id+"/fact-attempts/"+attempt).path("confirmationId").asText()).isEqualTo(root);
-        go("#/manager/"+id+"/"+op);bodyContains("Финансовые сведения заменены");assertThat(driver.findElements(By.id("take-review"))).isEmpty();assertThat(driver.findElements(By.id("close-review"))).isEmpty();
+        go("#/manager/"+id+"/"+op);bodyContains("подтверждённые сведения заменены");assertThat(driver.findElements(By.id("take-review"))).isEmpty();assertThat(driver.findElements(By.id("close-review"))).isEmpty();
     }
 
     void settled(){wait.until(d->d.findElement(By.id("main")).getAttribute("aria-busy")==null&&!d.findElements(By.cssSelector("#main h1")).isEmpty());}
@@ -160,7 +196,7 @@ class UiBrowserE2ETest {
         assertThat(stored.path("repaymentPlan").path("totalRepayment").decimalValue()).isEqualByComparingTo("660095.96");
         driver.findElement(By.linkText("Менеджер")).click();settled();
         namedLink("Учебная пекарня");
-        namedAction("Взять в работу");type("comment","Сведения и график рассмотрены. Учебное рассмотрение завершено.");namedAction("Закрыть рассмотрение");
+        namedAction("Взять в работу");type("comment","Сведения и график рассмотрены. Учебное рассмотрение завершено.");namedAction("Завершить рассмотрение");
         driver.findElement(By.linkText("Предприниматель")).click();settled();
         assertThat(driver.getCurrentUrl()).isEqualTo(resultHash);
         namedAction("Обновить статус рассмотрения");bodyContains("Комментарий при завершении рассмотрения");bodyContains("Сведения и график рассмотрены. Учебное рассмотрение завершено.");
@@ -290,14 +326,14 @@ class UiBrowserE2ETest {
         go("#/manager/"+id+"/"+op);type("comment","Сохранить мой комментарий");
         String base="/api/manager/applications/"+id+"/reviews/"+op;
         assertThat(send("POST",base+"/take","{\"expectedDataVersion\":1,\"expectedReviewStatus\":\"NEW\",\"comment\":null}").statusCode()).isEqualTo(201);
-        click("take-review");bodyContains("Состояние рассмотрения изменилось");find("accept-review-status");
-        assertThat(find("comment").getAttribute("value")).isEqualTo("Сохранить мой комментарий");
-        click("accept-review-status");changes("close-review");bodyContains("Рассмотрение закрыто");
+        click("take-review");bodyContains("Состояние рассмотрения изменилось");bodyContains("Ваш несохранённый комментарий");
+        assertThat(find("comment").getAttribute("value")).isEmpty();bodyContains("Сохранить мой комментарий");
+        type("comment","Новое заключение после проверки");changes("close-review");bodyContains("Рассмотрение завершено");
         // A second review loses TAKE's response after commit, then closes externally before explicit replay.
         go("#/entrepreneur/"+id);changes("new-attempt");answer(DemoFactDialogueAdapter.ANSWER);confirmPreparedSummary();changes("start-analysis");op=reportId();base="/api/manager/applications/"+id+"/reviews/"+op;
         go("#/manager/"+id+"/"+op);loseNext(base+"/take");click("take-review");bodyContains("Повторить сохранённый запрос");
         assertThat(send("POST",base+"/close","{\"expectedDataVersion\":1,\"expectedReviewStatus\":\"IN_PROGRESS\",\"comment\":\"Закрыто извне\"}").statusCode()).isEqualTo(201);
-        driver.navigate().refresh();ready();driver.findElement(By.cssSelector("[data-replay]")).click();bodyContains("Рассмотрение закрыто");
+        driver.navigate().refresh();ready();driver.findElement(By.cssSelector("[data-replay]")).click();bodyContains("Рассмотрение завершено");
         wait.until(d->d.findElements(By.cssSelector("[data-replay]")).isEmpty());
         assertThat(get(base).path("reviewStatus").asText()).isEqualTo("CLOSED");assertThat(get(base).path("actions")).hasSize(2);
     }
@@ -395,7 +431,7 @@ class UiBrowserE2ETest {
         String path="/api/applications/"+id+"/fact-attempts/"+aid+"/confirmations/"+root;
         ObjectNode facts=get(path).path("facts").deepCopy();((ObjectNode)facts.path("monthlyRevenue")).put("value",1500003);
         assertThat(send("POST",path+"/corrections",JSON.createObjectNode().put("expectedDataVersion",1).set("facts",facts).toString()).statusCode()).isEqualTo(201);
-        changes("confirm-correction");bodyContains("Финансовые сведения заменены");
+        changes("confirm-correction");bodyContains("подтверждённые сведения заменены");
         assertThat(find("monthlyRevenue-value").getAttribute("value")).isEqualTo("1500002");
         assertThat(new Select(find("confirmation-select")).getFirstSelectedOption().getAttribute("value")).isEqualTo(root);
         assertThat(get("/api/applications/"+id+"/fact-attempts/"+aid+"/confirmations").path("nodes")).hasSize(2);

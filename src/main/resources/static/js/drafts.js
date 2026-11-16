@@ -1,6 +1,6 @@
 // Drafts are convenience only. A command's durable immutable snapshot lives elsewhere.
-const storage = key => key.startsWith('manager.') ? sessionStorage : localStorage;
-const draftKey = key => (key.startsWith('manager.')?'bla.draft.':'bla.draft.v2.')+key;
+const storage = key => localStorage;
+const draftKey = key => 'bla.draft.v2.'+key;
 const object = value => value!==null&&typeof value==='object'&&!Array.isArray(value);
 const version = value => typeof value==='string'&&/^[1-9]\d{0,9}$/.test(value)&&(value.length<10||value<='2147483647');
 const uuid = value => typeof value==='string'&&/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value);
@@ -12,6 +12,13 @@ function oldForm(value,editing) {
 // Only the four known BASE entrepreneur formats, bound by caller-supplied server
 // context. No key enumeration, version guessing, command migration or old deletion.
 function legacyDraft(key,scope) {
+  if(key.startsWith('manager.')&&scope?.kind==='manager'&&uuid(scope.report)&&key==='manager.'+scope.report){
+    const old=JSON.parse(sessionStorage.getItem('bla.draft.'+key)||'null');
+    if(!object(old)||Object.keys(old).length!==2||typeof old.comment!=='string'||!['NEW','IN_PROGRESS','CLOSED'].includes(old.expectedReviewStatus))return null;
+    const value={...old,app:scope.app,report:scope.report,version:scope.version};
+    writeDraft(key,value);
+    return value;
+  }
   if(!scope)return null;
   let oldKey,valid;
   if(scope.kind==='new'&&key==='new'){oldKey='new';valid=v=>oldForm(v,false);}
@@ -64,8 +71,7 @@ export function writeDraft(key, data) {
 }
 export function clearDraft(key, snapshot) {
   try { if(snapshot === undefined || JSON.stringify(readDraft(key)) === snapshot){
-    if(key.startsWith('manager.'))storage(key).removeItem(draftKey(key));
-    else storage(key).setItem(draftKey(key),'null'); // Explicit clear must not resurrect retained BASE session text.
+    storage(key).setItem(draftKey(key),'null'); // Explicit clear must not resurrect retained BASE session text.
     return true;
   } } catch { /* Keep input on storage failure. */ }
   return false;

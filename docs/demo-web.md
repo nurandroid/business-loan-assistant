@@ -66,3 +66,14 @@ Refresh keeps the selected attempt/report in the URL hash. Existing applications
 can be opened through local history or **Открыть по ID**. Network failures leave a
 **Повторить сохранённый запрос** action above the screen: it reuses the exact saved
 request and key. It never automatically processes another round or starts another AI call.
+
+## TASK-022 manager interface
+
+The manager list defaults to current application data and active confirmations,
+across all review states. Filters remain independent and survive detail return.
+The detail opens the stored AI report, confirmed facts and saved loan calculation;
+review actions appear in a separate column. Sources, conversation, history and
+technical IDs remain available through disclosures. CLOSE requires a comment
+visible to the entrepreneur and cannot be edited after completion.
+Manager drafts persist in browser localStorage for the specific review/context.
+Storage failures are reported; uncertain commands require explicit exact replay.

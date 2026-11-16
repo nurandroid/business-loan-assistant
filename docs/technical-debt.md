@@ -10,3 +10,8 @@ spend was lower. The temporary behavior is deliberate and avoids releasing
 potentially spent budget. Remove this limitation when the adapter can durably
 account for every possible send and reconcile uncertain network outcomes without
 turning unknown usage into zero.
+
+Schedule: review and implement the required accounting correction after the
+educational UX/DEMO work is complete, before paid REAL semantic evaluation.
+TASK-022 does not fix or close this debt and authorizes no new provider spending.
+UNKNOWN must never be replaced with zero.

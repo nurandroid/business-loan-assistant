@@ -175,3 +175,5 @@ Create the output parent directory beforehand. Each section has a JSON header wi
 ## TASK-017 product configuration
 
 See docs/api/credit-analysis.md (SPEC-REVISION 2). Default LOAN_PRODUCT_VERSION=working-capital-demo-v1 and LOAN_PRODUCT_ANNUAL_RATE_PERCENT=18.00. A rate change requires a new version. Startup registers immutable terms after Flyway and rejects version reuse with different terms. The calculator uses annuity-monthly-v1 and saves period-based plans; GET does not recalculate. Shared amount/term limits remain fixed by API/DB contracts.
+
+TASK-022 uses an isolated bla-task022 Compose project on localhost:8091 in DEMO. Preserve the existing 8080/8081/8090 projects and their volumes. Run tools/verify.ps1 before the separate -Pui-e2e suite; do not clean between capture generation and validation.
