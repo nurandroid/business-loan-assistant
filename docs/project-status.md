@@ -1,15 +1,23 @@
 # Project Status
 
-## TASK-020 local implementation — awaiting independent review
+## TASK-021 entrepreneur journey — implementation and local verification
+
+The entrepreneur journey extends the existing static client with combined
+assistant gestures, explicit confirmation/analysis, persistent drafts,
+version-aware context selection, correction preview/editor and the selected
+review's CLOSE comment. See [TASK-021](tasks/TASK-021.md). Independent exact-SHA
+review and architecture acceptance remain required; this is not closure or
+publication. The external handoff records actual verification and the tested tree.
+Manager workspace redesign and the full new teaching story remain TASK-022/023.
+
+## TASK-020 accepted base
 
 Immutable fact correction chains, V10 PostgreSQL guards, correction preview/live
-context and manager eligibility are implemented. The existing UI reads current
-confirmation identity and action availability. The correction editor and
-TASK-021–023 remain out of scope. See [TASK-020](tasks/TASK-020.md).
-The external handoff records actual verification and exact commit/tree; this is
-not an acceptance, closure, merge or publication statement. TASK-019 was already
-closed/published at the supplied base; its historical implementation section below
-is not a request to repeat acceptance.
+context and manager eligibility are implemented. The supplied TASK-021 assignment
+confirms TASK-020 closed/published with exact-SHA CI PASS at
+`1f03e193651e352634f4e581251e9d555c020288`. See [TASK-020](tasks/TASK-020.md).
+TASK-019 and TASK-020 were already closed/published at the supplied base.
+Historical implementation notes below do not request repeated acceptance.
 
 
 ## TASK-019 local implementation

@@ -30,7 +30,7 @@ export async function execute({method='POST', url, body, context}) {
   // A pending snapshot wins over the live form. The UI exposes its exact replay separately.
   if (pending().some(c => c.context.slot === context.slot)) throw new Error('У этой команды неизвестный результат. Используйте сохранённый повтор вверху страницы.');
   const command = {method, url, body:stringify(body), key:uuid(), context, state:'pending', createdAt:new Date().toISOString()};
-  try { save(command); } catch { throw new Error('Не удалось сохранить запрос в браузере. Запрос не отправлен. Разрешите хранение данных в браузере и повторите.'); }
+  try { save(command); } catch { throw new Error('Не удалось сохранить запрос в браузере. Отправка остановлена. Ваш ввод остаётся на экране'); }
   return replay(command.key);
 }
 export async function replay(key) {
@@ -47,7 +47,7 @@ export async function replay(key) {
     save(command);
     return {...result, context:command.context, key};
   } catch (error) {
-    command.state = error instanceof ApiError && [400,404,409,415].includes(error.status) && error.body?.code && error.body.code !== 'OPERATION_IN_PROGRESS' ? 'rejected' : 'pending';
+    command.state = error instanceof ApiError && [400,404,409,415,422].includes(error.status) && error.body?.code && error.body.code !== 'OPERATION_IN_PROGRESS' ? 'rejected' : 'pending';
     try { save(command); } catch { /* The original pre-send snapshot is still the recovery source. */ }
     throw error;
   } finally { busy.delete(key); }

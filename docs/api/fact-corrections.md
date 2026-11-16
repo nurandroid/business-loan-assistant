@@ -1,7 +1,9 @@
 # Fact corrections and live material eligibility (TASK-020)
 
-Implemented backend contract; independent review and architecture acceptance pending.
-OpenAPI is the machine-readable schema. No TASK-021–023 workflow is implemented.
+Accepted TASK-020 backend contract at the supplied TASK-021 base.
+OpenAPI is the machine-readable schema. TASK-021 adds the entrepreneur correction
+workflow; manager workspace redesign and the full new teaching story remain
+TASK-022/023. See [TASK-021](../tasks/TASK-021.md) for its local handoff status.
 
 ## Commands and reads
 
@@ -134,6 +136,8 @@ checks run again under application/budget locks. An expired RUNNING row stays
 visible until a separate command performs ordinary recovery. Large texts belong
 in the POST body, never query strings.
 
-The existing UI consumes current context and eligibility only. It has no new
-correction editor. The prepared TASK-019 fixture is unchanged. A complete new
-correction teaching scenario and expanded UI belong to later tasks.
+The TASK-021 entrepreneur UI consumes live context and eligibility, edits facts
+against the selected base, previews current DEMO intent, and confirms corrections
+without automatically launching analysis. The prepared TASK-019 fixture is
+unchanged. A complete new correction teaching scenario belongs to TASK-023;
+manager workspace redesign belongs to TASK-022.

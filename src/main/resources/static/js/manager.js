@@ -1,4 +1,4 @@
-import {get,raw,integer} from './api.js';
+import {get,raw,integer,managerMaterials} from './api.js';
 import {el,card,text,badge,button,field,link,money,date,label,applicationView,dialogue,factsView,analysisView} from './view.js';
 import {readDraft,writeDraft} from './drafts.js';
 export async function list(env,query) {
@@ -12,7 +12,7 @@ export async function list(env,query) {
   root.append(card(rows.length?el('div',{class:'table-wrap'},el('table',{'aria-label':'Рассмотрение заявок'},el('thead',{},el('tr',{},['Бизнес','Сумма','Версия','Рекомендация AI','Рассмотрение','Дата анализа'].map(t=>el('th',{},t)))),el('tbody',{},rows.map(r=>el('tr',{'data-review':r.analysisOperationId},el('td',{},link(r.businessName,'#/manager/'+r.applicationId+'/'+r.analysisOperationId)),el('td',{class:'money'},money(r.requestedAmount)),el('td',{},raw(r.dataVersion)+(r.isCurrentDataVersion?'':' · история')),el('td',{},label(r.verdict)),el('td',{},badge(r.reviewStatus)),el('td',{},date(r.analysisCompletedAt))))))):el('p',{class:'empty',id:'empty-reviews'},'Заявок по выбранным фильтрам пока нет.')));return root;
 }
 export async function details(env,id,operationId) {
-  const base='/api/manager/applications/'+encodeURIComponent(id)+'/reviews/'+encodeURIComponent(operationId),m=await get(base);
+  const base='/api/manager/applications/'+encodeURIComponent(id)+'/reviews/'+encodeURIComponent(operationId),m=await managerMaterials(id,operationId);
   const root=el('div',{},link('← К списку', '#/manager'),el('div',{class:'row between'},el('h1',{},m.applicationVersion.businessName),button('Обновить материалы',env.refresh,{class:'secondary',id:'refresh-materials'})),badge(m.reviewStatus));
   if(!m.isCurrentDataVersion)root.append(el('div',{class:'info',id:'historical-review'},'Историческая версия '+raw(m.applicationVersion.dataVersion)+'. Текущая версия '+raw(m.currentDataVersion)+'. Новые действия недоступны.'));
   if(m.eligibility.confirmationSuperseded)root.append(el('div',{class:'info'},'Финансовые сведения заменены. Этот анализ сохранён в истории; новые действия недоступны.'));

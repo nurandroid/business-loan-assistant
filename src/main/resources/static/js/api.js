@@ -34,3 +34,4 @@ export async function request(method, url, body, key) {
   } finally { clearTimeout(timer); }
 }
 export const get = async url => (await request('GET', url)).data;
+export const managerMaterials = (id, analysisId) => get('/api/manager/applications/'+encodeURIComponent(id)+'/reviews/'+encodeURIComponent(analysisId));

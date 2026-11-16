@@ -1,5 +1,27 @@
 # Development
 
+## TASK-021 entrepreneur journey
+
+Create/start/initial processing and answer/advance are each one user gesture,
+with a separately persisted exact command before every mutation. Refresh only
+reads. An interrupted chain exposes explicit continuation or same-key replay.
+Confirmation and analysis remain separate gestures.
+
+Entrepreneur drafts use versioned localStorage scoped to the relevant
+application/version/attempt/round/base confirmation. Closing a tab preserves
+them in this browser/origin. Manager input remains tab-local until TASK-022.
+Neither storage shares unsent input across devices or reconciles parallel tabs.
+Clearing local data leaves server records intact; applications open by ID.
+
+The existing browser suite includes correction preview/no-op/stale/unsupported
+intent, restored unanalyzed correction, exact intermediate replay, tab closure,
+ambiguous selection and delayed reads within one application. It saves PNG,
+text, DOM HTML and available ARIA attributes in `target/ui-screenshots`.
+Selected screens are checked at 1360, 390 and 320 px. Inspect the actual PNGs
+before reporting visual QA. Use the full verification script followed by the
+separate ui-e2e profile; missing or skipped tests are not PASS.
+No production fixture/provider/backend policy changes are part of TASK-021.
+
 ## TASK-020 verification additions
 
 The normal script and CI require fresh http-fact-correction-samples.json alongside

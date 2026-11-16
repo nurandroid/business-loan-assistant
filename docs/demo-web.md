@@ -1,15 +1,13 @@
 # Reproducible web DEMO
 
-## TASK-020 capability boundary
+## TASK-021 flow and capability boundary
 
-The TASK-019 prepared fixture and walkthrough below are unchanged. Existing pages
-now load current confirmation context and manager eligibility. After an API
-correction they can show confirmed changes without a new successful analysis and
-keep replaced analyses read-only. No correction editor is added in this stage.
-Preview unsupported DEMO intent through the read-only POST described in
-[the correction contract](api/fact-corrections.md). Unsupported values may be
-confirmed, but there is no prepared analysis for them; REAL never falls back to
-DEMO. The full new teaching scenario belongs to TASK-023.
+The TASK-019 production fixture is unchanged. The entrepreneur journey now
+combines mechanical save/start steps, keeps durable drafts, and includes a
+correction editor with read-only DEMO preview. Unsupported values may be confirmed,
+but there is no prepared analysis for them; REAL never falls back to DEMO.
+Replaced analyses remain history based on server eligibility. The full new
+teaching scenario belongs to TASK-023. See [the correction contract](api/fact-corrections.md).
 
 
 Start with `docker compose up --build -d` in DEMO (the default), then open
@@ -28,11 +26,13 @@ not a bank decision. Use the default product `working-capital-demo-v1`, 18% annu
    | Purpose | Пополнение запасов |
    | Description | Выручка 900000 рублей в месяц. Расходы 600000 рублей в месяц. Платежи 50000 рублей в месяц. |
 
-2. Click **Создать заявку**, **Начать новое уточнение**, then
-   **Обработать сведения / следующий вопрос**. The question asks about repayment.
-3. Enter exactly `Источник: бизнес.` and click **Сохранить ответ**.
-   The answer is now durable, but has not yet been processed. Click
-   **Обработать сведения / следующий вопрос** again to publish the summary.
+2. Click **Продолжить с помощником**. The client saves the application, creates
+   its conversation and requests the first question sequentially. Every mutation
+   has its own immutable command snapshot. The question asks about repayment.
+3. Enter exactly `Источник: бизнес.` and click **Отправить ответ**.
+   The client saves the original answer, then processes it separately. If the
+   second step fails, the answer remains saved and continuation is explicit.
+   Click **Проверить сведения** to review the summary.
 4. Make the following deliberate manual corrections in the ordinary fact form:
 
    | Fact | State | Value | Period |
@@ -42,16 +42,26 @@ not a bank decision. Use the default product `working-capital-demo-v1`, 18% annu
    | Obligation payments | Явно отсутствует | disabled | disabled |
    | Repayment source | Известно | Доход бизнеса | not applicable |
 
-   Leave evidence checkboxes as supplied. The server retains supporting references
+   Use **Исправить** on each relevant card. Leave evidence checkboxes as supplied.
+   The server retains supporting references
    and records USER_EDIT itself; rejected proposal evidence remains in history.
 5. Click **Подтвердить сведения**. Inspect the immutable confirmation, separate from
    the original AI proposal. No analysis is started by confirmation.
-6. Click **Получить рекомендацию**. The saved result is SUCCEEDED /
+6. Click **Получить предварительный результат**. The saved result is SUCCEEDED /
    RECOMMEND_FOR_REVIEW. Regular payment: 55008.00 RUB; last: 55007.96;
    interest: 60095.96; total: 660095.96. All 12 rows come from the saved server plan.
 7. Switch to **Менеджер**, open **Учебная пекарня**, click **Взять в работу**,
    enter `Сведения и график рассмотрены. Учебное рассмотрение завершено.`, then
    **Закрыть рассмотрение**. History shows TAKE followed by CLOSE.
+   Reopen this analysis as entrepreneur and refresh the review to see its
+   **Комментарий при завершении рассмотрения**.
+
+From a current result choose **Исправить финансовые сведения**. These four cards
+belong to that exact base confirmation; they create no new conversation. In DEMO,
+**Проверить исправления** previews current intent. Changing input invalidates the
+preview. **Подтвердить исправления** saves a successor without launching analysis.
+The server decides no-op, stale context and eligibility. Drafts survive closing
+the tab in the same browser/origin; refresh never submits a POST automatically.
 
 The dialog uses the existing INCOMPLETE/ANSWER prepared fixtures. Analysis uses the
 named `task019-dialogue-edited` case appended to `credit-analysis-demo-v1.json`.
