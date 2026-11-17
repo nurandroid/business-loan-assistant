@@ -26,3 +26,11 @@ confirmed in TASK-023 review; it is an older condition, not introduced by TASK-0
 has not been changed. Remove it in a separate future task with batched reads (one query per
 table for all attempts of the application) that keeps every response contract, ordering and
 saved representation unchanged. The open provider-usage debt above is unaffected.
+
+## Unified interface color palette
+
+The web interface uses colors that evolved task by task. Deferred task: unify the palette
+to dark green, white `#FFFFFF`, dark gray and neutral shades, without changing the
+structure, layout or behavior of the interface (colors and contrast only, with a check of
+the contrast of text, links, badges and the DEMO hints on 1360/390/320 px). The palette is
+deliberately not changed now, including in TASK-023.

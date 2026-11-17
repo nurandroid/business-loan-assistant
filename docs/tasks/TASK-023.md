@@ -27,9 +27,9 @@ change: the service still revalidates every adapter result and moves to SUMMARY_
 when sufficient or at round five. What did change in `FactAdvanceService` (FIX-1) is the
 recorded instruction version of a new operation: **REAL records `v2`
 (`OpenAiFactDialogueAdapter.INSTRUCTION_VERSION`), DEMO keeps `v1`**, as in the metadata
-of `DemoFactDialogueAdapter`. The first TASK-023 revision wrongly left `v1` for REAL; an
-operation stored earlier keeps its value, no history was rewritten, and no DTO, schema or
-migration changed. Kept: structure/type/period/NONE/citation/provenance checks, UNKNOWN as null
+of `DemoFactDialogueAdapter`. Historical note: at the starting commit `7a4ac36` the service
+already recorded `v2` for REAL, but also `v2` for DEMO; FIX-1 changed only DEMO from `v2` to
+`v1`. Operations stored earlier were not rewritten, and no DTO, schema or migration changed. Kept: structure/type/period/NONE/citation/provenance checks, UNKNOWN as null
 without zero or invented evidence, sufficiency/question consistency, five rounds and
 mandatory processing of the fifth answer, original answers, versions and idempotency. An
 early end with CONFLICT is not allowed. `AnalysisResponseValidator` is unchanged.

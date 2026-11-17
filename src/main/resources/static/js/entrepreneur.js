@@ -203,16 +203,16 @@ export async function application(env, id, query) {
       else reports.append(text(chosenReport.report.verdict==='NOT_RECOMMENDED'?'Посмотрите причины и исправьте неверные сведения.':'Уточните сведения в соответствующей карточке. Результат после исправлений может измениться.'));
       const workshopResult=env.mode==='DEMO'&&m.applicationVersion.businessDescription===WORKSHOP.businessDescription&&m.isCurrentDataVersion&&!m.eligibility.confirmationSuperseded;
       if(workshopResult&&chosenReport.report.verdict==='INSUFFICIENT_INFORMATION')reports.append(el('div',{class:'demo-help',id:'workshop-correct-help'},text('Учебный шаг: размер платежа неизвестен. Откройте исправление платежа, подставьте 50000 RUB в месяц, проверьте и подтвердите исправление. Новый результат запрашивается отдельным действием. Менеджер может рассмотреть и этот результат до исправления.')));
-      if(workshopResult&&chosenReport.report.verdict==='RECOMMEND_FOR_REVIEW')reports.append(el('div',{class:'demo-help',id:'workshop-manager-help'},text('Следующий учебный шаг: переключитесь вверху в роль «Менеджер», откройте этот материал и сохраните заключение. Ничего не запускается автоматически.')));
+      if(workshopResult&&m.reviewStatus!=='CLOSED'&&chosenReport.report.verdict==='RECOMMEND_FOR_REVIEW')reports.append(el('div',{class:'demo-help',id:'workshop-manager-help'},text('Следующий учебный шаг: переключитесь вверху в роль «Менеджер», откройте этот материал и сохраните заключение. Ничего не запускается автоматически.')));
       if(m.isCurrentDataVersion&&!m.eligibility.confirmationSuperseded){
         const correctionRoute=route(id,m.attempt.attemptId,chosenReport.operationId,m.confirmation.confirmationId,'correction');
-        reports.append(link('Исправить финансовые сведения',correctionRoute));
+        reports.append(el('div',{class:'row'},link('Исправить финансовые сведения',correctionRoute)));
         if(m.confirmation.facts.existingObligationPayments.state==='UNKNOWN')reports.append(text('Размер платежа по действующим обязательствам не указан.'),link('Указать размер платежа',correctionRoute+'&fact=existingObligationPayments'));
         for(const name of Object.keys(names))if(chosenReport.report.missingInformation.some(f=>f.inputRefs.includes('/confirmation/facts/'+name)))reports.append(el('p',{},link('Уточнить: '+names[name],correctionRoute+'&fact='+name)));
         const missingField=fields.find(([name])=>chosenReport.report.missingInformation.some(f=>f.inputRefs.includes('/application/'+name)));
         if(missingField)reports.append(button('Уточнить: '+missingField[1],()=>{const edit=root.querySelector('[data-application-edit]');edit.parentElement.open=true;edit.open=true;edit.querySelector('[name="'+missingField[0]+'"]').focus();},{class:'secondary',id:'clarify-application'}));
       }
-      reports.append(link('Материалы менеджера', '#/manager/'+id+'/'+chosenReport.operationId));
+      reports.append(el('div',{class:'row'},link('Материалы менеджера', '#/manager/'+id+'/'+chosenReport.operationId)));
     }
   }
   if(chosenReport)root.append(reports);

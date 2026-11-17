@@ -479,6 +479,11 @@ class UiBrowserE2ETest {
 
     void openCorrection(){driver.findElement(By.linkText("Исправить финансовые сведения")).click();wait.until(d->!d.findElements(By.id("confirm-correction")).isEmpty());ready();}
     void previewCorrection(){click("preview-correction");wait.until(d->d.findElement(By.id("confirm-correction")).isEnabled());}
+    void assertLinksSeparated(String first,String second){
+        var a=driver.findElement(By.linkText(first)).getRect();var b=driver.findElement(By.linkText(second)).getRect();
+        boolean otherRow=b.getY()>=a.getY()+a.getHeight();boolean gap=b.getX()>=a.getX()+a.getWidth()+8;
+        assertThat(otherRow||gap).as("links '"+first+"' and '"+second+"' are visually separated").isTrue();
+    }
     void narrowCapture(String name)throws Exception {
         for(int width:List.of(1360,390,320)){
             driver.manage().window().setSize(new Dimension(width,900));
@@ -830,6 +835,14 @@ class UiBrowserE2ETest {
         narrowCapture("task023-workshop-second-result");
         // the manager role returns to its last screen (the blocked old review); the list is one visible step away
         driver.findElement(By.linkText("Менеджер")).click();settled();bodyContains("Прежние материалы");
+        wait.until(d->!d.findElements(By.linkText("Открыть обновлённые материалы")).isEmpty());
+        for(int width:List.of(1360,390,320)){ // FIX-2: related-material links are separated
+            driver.manage().window().setSize(new Dimension(width,900));
+            assertLinksSeparated("Открыть обновлённые материалы","К списку материалов");
+            driver.executeScript("arguments[0].scrollIntoView({block:'center'})",driver.findElement(By.linkText("К списку материалов")));
+            screenshot("task023-fix2-manager-links-"+width);
+        }
+        driver.manage().window().setSize(new Dimension(1360,1000));
         namedLink("← К списку");
         wait.until(d->!d.findElements(By.cssSelector("[data-review='"+secondReport+"'] a")).isEmpty());
         driver.findElement(By.cssSelector("[data-review='"+secondReport+"'] a")).click();settled();
@@ -841,6 +854,15 @@ class UiBrowserE2ETest {
         assertThat(driver.getCurrentUrl()).isEqualTo(entrepreneurSecond);
         namedAction("Обновить статус рассмотрения");bodyContains("Комментарий при завершении рассмотрения");bodyContains("Платёж 50000 RUB в месяц учтён, материалы рассмотрены.");
         narrowCapture("task023-workshop-employer-conclusion");
+        assertThat(driver.findElements(By.id("workshop-manager-help"))).isEmpty(); // FIX-2: the hint ends with the review
+        assertThat(driver.findElements(By.linkText("Исправить финансовые сведения"))).hasSize(1);
+        for(int width:List.of(1360,390,320)){
+            driver.manage().window().setSize(new Dimension(width,900));
+            assertLinksSeparated("Исправить финансовые сведения","Материалы менеджера");
+            driver.executeScript("arguments[0].scrollIntoView({block:'center'})",driver.findElement(By.linkText("Материалы менеджера")));
+            screenshot("task023-fix2-employer-links-"+width);
+        }
+        driver.manage().window().setSize(new Dimension(1360,1000));
         var conclusion=driver.findElement(By.xpath("//*[contains(text(),'Комментарий при завершении рассмотрения')]"));
         for(int width:List.of(1360,390,320)){ // the manager's closing comment itself, visible at every width
             driver.manage().window().setSize(new Dimension(width,900));
