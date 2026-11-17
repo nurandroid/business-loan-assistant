@@ -603,6 +603,7 @@ class UiBrowserE2ETest {
             if(bad.equals("бизнес"))loseNext("/api/applications/"+id+"/fact-attempts/"+aid+"/advance");
             namedAction("Отправить ответ");bodyContains("Это ограничение DEMO");
             assertThat(driver.findElements(By.id("advance-attempt"))).isEmpty();
+            assertThat(driver.findElement(By.tagName("body")).getText()).doesNotContainPattern("\\bnull\\b|undefined");
             if(bad.equals("бизнес")){
                 assertThat(find("restart-demo").isEnabled()).isFalse();
                 driver.findElement(By.cssSelector("[data-replay]")).click();wait.until(d->d.findElements(By.cssSelector("[data-replay]")).isEmpty());settled();
@@ -791,6 +792,13 @@ class UiBrowserE2ETest {
         var payments=driver.findElement(By.cssSelector("[data-fact='existingObligationPayments']"));
         assertThat(payments.getText()).contains("Неизвестно").contains("Значение не указано").doesNotContain("0 RUB");
         narrowCapture("task023-workshop-check");
+        for(int width:List.of(1360,390,320)){ // the UNKNOWN card itself, visible at every width
+            driver.manage().window().setSize(new Dimension(width,900));
+            driver.executeScript("arguments[0].scrollIntoView({block:'center'})",payments);
+            assertThat(payments.isDisplayed()).isTrue();
+            screenshot("task023-workshop-unknown-card-"+width);
+        }
+        driver.manage().window().setSize(new Dimension(1360,1000));
         namedAction("Подтвердить сведения");verify(analysis,never()).analyze(any());
         assertThat(rowCount("ai_extractions")).isEqualTo(analyses+2); // question + summary only: confirmation starts no analysis
         namedAction("Получить предварительный результат");
@@ -926,6 +934,7 @@ class UiBrowserE2ETest {
         namedAction("Отправить ответ");bodyContains("Это ограничение DEMO");
         assertThat(driver.findElements(By.id("advance-attempt"))).isEmpty(); // no automatic retry or advance
         assertThat(find("restart-demo").isEnabled()).isTrue();
+        assertThat(driver.findElement(By.tagName("body")).getText()).doesNotContainPattern("\\bnull\\b\\b|undefined"); // no stray literal next to the button
         assertThat(driver.findElements(By.cssSelector(".error-box"))).isEmpty(); // not presented as a technical error
         assertThat(rowCount("ai_extractions")).isEqualTo(analyses+1); // only the failed processing; nothing restarted by itself
         narrowCapture("task023-fix1-workshop-recovery");
