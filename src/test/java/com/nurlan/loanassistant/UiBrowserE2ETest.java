@@ -929,6 +929,14 @@ class UiBrowserE2ETest {
         assertThat(driver.findElements(By.cssSelector(".error-box"))).isEmpty(); // not presented as a technical error
         assertThat(rowCount("ai_extractions")).isEqualTo(analyses+1); // only the failed processing; nothing restarted by itself
         narrowCapture("task023-fix1-workshop-recovery");
+        for(int width:List.of(1360,390,320)){ // the explicit restart button is visible without horizontal scrolling at every width
+            driver.manage().window().setSize(new Dimension(width,900));
+            driver.executeScript("arguments[0].scrollIntoView({block:'center'})",find("restart-demo"));
+            assertThat(find("restart-demo").isDisplayed()).isTrue();
+            assertThat((Boolean)driver.executeScript("return document.documentElement.scrollWidth<=innerWidth")).isTrue();
+            screenshot("task023-fix1-workshop-restart-"+width);
+        }
+        driver.manage().window().setSize(new Dimension(1360,1000));
         namedAction("Начать уточнение заново");wait.until(d->!d.findElements(By.id("workshop-help")).isEmpty());
         assertThat(attemptId()).isNotEqualTo(aid);assertThat(currentApp()).isEqualTo(id);
         var old=get("/api/applications/"+id+"/fact-attempts/"+aid);
