@@ -151,4 +151,4 @@ planned. See [integration](ai/integration.md) for trust and resource boundaries.
 
 TASK-022: manager flow locally implemented; verification recorded in the external handoff; acceptance and closure pending.
 
-TASK-023: guided workshop DEMO scenario locally implemented (`sufficient` redefined, instruction v2, two analysis records, UI examples and substitutions); verification is recorded in the external handoff; independent review, acceptance and closure pending.
+TASK-023: guided workshop DEMO scenario accepted by the architect including FIX-1 and FIX-2 (`sufficient` redefined, REAL instruction v2, DEMO v1, two analysis records, UI examples and substitutions, workshop recovery). Accepted code HEAD `70e02ae637be6305bcd5e2b463a7590a1388dc61`. Open deferred debts: provider usage accounting, N+1 reads in fact-attempt listing, unified color palette (see [technical debt](technical-debt.md)).

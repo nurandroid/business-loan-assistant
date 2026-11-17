@@ -1,6 +1,10 @@
 # TASK-023 — Guided DEMO workshop scenario
 
-Status: local implementation; independent review and architecture acceptance pending.
+Status: accepted by the architect, including FIX-1 and FIX-2 (accepted code HEAD
+`70e02ae637be6305bcd5e2b463a7590a1388dc61`, tree `4e7461014edb646e1366e5313a22f39a6d9f9011`).
+Deferred debts stay open: provider usage accounting, N+1 reads in fact-attempt listing and
+the unified color palette (see [technical debt](../technical-debt.md)). REAL v2 behavior is
+still not proven by a paid call.
 Base: `fcbdfb1f96d1af0fa8411ca4d8a5bf6c9e60a543` (tree `a0a20657de8adab432d6cd236f20d7e6b31f624f`).
 
 ## Scope
