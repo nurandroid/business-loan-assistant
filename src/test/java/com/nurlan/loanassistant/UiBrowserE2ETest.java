@@ -918,4 +918,28 @@ class UiBrowserE2ETest {
         wait.until(d->!d.findElements(By.cssSelector("[data-verdict]")).isEmpty());
         assertThat(driver.findElement(By.cssSelector("[data-verdict]")).getAttribute("data-verdict")).isEqualTo("RECOMMEND_FOR_REVIEW");
     }
+    @Test @Order(38) void workshopUnsupportedAnswerExplainsDemoLimitAndExplicitNewConversationSucceeds()throws Exception {
+        go("#/entrepreneur");fillExample("Полный пример: мастерская");namedAction("Продолжить с помощником");bodyContains("платежа по действующему кредиту");
+        String id=currentApp(),aid=attemptId();
+        String bad="Около тридцати тысяч";type("answer",bad);
+        int analyses=rowCount("ai_extractions");
+        namedAction("Отправить ответ");bodyContains("Это ограничение DEMO");
+        assertThat(driver.findElements(By.id("advance-attempt"))).isEmpty(); // no automatic retry or advance
+        assertThat(find("restart-demo").isEnabled()).isTrue();
+        assertThat(driver.findElements(By.cssSelector(".error-box"))).isEmpty(); // not presented as a technical error
+        assertThat(rowCount("ai_extractions")).isEqualTo(analyses+1); // only the failed processing; nothing restarted by itself
+        narrowCapture("task023-fix1-workshop-recovery");
+        namedAction("Начать уточнение заново");wait.until(d->!d.findElements(By.id("workshop-help")).isEmpty());
+        assertThat(attemptId()).isNotEqualTo(aid);assertThat(currentApp()).isEqualTo(id);
+        var old=get("/api/applications/"+id+"/fact-attempts/"+aid);
+        assertThat(old.path("dialogue").get(0).path("answer").path("text").asText()).isEqualTo(bad);
+        assertThat(old.path("operations").get(old.path("operations").size()-1).path("status").asText()).isEqualTo("FAILED");
+        assertThat(get("/api/applications/"+id+"/fact-attempts")).hasSize(2);
+        assertThat(driver.findElement(By.id("unknown-answer")).isDisplayed()).isTrue(); // the standard «Не знаю» is offered again
+        namedButton("Не знаю").click();namedAction("Отправить ответ");
+        namedLink("Проверить сведения");
+        assertThat(driver.findElement(By.cssSelector("[data-fact='existingObligationPayments']")).getText()).contains("Неизвестно");
+        assertThat(get("/api/applications/"+id+"/fact-attempts/"+aid).path("dialogue").get(0).path("answer").path("text").asText()).isEqualTo(bad); // old history untouched
+        assertThat(jdbc.queryForList("SELECT DISTINCT instruction_version FROM ai_extractions WHERE application_id=?::uuid",String.class,id)).containsExactly("v1"); // DEMO keeps v1
+    }
 }

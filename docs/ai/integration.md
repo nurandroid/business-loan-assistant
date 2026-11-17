@@ -448,7 +448,8 @@ The REAL instruction is `fact-dialogue-instruction-v2.txt` (metadata instruction
 v2; schema stays v1). It asks for a useful clarification first and allows ending only
 when the person says the information is unknown and repeating the question would add
 nothing; it is not a rule that any unknown fact ends the dialogue. The v1 file is kept
-as history; stored operations keep their recorded version.
+as history; stored operations keep their recorded version. New REAL operations record
+`v2`; new DEMO operations (no model is called) keep `v1`.
 
 Separate limits: 16 candidates/fact (64 total), quote/string values 256 UTF-16,
 conflict descriptions 512, question.text 2000, output JSON 262144 UTF-16,

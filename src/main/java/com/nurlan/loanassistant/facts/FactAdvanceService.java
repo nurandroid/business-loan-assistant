@@ -98,7 +98,7 @@ public class FactAdvanceService {
             VALUES(?,?,?,?,?,?,?,?,'RUNNING',?,?,?,?,?,?, ?,'v1',0)
             """,op,app,version,key,a.completedRounds()==0?"BUSINESS_FACTS_EXTRACTION":"CLARIFICATION_QUESTION",attempt,a.completedRounds(),mode,
             real?"RESERVED":"NOT_APPLICABLE",real?RESERVE_USD:null,real?"gpt-5.4-mini-dialogue-2026-11-14":null,
-            real?new BigDecimal("0.75"):null,real?new BigDecimal("4.50"):null,real?OpenAiFactDialogueAdapter.MODEL:null,OpenAiFactDialogueAdapter.INSTRUCTION_VERSION);
+            real?new BigDecimal("0.75"):null,real?new BigDecimal("4.50"):null,real?OpenAiFactDialogueAdapter.MODEL:null,real?OpenAiFactDialogueAdapter.INSTRUCTION_VERSION:"v1");
         jdbc.update("INSERT INTO fact_advance_keys VALUES(?,?,?,?,?)",app,attempt,key,Integer.toString(version),op);
         jdbc.update("UPDATE application_drafts SET ai_status='RUNNING' WHERE id=?",app);
         return new Prepared(op,input,null);

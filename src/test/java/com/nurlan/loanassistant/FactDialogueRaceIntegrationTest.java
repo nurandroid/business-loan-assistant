@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.*;
 class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
     @MockitoBean FactDialogueAdapter adapter;
     @MockitoBean MonthlyRevenueExtractor monthly;
+    @Override String expectedInstructionVersion(){return OpenAiFactDialogueAdapter.INSTRUCTION_VERSION;}
     @BeforeEach void localAdapter() {
         reset(adapter);
         when(monthly.extract(any())).thenReturn(new ExtractionResult(null,null,new ExtractionMetadata(null,"v1","v1",Duration.ZERO,0,null,null)));

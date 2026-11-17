@@ -15,3 +15,14 @@ Schedule: review and implement the required accounting correction after the
 educational UX/DEMO work is complete, before paid REAL semantic evaluation.
 TASK-022 does not fix or close this debt and authorizes no new provider spending.
 UNKNOWN must never be replaced with zero.
+
+## N+1 reads in fact-attempt listing
+
+`FactAttemptRepository.list` loads the attempts of an application with one query and
+then calls `map` for each row. `map` issues a dialogue query and an operation-history
+query per attempt and, for a CONFIRMED attempt, one more confirmation query. The number of
+queries is therefore `1 + 2N + C` for N attempts, C of them confirmed. This was
+confirmed in TASK-023 review; it is an older condition, not introduced by TASK-023, and
+has not been changed. Remove it in a separate future task with batched reads (one query per
+table for all attempts of the application) that keeps every response contract, ordering and
+saved representation unchanged. The open provider-usage debt above is unaffected.

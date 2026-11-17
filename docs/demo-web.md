@@ -37,6 +37,9 @@ The start form offers two DEMO examples: **Быстрый пример: пека
    **Не знаю** also only fills; its limitation in this particular DEMO is explained.
    If an unsupported answer was already saved, **Начать уточнение заново** starts
    a new conversation only after an explicit click, preserving the original history.
+   The workshop example behaves the same way for any reply other than «Не знаю»:
+   the limit is explained, the restart button is visible, and the new conversation
+   offers the standard **Не знаю** answer.
 4. Click **Проверить сведения**. The four suggested facts are 900000 RUB/MONTH,
    600000 RUB/MONTH, KNOWN 50000 RUB/MONTH and repayment source `бизнес`.
    Review them and confirm without mandatory edits. Sources remain available at
@@ -138,4 +141,4 @@ positive analysis. A dialogue may therefore end early with `UNKNOWN`; an unresol
 `CONFLICT` may still not end it early. The analysis rules are unchanged: an `UNKNOWN`
 required fact never allows `RECOMMEND_FOR_REVIEW`. The REAL dialogue instruction is
 versioned: `fact-dialogue-instruction-v2.txt` replaces v1 (kept for history) and new
-operations record instruction version `v2`. See [integration](ai/integration.md).
+REAL operations record instruction version `v2`; DEMO operations keep `v1`. See [integration](ai/integration.md).

@@ -226,7 +226,10 @@ implementation awaits independent review.
 - **`sufficient` ends the clarification, it does not certify the data.** An early end
   with `UNKNOWN` is allowed; `CONFLICT` may not end it early; the five-round limit and
   the analysis rules (UNKNOWN never allows RECOMMEND_FOR_REVIEW) are unchanged. The REAL
-  dialogue instruction became v2; v1 stays as history. No DTO, API or migration changed.
+  dialogue instruction became v2; v1 stays as history. New REAL operations record
+  instruction version `v2`; DEMO operations keep `v1`. The transition-to-summary
+  algorithm did not change; only the version recorded in the operation row did.
+  No DTO, API or migration changed.
 - Add an isolated exact workshop branch to the DEMO dialogue and two exact analysis
   records; the matcher, the bakery rules and the eight earlier records are unchanged.
 - Examples only fill the single existing draft slot, differing user input needs an

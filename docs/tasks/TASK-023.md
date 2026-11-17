@@ -19,12 +19,17 @@ clarification and hand the collected facts to the person for review; it does not
 that the financial data suffice for a positive analysis.**
 
 Changed consistently in: `FactDialogueResponseValidator` (the rule is now "no CONFLICT"),
-the REAL instruction (`fact-dialogue-instruction-v2.txt`, version `v2` recorded for new
-operations; schema `v1`; v1 kept as history; `OpenAiExtractionCall` takes the version),
+the REAL instruction (`fact-dialogue-instruction-v2.txt`; schema `v1`; v1 kept as history;
+`OpenAiExtractionCall` takes the version),
 `docs/ai/integration.md`, `docs/api/business-facts-dialog.md` and the OpenAPI description.
-`FactDialogueResult.validated` and `FactAdvanceService` need no logic change: the service
-still revalidates every adapter result and moves to SUMMARY_READY only when sufficient or at
-round five. Kept: structure/type/period/NONE/citation/provenance checks, UNKNOWN as null
+`FactDialogueResult.validated` and the transition logic of `FactAdvanceService` did not
+change: the service still revalidates every adapter result and moves to SUMMARY_READY only
+when sufficient or at round five. What did change in `FactAdvanceService` (FIX-1) is the
+recorded instruction version of a new operation: **REAL records `v2`
+(`OpenAiFactDialogueAdapter.INSTRUCTION_VERSION`), DEMO keeps `v1`**, as in the metadata
+of `DemoFactDialogueAdapter`. The first TASK-023 revision wrongly left `v1` for REAL; an
+operation stored earlier keeps its value, no history was rewritten, and no DTO, schema or
+migration changed. Kept: structure/type/period/NONE/citation/provenance checks, UNKNOWN as null
 without zero or invented evidence, sufficiency/question consistency, five rounds and
 mandatory processing of the fifth answer, original answers, versions and idempotency. An
 early end with CONFLICT is not allowed. `AnalysisResponseValidator` is unchanged.
@@ -51,6 +56,11 @@ inline replace/keep choice for differing input, **Новая заявка** link
 answer, an optional DEMO payment substitution (`fill-demo-payment`) that only fills the
 existing editor fields, hints for the next step and a link to the payment card after an
 unsupported value. No new provenance type: the server records USER_EDIT.
+FIX-1: after an unsupported workshop answer (INVALID_RESPONSE with an answer other than
+«Не знаю») the UI shows the same explanation of the DEMO limit as for the bakery and a
+visible **Начать уточнение заново** button (explicit click only, no automatic send or
+restart); the old conversation and original answer are preserved and the new conversation
+shows the standard **Не знаю** hint. Other technical errors keep the technical error box.
 
 ## Tests
 
@@ -58,7 +68,11 @@ Unit: validator/adapter rule (`OpenAiFactDialogueAdapterTest`), workshop dialogu
 bakery regression (`DemoFactDialogueWorkshopTest`), exact fixtures and prepared-text
 consistency (`AnalysisResponseValidatorTest`). HTTP/PostgreSQL: the whole chain
 UNKNOWN → 30000 unsupported → 50000 → analysis twice (`FactCorrectionDemoIntegrationTest`).
-Browser (visible actions): `UiBrowserE2ETest` orders 34–37. Changed expectations: the bakery
+FIX-1: `FactDialogueHttpIntegrationTest.recordedAndReturnedInstructionVersionMatchesMode`
+(API and database: DEMO `v1`; the inherited run in `FactDialogueRaceIntegrationTest` uses a
+controlled local REAL adapter, no paid call, and expects `v2`).
+Browser (visible actions): `UiBrowserE2ETest` orders 34–38 (38: unsupported workshop answer →
+explanation → explicit new conversation → «Не знаю» succeeds, old history intact). Changed expectations: the bakery
 button label became **Быстрый пример: пекарня**; the helper `fillDemo()` answers the replace
 choice when a custom draft exists. The earlier negative expectation that forbade any early
 `sufficient` with UNKNOWN is replaced as a consequence of the decision above.

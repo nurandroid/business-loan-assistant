@@ -66,6 +66,16 @@ class FactDialogueHttpIntegrationTest {
         assertThat(advance(p,k).body()).isEqualTo(first.body());
         assertThat(send("POST",p+"/answers",answer(body(first),DemoFactDialogueAdapter.ANSWER),answerKey).body()).isEqualTo(accepted.body());
     }
+    /** Recorded dialogue instruction version of new operations: DEMO keeps v1, REAL (controlled stub) records v2. */
+    String expectedInstructionVersion(){return "v1";}
+    @Test void recordedAndReturnedInstructionVersionMatchesMode()throws Exception {
+        var p=attempt(DemoFactDialogueAdapter.COMPLETE);var r=advance(p,key());success(r);
+        var operation=body(r).path("operations").get(0);
+        assertThat(operation.path("metadata").path("instructionVersion").asText()).isEqualTo(expectedInstructionVersion());
+        assertThat(operation.path("metadata").path("schemaVersion").asText()).isEqualTo("v1");
+        assertThat(jdbc.queryForObject("SELECT instruction_version FROM ai_extractions WHERE operation_id=?::uuid",String.class,operation.path("operationId").asText())).isEqualTo(expectedInstructionVersion());
+        assertThat(body(send("GET",p,null,null)).path("operations").get(0).path("metadata").path("instructionVersion").asText()).isEqualTo(expectedInstructionVersion());
+    }
     @Test void fifthAnswerConflictAndNoSixthQuestion()throws Exception {
         var p=attempt(DemoFactDialogueAdapter.FIVE);var r=advance(p,key());success(r);
         for(int i=1;i<=5;i++) {
