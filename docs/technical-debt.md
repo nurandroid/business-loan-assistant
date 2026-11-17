@@ -1,20 +1,24 @@
 # Confirmed technical debt
 
-## Incomplete provider usage accounting
+## Incomplete provider usage accounting — CLOSED by TASK-024
 
-The TASK-007 adapter exposes token usage only for the last response. After two
-possible sends, or a sent request without complete usage, the operation cannot
-derive a reliable total cost. The consequence is conservative budget depletion:
-the entire $0.604608 reservation remains accounted as `UNKNOWN`, even if actual
-spend was lower. The temporary behavior is deliberate and avoids releasing
-potentially spent budget. Remove this limitation when the adapter can durably
-account for every possible send and reconcile uncertain network outcomes without
-turning unknown usage into zero.
+Historical statement (TASK-007 to TASK-023): the adapter exposed token usage only for
+the last response, so after two possible sends, or a sent request without complete
+usage, no reliable total could be derived and the entire reservation ($0.604608
+monthly, $0.894912 dialogue/analysis) stayed `UNKNOWN`.
 
-Schedule: review and implement the required accounting correction after the
-educational UX/DEMO work is complete, before paid REAL semantic evaluation.
-TASK-022 does not fix or close this debt and authorizes no new provider spending.
-UNKNOWN must never be replaced with zero.
+TASK-024 closes this for all three paths (monthly/business-facts extraction, fact
+clarification, credit analysis). Every possible send is durably recorded per
+operation before it happens (`ai_provider_sends`, migration V11) and a shared rule
+settles the sum of all sends only when each has complete, in-bound usage. Missing,
+partial or malformed usage and uncertain network outcomes still keep the full
+reservation as `UNKNOWN`; UNKNOWN is never replaced with zero. Operations created
+before V11 have no ledger rows and keep their recorded accounting.
+
+Remaining limits (not debt of this item): there is no reconciliation against
+provider invoices or a billing API, and no paid REAL evaluation was run; local
+verification used only loopback/test adapters. See [decisions](decisions.md) and
+[integration](ai/integration.md).
 
 ## N+1 reads in fact-attempt listing
 
@@ -25,7 +29,7 @@ queries is therefore `1 + 2N + C` for N attempts, C of them confirmed. This was
 confirmed in TASK-023 review; it is an older condition, not introduced by TASK-023, and
 has not been changed. Remove it in a separate future task with batched reads (one query per
 table for all attempts of the application) that keeps every response contract, ordering and
-saved representation unchanged. The open provider-usage debt above is unaffected.
+saved representation unchanged.
 
 ## Unified interface color palette
 

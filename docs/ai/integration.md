@@ -300,6 +300,34 @@ result, application state and reservation. A late completion after expiry or
 finalization changes none of them and cannot affect a later operation. Any
 unknown possible-send cost remains reserved.
 
+## Per-send usage accounting (TASK-024)
+
+Historical sections above (TASK-007/009/013) describe usage "of the final response"
+and "no per-send ledger"; that was true then and is superseded for new operations.
+
+`OpenAiExtractionCall` reports every possible send to a thread-bound
+`ProviderSends.Recorder` (bound by the services in REAL mode only; DEMO and bare adapter
+tests have none and call nothing). Before each of the at most two sends it calls
+`begin(sendNo)`: a committed `ai_provider_sends` row (STARTED), inserted only while the
+operation is RUNNING, REAL and within its 60 s database deadline. If that fails, nothing
+is sent. After a response it records `RESPONDED` with the response's input/output
+tokens (null when absent; an HTTP error response records null usage). Network
+failures/timeouts/crashes leave the row STARTED = outcome unknown. Rows hold only
+operation id, send number, outcome, timing and counts.
+
+Finalization (`ProviderSendLedger.settle`, shared by `AiExtractionService`,
+`FactAdvanceService`, `AnalysisFinalization`, always after locking the budget): zero only
+if the adapter reports sends=0 and the ledger is empty; otherwise every send must be
+RESPONDED with complete counts within 400000/32768, the adapter count must equal the
+ledger count, and the summed cost at the operation's pinned rates (CEILING, six
+places) must not exceed the reserve; anything else is `UNKNOWN` with the full reserve.
+Expiry recovery and late completions never settle. A trigger rejects any ledger write
+once the operation is terminal, so a late callback changes nothing.
+
+Verification boundary: tests use pure rule tests, stub adapters that write ledger rows
+through the same recorder, and the loopback SDK stub at 127.0.0.1. No real or paid
+provider call, billing API or invoice reconciliation was performed.
+
 ## Initial business-facts adapter (TASK-011)
 
 `BusinessFactsExtractor` now proposes the four TASK-010 facts from

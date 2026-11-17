@@ -5,6 +5,7 @@ import com.nurlan.loanassistant.ai.*;
 import com.nurlan.loanassistant.application.ApplicationRepository;
 import java.math.*;
 import java.util.*;
+import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -25,10 +26,11 @@ public class FactAdvanceService {
     private final TransactionTemplate tx;
     private final String mode;
     private final com.nurlan.loanassistant.credit.AnalysisFinalization analysisFinalization;
+    private final ProviderSendLedger ledger;
     public FactAdvanceService(JdbcTemplate jdbc,ApplicationRepository applications,FactAttemptRepository attempts,
             AiExtractionRepository operations,FactDialogueAdapter adapter,ObjectMapper json,TransactionTemplate tx,
-            @Value("${loan.ai.mode:DEMO}") String mode, com.nurlan.loanassistant.credit.AnalysisFinalization analysisFinalization) {
-        this.analysisFinalization=analysisFinalization;
+            @Value("${loan.ai.mode:DEMO}") String mode, com.nurlan.loanassistant.credit.AnalysisFinalization analysisFinalization, ProviderSendLedger ledger) {
+        this.analysisFinalization=analysisFinalization;this.ledger=ledger;
         this.jdbc=jdbc;this.applications=applications;this.attempts=attempts;this.operations=operations;
         this.adapter=adapter;this.json=json;this.tx=tx;this.mode=mode;
         if(!Set.of("DEMO","REAL").contains(mode)) throw new IllegalArgumentException("Invalid AI mode");
@@ -56,7 +58,12 @@ public class FactAdvanceService {
         if(prepared==null) throw error(HttpStatus.CONFLICT,"OPERATION_IN_PROGRESS");
         if(prepared.replay()!=null) return prepared.replay();
         FactDialogueResult result=null; String failure=null; ExtractionMetadata metadata=null;
-        try { result=adapter.process(prepared.input()).validated(prepared.input()); metadata=result.metadata(); }
+        try {
+            var input=prepared.input();
+            Supplier<FactDialogueResult> call=() -> adapter.process(input);
+            result=("REAL".equals(mode)?ProviderSends.bind(ledger.recorder(prepared.operation()),call):call.get()).validated(input);
+            metadata=result.metadata();
+        }
         catch(ExtractionException ex) {failure=ex.kind().name();metadata=ex.metadata();}
         catch(RuntimeException ex) {failure="CONFIGURATION";}
         var pinned=prepared; var value=result;var code=failure;var usage=metadata;
@@ -135,14 +142,11 @@ public class FactAdvanceService {
         boolean real="REAL".equals(mode);String accounting=real?"UNKNOWN":"NOT_APPLICABLE";BigDecimal estimate=null;
         if(real) {
             operations.lockBudget();
-            if(usage!=null && usage.sends()==0) {accounting="SETTLED";estimate=BigDecimal.ZERO;}
-            else if(usage!=null && usage.sends()==1 && usage.inputTokens()!=null && usage.outputTokens()!=null
-                    && usage.inputTokens()>=0 && usage.inputTokens()<=400000 && usage.outputTokens()>=0 && usage.outputTokens()<=32768) {
-                var rates=jdbc.queryForMap("SELECT input_usd_per_million,output_usd_per_million FROM ai_extractions WHERE operation_id=?",op);
-                estimate=new BigDecimal(usage.inputTokens()).multiply((BigDecimal)rates.get("input_usd_per_million"))
-                    .add(new BigDecimal(usage.outputTokens()).multiply((BigDecimal)rates.get("output_usd_per_million"))).divide(new BigDecimal("1000000"),6,RoundingMode.CEILING);
-                accounting="SETTLED";
-            }
+            var rates=jdbc.queryForMap("SELECT input_usd_per_million,output_usd_per_million,reserved_usd FROM ai_extractions WHERE operation_id=?",op);
+            var settled=ProviderSendLedger.settle(ledger.sends(op),usage,(BigDecimal)rates.get("input_usd_per_million"),
+                (BigDecimal)rates.get("output_usd_per_million"),(BigDecimal)rates.get("reserved_usd"));
+            accounting=settled.accountingStatus();estimate=settled.estimatedUsd();
+            usage=ProviderSendLedger.persisted(usage,settled);
         }
         boolean success=failure==null && value!=null;
         int changed=jdbc.update("""

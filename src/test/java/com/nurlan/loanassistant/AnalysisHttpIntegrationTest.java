@@ -47,7 +47,7 @@ class AnalysisHttpIntegrationTest {
     @BeforeEach void configure() {
         reset(adapter,dialogue,monthly);
         when(dialogue.process(any())).thenAnswer(a->new DemoFactDialogueAdapter().process(a.getArgument(0)));
-        when(adapter.analyze(any())).thenAnswer(a->new AnalysisResult(report(),usage(1,100L,200L)));
+        when(adapter.analyze(any())).thenAnswer(a->{StubSends.send(1,100L,200L);return new AnalysisResult(report(),usage(1,100L,200L));});
         when(monthly.extract(any())).thenReturn(new ExtractionResult(new java.math.BigDecimal("900000"),"Monthly revenue",usage(0,null,null)));
         jdbc.update("UPDATE ai_budget SET limit_usd=100 WHERE id=1");
     }
@@ -116,7 +116,7 @@ class AnalysisHttpIntegrationTest {
     }
     @Test void runningMutexReadOnlyGetsExpirySeparateRecoveryAndLateCompletion()throws Exception {
         var c=confirmed();String path=c.app()+"/analyses",k=key();var entered=new CountDownLatch(1);var release=new CountDownLatch(1);
-        when(adapter.analyze(any())).thenAnswer(a->{entered.countDown();assertThat(release.await(20,TimeUnit.SECONDS)).isTrue();return new AnalysisResult(report(),usage(1,100L,200L));});
+        when(adapter.analyze(any())).thenAnswer(a->{entered.countDown();assertThat(release.await(20,TimeUnit.SECONDS)).isTrue();StubSends.send(1,100L,200L);return new AnalysisResult(report(),usage(1,100L,200L));});
         try(var pool=Executors.newSingleThreadExecutor()) {
             var future=pool.submit(()->send("POST",path,request(c),k));assertThat(entered.await(10,TimeUnit.SECONDS)).isTrue();
             var running=send("POST",path,request(c),k);assertThat(running.statusCode()).isEqualTo(202);UUID id=UUID.fromString(body(running).path("operationId").asText());

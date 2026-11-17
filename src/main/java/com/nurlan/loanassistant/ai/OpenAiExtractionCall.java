@@ -136,15 +136,26 @@ final class OpenAiExtractionCall {
                 Timeout timeout = Timeout.builder().request(budget)
                         .connect(min(budget, Duration.ofSeconds(3)))
                         .read(budget).write(min(budget, Duration.ofSeconds(5))).build();
+                // Durable record BEFORE the possible send. If it cannot be written (or the operation is
+                // already terminal/expired) nothing is sent: a proven zero-send for this attempt.
+                var recorder = ProviderSends.current();
+                if (recorder != null && !recorder.begin(sends + 1)) throw failure(CONFIGURATION, started, sends);
                 sends++;
                 try {
                     Response response = client.responses().create(params,
                             RequestOptions.builder().timeout(timeout).build());
+                    if (recorder != null) {
+                        var seen = response.usage();
+                        recorder.responded(sends, seen.map(ResponseUsage::inputTokens).orElse(null),
+                                seen.map(ResponseUsage::outputTokens).orElse(null));
+                    }
                     return decode(response, decoder, started, sends);
                 } catch (ExtractionException safe) {
                     throw safe;
                 } catch (OpenAIServiceException error) {
                     int status = error.statusCode();
+                    // An HTTP error response arrived but carries no usable usage: the send stays UNKNOWN.
+                    if (recorder != null) recorder.responded(sends, null, null);
                     var kind = status == 401 || status == 403 ? AUTHENTICATION_PERMISSION
                             : status == 429 ? RATE_LIMIT : PROVIDER;
                     boolean retryable = status == 408 || status == 409 || status == 429 || status >= 500;

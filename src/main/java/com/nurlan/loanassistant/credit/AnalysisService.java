@@ -16,12 +16,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class AnalysisService {
     private final JdbcTemplate jdbc;private final ApplicationRepository applications;private final AiExtractionRepository operations;
     private final AnalysisRepository analyses;private final AnalysisFinalization finalization;private final FactAdvanceService recovery;
-    private final AnalysisAdapter adapter;private final LoanTerms active;private final LoanProductRegistry products;
+    private final ProviderSendLedger ledger;private final AnalysisAdapter adapter;private final LoanTerms active;private final LoanProductRegistry products;
     private final AnnuityCalculator calculator;private final ObjectMapper json;private final TransactionTemplate tx;private final String mode;
     public AnalysisService(JdbcTemplate jdbc,ApplicationRepository applications,AiExtractionRepository operations,
             AnalysisRepository analyses,AnalysisFinalization finalization,FactAdvanceService recovery,AnalysisAdapter adapter,
             LoanTerms active,LoanProductRegistry products,AnnuityCalculator calculator,ObjectMapper json,TransactionTemplate tx,
-            @Value("${loan.ai.mode:DEMO}")String mode) {
+            @Value("${loan.ai.mode:DEMO}")String mode,ProviderSendLedger ledger) {
+        this.ledger=ledger;
         this.jdbc=jdbc;this.applications=applications;this.operations=operations;this.analyses=analyses;this.finalization=finalization;
         this.recovery=recovery;this.adapter=adapter;this.active=active;this.products=products;this.calculator=calculator;this.json=json;this.tx=tx;this.mode=mode;
     }
@@ -44,7 +45,8 @@ public class AnalysisService {
         if(prepared==null)throw error(HttpStatus.CONFLICT,"OPERATION_IN_PROGRESS");
         if(prepared.replay()!=null)return prepared.replay();
         AnalysisReport report=null;ExtractionMetadata usage=null;String failure=null;
-        try {var result=adapter.analyze(prepared.input());usage=result.metadata();report=AnalysisResponseValidator.check(result.report(),prepared.input(),usage);}
+        try {var in=prepared.input();java.util.function.Supplier<AnalysisResult> call=()->adapter.analyze(in);
+            var result="REAL".equals(mode)?ProviderSends.bind(ledger.recorder(prepared.id()),call):call.get();usage=result.metadata();report=AnalysisResponseValidator.check(result.report(),prepared.input(),usage);}
         catch(DemoAnalysisAdapter.Unsupported e){failure="DEMO_UNSUPPORTED_INPUT";}
         catch(ExtractionException e){failure=e.kind().name();usage=e.metadata();}
         catch(RuntimeException e){failure="CONFIGURATION";}

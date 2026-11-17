@@ -59,6 +59,7 @@ class AiExtractionPhaseRaceIntegrationTest {
         final AtomicInteger calls = new AtomicInteger();
         @Override public ExtractionResult extract(String source) {
             calls.incrementAndGet();
+            com.nurlan.loanassistant.StubSends.send(1, 40L, 12L);
             return new ExtractionResult(null, null, new ExtractionMetadata(OpenAiMonthlyRevenueExtractor.MODEL,
                     "v1", "v1", Duration.ZERO, 1, 40L, 12L));
         }

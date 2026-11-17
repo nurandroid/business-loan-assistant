@@ -1957,10 +1957,14 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        One reservation covers the whole logical call, up to two sends. The
-        current TASK-007 adapter reports usage for the last received response,
-        not necessarily all sends; if any possible send has unknown cost, keep
-        the full reservation and report UNKNOWN. Unknown usage is not zero.
+        One reservation covers the whole logical call, up to two sends. Every
+        possible send is recorded in a per-send ledger before any I/O. The
+        operation is settled only when all recorded sends have complete, valid,
+        in-bound usage; the cost is the sum of all sends at the pinned rates,
+        rounded CEILING to six decimal places and never above the reservation.
+        Zero is reported only when the adapter proves a failure before any
+        possible send and the ledger is empty. Otherwise the full reservation
+        remains accounted and the status is UNKNOWN. Unknown usage is not zero.
       required: [accountingStatus, reservedUsd, estimatedUsd, pricingVersion, inputUsdPerMillion, outputUsdPerMillion]
       properties:
         accountingStatus:
