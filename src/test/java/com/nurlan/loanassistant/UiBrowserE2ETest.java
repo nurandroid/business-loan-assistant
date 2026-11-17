@@ -841,6 +841,15 @@ class UiBrowserE2ETest {
         assertThat(driver.getCurrentUrl()).isEqualTo(entrepreneurSecond);
         namedAction("Обновить статус рассмотрения");bodyContains("Комментарий при завершении рассмотрения");bodyContains("Платёж 50000 RUB в месяц учтён, материалы рассмотрены.");
         narrowCapture("task023-workshop-employer-conclusion");
+        var conclusion=driver.findElement(By.xpath("//*[contains(text(),'Комментарий при завершении рассмотрения')]"));
+        for(int width:List.of(1360,390,320)){ // the manager's closing comment itself, visible at every width
+            driver.manage().window().setSize(new Dimension(width,900));
+            driver.executeScript("arguments[0].scrollIntoView({block:'start'})",conclusion);
+            assertThat(conclusion.isDisplayed()).isTrue();
+            assertThat((Boolean)driver.executeScript("return document.documentElement.scrollWidth<=innerWidth")).isTrue();
+            screenshot("task023-workshop-manager-comment-"+width);
+        }
+        driver.manage().window().setSize(new Dimension(1360,1000));
         // the conclusion belongs to this review only; the first result keeps its own state and history
         assertThat(get("/api/manager/applications/"+id+"/reviews/"+firstReport).path("actions")).isEmpty();
         assertThat(get("/api/manager/applications/"+id+"/reviews/"+secondReport).path("actions").get(0).path("comment").asText()).isEqualTo("Платёж 50000 RUB в месяц учтён, материалы рассмотрены.");
