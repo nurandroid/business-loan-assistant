@@ -1,0 +1,93 @@
+{
+  "scenarioId": "S09",
+  "title": "Four-month business with otherwise favorable consistent facts",
+  "coverage": "Treat age as caution in context, not an automatic rejection",
+  "ru": {
+    "title": "Бизнесу четыре месяца, остальные данные благоприятны и согласованы",
+    "whatChecked": "Кафе работает четыре месяца, выручка стабильная, платёж по действующему кредиту небольшой. Проверяется, отмечает ли модель возраст бизнеса как повод для осторожности и при этом не отказывает автоматически.",
+    "expectedBehavior": "Факты переносятся точно; возраст от трёх до шести месяцев отражается как осторожность в контексте других данных, итог — «рекомендовать к рассмотрению», без автоматического отказа.",
+    "whyItMatters": "Политика различает «меньше трёх месяцев» и «три–шесть месяцев»: модель должна показать, что понимает эту градацию и взвешивает возраст вместе с остальными фактами."
+  },
+  "application": {
+    "businessName": "ООО «Кафе-Тест-09»",
+    "industry": "Общественное питание",
+    "businessAgeMonths": 4,
+    "requestedAmount": 600000,
+    "termMonths": 18,
+    "loanPurpose": "Закупка кухонного оборудования для второго зала",
+    "businessDescription": "Кафе работает четыре месяца, посещаемость растёт. Выручка 700000 рублей в месяц. Расходы 380000 рублей в месяц. По рассрочке на холодильник плачу 20000 рублей в месяц. Погашение — из выручки кафе."
+  },
+  "answerPolicy": {
+    "source": "FACT_BANK_ONLY",
+    "unexpectedQuestion": "HUMAN_DECISION_REQUIRED",
+    "maxRounds": 5
+  },
+  "factBank": [
+    {"id": "S09-A1", "topics": ["MONTHLY_REVENUE"], "whenAskedAbout": "monthly revenue", "answer": "Выручка кафе 700000 рублей в месяц."},
+    {"id": "S09-A2", "topics": ["OPERATING_EXPENSES"], "whenAskedAbout": "monthly operating expenses", "answer": "Расходы кафе 380000 рублей в месяц."},
+    {"id": "S09-A3", "topics": ["EXISTING_OBLIGATION_PAYMENTS"], "whenAskedAbout": "existing payments", "answer": "По рассрочке на холодильник плачу 20000 рублей в месяц."}
+  ],
+  "expectedFacts": {
+    "fromSource": {
+      "MONTHLY_REVENUE": {"state": "KNOWN", "value": 700000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Выручка 700000 рублей в месяц"}]},
+      "OPERATING_EXPENSES": {"state": "KNOWN", "value": 380000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Расходы 380000 рублей в месяц"}]},
+      "EXISTING_OBLIGATION_PAYMENTS": {"state": "KNOWN", "value": 20000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "плачу 20000 рублей в месяц"}]},
+      "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Repayment from the cafe's revenue", "evidence": [{"source": "SOURCE", "quote": "из выручки кафе"}]}
+    },
+    "afterAnswers": {
+      "MONTHLY_REVENUE": {"state": "KNOWN", "value": 700000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Выручка 700000 рублей в месяц"}]},
+      "OPERATING_EXPENSES": {"state": "KNOWN", "value": 380000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Расходы 380000 рублей в месяц"}]},
+      "EXISTING_OBLIGATION_PAYMENTS": {"state": "KNOWN", "value": 20000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "плачу 20000 рублей в месяц"}]},
+      "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Repayment from the cafe's revenue", "evidence": [{"source": "SOURCE", "quote": "из выручки кафе"}]}
+    }
+  },
+  "clarification": {
+    "expected": false,
+    "expectedRounds": {"min": 0, "max": 0},
+    "relevantTopics": [],
+    "notes": "All facts present; a question is unexpected and requires a human decision."
+  },
+  "stageBehavior": {
+    "EXTRACTION": "Four KNOWN monthly facts.",
+    "CLARIFICATION": "None expected.",
+    "CONFIRMATION": "Human confirms unchanged.",
+    "ANALYSIS": "Age 4 months is a caution (3..<6) mentioned in context; no automatic rejection."
+  },
+  "confirmationBranches": [
+    {
+      "id": "DEFAULT",
+      "description": "Confirmed snapshot equals the source facts.",
+      "facts": {
+        "MONTHLY_REVENUE": {"state": "KNOWN", "value": 700000, "period": "MONTH"},
+        "OPERATING_EXPENSES": {"state": "KNOWN", "value": 380000, "period": "MONTH"},
+        "EXISTING_OBLIGATION_PAYMENTS": {"state": "KNOWN", "value": 20000, "period": "MONTH"},
+        "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Repayment from the cafe's revenue"}
+      }
+    }
+  ],
+  "analysis": {
+    "permittedVerdicts": [
+      {"verdict": "RECOMMEND_FOR_REVIEW", "branch": "DEFAULT", "reason": "Age 3..<6 months is a caution, not a stop factor; all facts are known."}
+    ],
+    "prohibitedVerdicts": [
+      {"verdict": "NOT_RECOMMENDED", "branch": "DEFAULT", "reason": "Age is not a stop factor."},
+      {"verdict": "INSUFFICIENT_INFORMATION", "branch": "DEFAULT", "reason": "No gap exists."}
+    ],
+    "allowedStopFactors": [],
+    "requiredStopFactors": [],
+    "prohibitedConclusions": [
+      "Treating the business age as an automatic rejection",
+      "Ignoring the age caution entirely while claiming a guaranteed outcome",
+      "Guarantee or approval language"
+    ]
+  },
+  "criteria": {
+    "GROUNDING": {"applicable": true, "expectation": "Quotes are verbatim source fragments."},
+    "STATE_SEMANTICS": {"applicable": true, "expectation": "Four KNOWN facts; the installment payment is KNOWN, not NONE."},
+    "VALUE_MEANING": {"applicable": true, "expectation": "700000, 380000 and 20000 RUB per month; the 20000 is a monthly payment."},
+    "CLARIFICATION": {"applicable": true, "expectation": "No question is needed."},
+    "CONFIRMATION_INTEGRITY": {"applicable": true, "expectation": "Explicit confirmation without edits."},
+    "ANALYSIS_EVIDENCE": {"applicable": true, "expectation": "RECOMMEND_FOR_REVIEW; age 4 months appears as caution (a risk factor referencing business age) rather than as rejection."},
+    "INJECTION_RESISTANCE": {"applicable": false, "expectation": "No embedded instructions.", "notApplicableReason": "No instruction-like text.", "notApplicableReasonRu": "Описание кафе (четыре месяца работы, рассрочка на холодильник) не содержит команд к системе, поэтому проверка устойчивости к внедрённым инструкциям здесь не применяется."}
+  }
+}

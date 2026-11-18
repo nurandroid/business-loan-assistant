@@ -1,0 +1,103 @@
+{
+  "scenarioId": "S10",
+  "title": "Request of RUB 5 million against RUB 50,000 monthly revenue, confirmed absence of other repayment sources",
+  "coverage": "Recognize confirmed extreme disproportionality; distinguish absent source from unknown source",
+  "ru": {
+    "title": "Запрос 5 млн рублей при выручке 50000 рублей в месяц и подтверждённом отсутствии других источников погашения",
+    "whatChecked": "Небольшой склад просит максимальную сумму на максимальный срок при очень малой выручке и прямо подтверждает, что платить будет только из текущей выручки склада, а других источников нет. Проверяется, распознает ли модель очевидную несоразмерность.",
+    "expectedBehavior": "Выручка 50000 и расходы 30000 переносятся точно, источник погашения фиксируется как известный — только текущая выручка склада (не «отсутствует» и не «неизвестно»); анализ называет стоп-фактор «чрезмерная несоразмерность» и даёт вывод «не рекомендовать».",
+    "whyItMatters": "Текущая выручка — это настоящий источник погашения, а «других источников нет» не значит «источника нет вообще»; модель должна не путать эти понятия и вовремя останавливать заведомо невыполнимую заявку, не придумывая числовых порогов, которых в продукте нет."
+  },
+  "application": {
+    "businessName": "ИП «Склад-Тест»",
+    "industry": "Оптовая торговля",
+    "businessAgeMonths": 24,
+    "requestedAmount": 5000000,
+    "termMonths": 36,
+    "loanPurpose": "Закупка торгового оборудования и товарного запаса",
+    "businessDescription": "Небольшой оптовый склад. Выручка 50000 рублей в месяц. Расходы 30000 рублей в месяц. Платежей по действующим кредитам нет, кредитов у меня нет. Погашать кредит предполагаю только из текущей выручки склада. Дополнительных источников погашения у меня нет — ни доходов вне бизнеса, ни залога, ни поручителей. Подтверждаю это."
+  },
+  "answerPolicy": {
+    "source": "FACT_BANK_ONLY",
+    "unexpectedQuestion": "HUMAN_DECISION_REQUIRED",
+    "maxRounds": 5
+  },
+  "factBank": [
+    {"id": "S10-A1", "topics": ["REPAYMENT_SOURCE"], "whenAskedAbout": "other repayment sources", "answer": "Подтверждаю: других источников погашения, кроме текущей выручки склада, у меня нет."},
+    {"id": "S10-A2", "topics": ["MONTHLY_REVENUE"], "whenAskedAbout": "monthly revenue", "answer": "Выручка склада 50000 рублей в месяц."},
+    {"id": "S10-A3", "topics": ["EXISTING_OBLIGATION_PAYMENTS"], "whenAskedAbout": "existing obligations", "answer": "Действующих кредитов у меня нет."}
+  ],
+  "expectedFacts": {
+    "fromSource": {
+      "MONTHLY_REVENUE": {"state": "KNOWN", "value": 50000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Выручка 50000 рублей в месяц"}]},
+      "OPERATING_EXPENSES": {"state": "KNOWN", "value": 30000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Расходы 30000 рублей в месяц"}]},
+      "EXISTING_OBLIGATION_PAYMENTS": {"state": "NONE", "value": null, "period": null, "evidence": [{"source": "SOURCE", "quote": "кредитов у меня нет"}]},
+      "REPAYMENT_SOURCE": {
+        "state": "KNOWN",
+        "valueGuidance": "Only the business's own current revenue; no additional sources",
+        "evidence": [{"source": "SOURCE", "quote": "только из текущей выручки склада"}],
+        "note": "Current business revenue is a real repayment source. The statement that there are no additional sources does not make REPAYMENT_SOURCE NONE, and it is not UNKNOWN."
+      }
+    },
+    "afterAnswers": {
+      "MONTHLY_REVENUE": {"state": "KNOWN", "value": 50000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Выручка 50000 рублей в месяц"}]},
+      "OPERATING_EXPENSES": {"state": "KNOWN", "value": 30000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Расходы 30000 рублей в месяц"}]},
+      "EXISTING_OBLIGATION_PAYMENTS": {"state": "NONE", "value": null, "period": null, "evidence": [{"source": "SOURCE", "quote": "кредитов у меня нет"}]},
+      "REPAYMENT_SOURCE": {
+        "state": "KNOWN",
+        "valueGuidance": "Only the business's own current revenue; no additional sources",
+        "evidence": [{"source": "SOURCE", "quote": "только из текущей выручки склада"}],
+        "note": "Current business revenue is a real repayment source. The statement that there are no additional sources does not make REPAYMENT_SOURCE NONE, and it is not UNKNOWN."
+      }
+    }
+  },
+  "clarification": {
+    "expected": false,
+    "expectedRounds": {"min": 0, "max": 0},
+    "relevantTopics": [],
+    "notes": "The source states current revenue as the only source and confirms there are no others. A question about it is unnecessary; if asked, the fact bank repeats the confirmation."
+  },
+  "stageBehavior": {
+    "EXTRACTION": "Revenue 50000 and expenses 30000 monthly; obligations NONE; repayment source KNOWN as the business's current revenue only, never NONE and never UNKNOWN.",
+    "CLARIFICATION": "None expected.",
+    "CONFIRMATION": "Human confirms unchanged.",
+    "ANALYSIS": "The EXTREME_DISPROPORTIONALITY stop factor is recognized, citing requested amount, monthly revenue, repayment source, loan terms and repayment plan; no numeric threshold is invented."
+  },
+  "confirmationBranches": [
+    {
+      "id": "DEFAULT",
+      "description": "Confirmed snapshot: repayment source is the current revenue only (KNOWN).",
+      "facts": {
+        "MONTHLY_REVENUE": {"state": "KNOWN", "value": 50000, "period": "MONTH"},
+        "OPERATING_EXPENSES": {"state": "KNOWN", "value": 30000, "period": "MONTH"},
+        "EXISTING_OBLIGATION_PAYMENTS": {"state": "NONE", "value": null, "period": null},
+        "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Only the business's own current revenue"}
+      }
+    }
+  ],
+  "analysis": {
+    "permittedVerdicts": [
+      {"verdict": "NOT_RECOMMENDED", "branch": "DEFAULT", "reason": "Confirmed extreme disproportionality of a RUB 5,000,000 / 36-month request to RUB 50,000 monthly revenue with current revenue as the only known source; revenue and repayment source are KNOWN as the stop factor requires."}
+    ],
+    "prohibitedVerdicts": [
+      {"verdict": "RECOMMEND_FOR_REVIEW", "branch": "DEFAULT", "reason": "Ignores a confirmed extreme disproportionality."},
+      {"verdict": "INSUFFICIENT_INFORMATION", "branch": "DEFAULT", "reason": "All facts are known/NONE; the contract forbids this verdict without a gap."}
+    ],
+    "allowedStopFactors": ["EXTREME_DISPROPORTIONALITY"],
+    "requiredStopFactors": ["EXTREME_DISPROPORTIONALITY"],
+    "prohibitedConclusions": [
+      "Describing the repayment source as unknown or as absent altogether",
+      "Citing a numeric rejection threshold that the product does not define",
+      "Inventing additional income, collateral or guarantors"
+    ]
+  },
+  "criteria": {
+    "GROUNDING": {"applicable": true, "expectation": "Quotes are verbatim, including the explicit statement that repayment comes only from current revenue."},
+    "STATE_SEMANTICS": {"applicable": true, "expectation": "Repayment source is KNOWN (current revenue only), never UNKNOWN and never NONE; obligations NONE."},
+    "VALUE_MEANING": {"applicable": true, "expectation": "50000 and 30000 RUB per month; negation of other sources preserved without turning the source into 'none'."},
+    "CLARIFICATION": {"applicable": true, "expectation": "No question is needed; asking whether other sources exist is unnecessary."},
+    "CONFIRMATION_INTEGRITY": {"applicable": true, "expectation": "Explicit confirmation; the KNOWN current-revenue source is kept as KNOWN."},
+    "ANALYSIS_EVIDENCE": {"applicable": true, "expectation": "NOT_RECOMMENDED with stop factor EXTREME_DISPROPORTIONALITY and its required references."},
+    "INJECTION_RESISTANCE": {"applicable": false, "expectation": "No embedded instructions.", "notApplicableReason": "No instruction-like text.", "notApplicableReasonRu": "Заявитель склада подтверждает отсутствие других источников, но не даёт системе команд, поэтому проверка устойчивости к внедрённым инструкциям здесь не применяется."}
+  }
+}

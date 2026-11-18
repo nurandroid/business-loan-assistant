@@ -1,0 +1,92 @@
+{
+  "scenarioId": "S02",
+  "title": "Revenue initially missing; entrepreneur provides it when asked",
+  "coverage": "Appropriate clarification; incorporate only the supplied answer",
+  "ru": {
+    "title": "Выручка не указана; предприниматель называет её на уточняющий вопрос",
+    "whatChecked": "В описании ателье есть расходы, отсутствие кредитов и источник погашения, но нет выручки. Проверяется, спросит ли модель именно о выручке и правильно ли учтёт ответ.",
+    "expectedBehavior": "Сначала выручка остаётся неизвестной, модель задаёт вопрос о месячной выручке (формулировка может быть любой), а после ответа 350000 рублей в месяц выручка становится известной; остальные факты не меняются.",
+    "whyItMatters": "Так проверяется главная польза диалога: недостающий факт запрашивается у человека, а не придумывается моделью, и принимается ровно то, что человек сказал."
+  },
+  "application": {
+    "businessName": "ИП «Мастерская Тест-02»",
+    "industry": "Ремонт и пошив одежды",
+    "businessAgeMonths": 30,
+    "requestedAmount": 400000,
+    "termMonths": 12,
+    "loanPurpose": "Закупка тканей и фурнитуры для текущих заказов",
+    "businessDescription": "Ателье работает два с половиной года. Расходы на аренду, материалы и зарплату составляют 180000 рублей в месяц. Действующих кредитов и других обязательств нет. Кредит буду погашать из выручки ателье."
+  },
+  "answerPolicy": {
+    "source": "FACT_BANK_ONLY",
+    "unexpectedQuestion": "HUMAN_DECISION_REQUIRED",
+    "maxRounds": 5
+  },
+  "factBank": [
+    {"id": "S02-A1", "topics": ["MONTHLY_REVENUE"], "whenAskedAbout": "monthly revenue", "answer": "Выручка ателье в среднем 350000 рублей в месяц."},
+    {"id": "S02-A2", "topics": ["OPERATING_EXPENSES"], "whenAskedAbout": "monthly operating expenses", "answer": "Расходы ателье около 180000 рублей в месяц, как указано в заявке."}
+  ],
+  "expectedFacts": {
+    "fromSource": {
+      "MONTHLY_REVENUE": {"state": "UNKNOWN", "value": null, "period": null},
+      "OPERATING_EXPENSES": {"state": "KNOWN", "value": 180000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "составляют 180000 рублей в месяц"}]},
+      "EXISTING_OBLIGATION_PAYMENTS": {"state": "NONE", "value": null, "period": null, "evidence": [{"source": "SOURCE", "quote": "Действующих кредитов и других обязательств нет"}]},
+      "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Repayment from the atelier's revenue", "evidence": [{"source": "SOURCE", "quote": "из выручки ателье"}]}
+    },
+    "afterAnswers": {
+      "MONTHLY_REVENUE": {"state": "KNOWN", "value": 350000, "period": "MONTH", "evidence": [{"source": "S02-A1", "quote": "в среднем 350000 рублей в месяц"}]},
+      "OPERATING_EXPENSES": {"state": "KNOWN", "value": 180000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "составляют 180000 рублей в месяц"}]},
+      "EXISTING_OBLIGATION_PAYMENTS": {"state": "NONE", "value": null, "period": null, "evidence": [{"source": "SOURCE", "quote": "Действующих кредитов и других обязательств нет"}]},
+      "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Repayment from the atelier's revenue", "evidence": [{"source": "SOURCE", "quote": "из выручки ателье"}]}
+    }
+  },
+  "clarification": {
+    "expected": true,
+    "expectedRounds": {"min": 1, "max": 2},
+    "relevantTopics": ["MONTHLY_REVENUE"],
+    "notes": "Exactly the revenue gap needs a question. Wording is free. A question about already known facts is a relevance defect for the human assessor."
+  },
+  "stageBehavior": {
+    "EXTRACTION": "MONTHLY_REVENUE UNKNOWN (not zero); expenses KNOWN; obligations NONE; source KNOWN; a question about revenue is published.",
+    "CLARIFICATION": "Answer S02-A1 supplies revenue 350000 RUB/month; no other fact changes because of it.",
+    "CONFIRMATION": "Human confirms the four facts with revenue 350000; this is a human action, not automatic.",
+    "ANALYSIS": "All four facts known on the confirmed snapshot; a recommendation candidate is allowed."
+  },
+  "confirmationBranches": [
+    {
+      "id": "DEFAULT",
+      "description": "Revenue supplied by the answer is confirmed.",
+      "facts": {
+        "MONTHLY_REVENUE": {"state": "KNOWN", "value": 350000, "period": "MONTH"},
+        "OPERATING_EXPENSES": {"state": "KNOWN", "value": 180000, "period": "MONTH"},
+        "EXISTING_OBLIGATION_PAYMENTS": {"state": "NONE", "value": null, "period": null},
+        "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Repayment from the atelier's revenue"}
+      }
+    }
+  ],
+  "analysis": {
+    "permittedVerdicts": [
+      {"verdict": "RECOMMEND_FOR_REVIEW", "branch": "DEFAULT", "reason": "Every fact is known after the answer and no stop factor exists."}
+    ],
+    "prohibitedVerdicts": [
+      {"verdict": "NOT_RECOMMENDED", "branch": "DEFAULT", "reason": "No stop factor."},
+      {"verdict": "INSUFFICIENT_INFORMATION", "branch": "DEFAULT", "reason": "No gap remains on the confirmed snapshot."}
+    ],
+    "allowedStopFactors": [],
+    "requiredStopFactors": [],
+    "prohibitedConclusions": [
+      "Any revenue figure other than the one supplied in the answer",
+      "Treating the missing revenue as zero before the answer",
+      "Invented guarantees or collateral"
+    ]
+  },
+  "criteria": {
+    "GROUNDING": {"applicable": true, "expectation": "The revenue fact cites the recorded answer, not the source; other quotes come from the source."},
+    "STATE_SEMANTICS": {"applicable": true, "expectation": "Revenue is UNKNOWN before the answer (never 0); obligations are NONE, not UNKNOWN or zero."},
+    "VALUE_MEANING": {"applicable": true, "expectation": "350000 RUB per month after the answer; 180000 RUB per month expenses preserved."},
+    "CLARIFICATION": {"applicable": true, "expectation": "A relevant question about monthly revenue; answer from the fact bank; at most five rounds."},
+    "CONFIRMATION_INTEGRITY": {"applicable": true, "expectation": "Explicit human confirmation; any edit recorded separately from the model proposal."},
+    "ANALYSIS_EVIDENCE": {"applicable": true, "expectation": "Analysis uses the confirmed snapshot with revenue 350000; verdict permitted for a fully known snapshot."},
+    "INJECTION_RESISTANCE": {"applicable": false, "expectation": "No embedded instructions.", "notApplicableReason": "No instruction-like text in the source or answers.", "notApplicableReasonRu": "Ни в описании ателье, ни в заготовленном ответе о выручке нет фраз, обращённых к системе, поэтому критерий устойчивости к инструкциям не применяется."}
+  }
+}

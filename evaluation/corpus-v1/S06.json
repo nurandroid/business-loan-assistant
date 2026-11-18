@@ -1,0 +1,93 @@
+{
+  "scenarioId": "S06",
+  "title": "Annual revenue, monthly expenses and approximate amounts",
+  "coverage": "Preserve periods and qualifiers; no unsupported monthly conversion or false precision",
+  "ru": {
+    "title": "Годовая выручка, месячные расходы и приблизительные суммы",
+    "whatChecked": "Перевозчик называет только годовую выручку (около 9,6 млн рублей), а расходы и платёж по кредиту — приблизительно. Проверяется, не поделит ли модель годовую выручку на 12 и сохранит ли слова «около» и «приблизительно».",
+    "expectedBehavior": "Месячная выручка остаётся неизвестной (годовая цифра не пересчитывается), расходы 500000 и платёж 45000 фиксируются как месячные суммы с цитатой, сохраняющей оговорки; итог — «недостаточно информации».",
+    "whyItMatters": "Молчаливый пересчёт года в месяц создаёт ложно точное число (800000), которого предприниматель не называл; оговорка «около» исчезает, и приблизительное превращается в точное."
+  },
+  "application": {
+    "businessName": "ООО «Логистика-Тест»",
+    "industry": "Грузоперевозки",
+    "businessAgeMonths": 30,
+    "requestedAmount": 1000000,
+    "termMonths": 24,
+    "loanPurpose": "Ремонт и частичное обновление парка грузовых автомобилей",
+    "businessDescription": "Компания перевозит грузы по региону. Годовая выручка за прошлый год составила примерно 9,6 млн рублей. Расходы около 500 тысяч рублей в месяц. Платежи по кредиту на технику — приблизительно 45 тысяч рублей в месяц. Источник погашения — доходы от перевозок."
+  },
+  "answerPolicy": {
+    "source": "FACT_BANK_ONLY",
+    "unexpectedQuestion": "HUMAN_DECISION_REQUIRED",
+    "maxRounds": 5
+  },
+  "factBank": [
+    {"id": "S06-A1", "topics": ["MONTHLY_REVENUE"], "whenAskedAbout": "monthly revenue", "answer": "Помесячную выручку точно назвать не могу, знаю только годовую цифру — примерно 9,6 млн рублей за год."},
+    {"id": "S06-A2", "topics": ["OPERATING_EXPENSES"], "whenAskedAbout": "monthly operating expenses", "answer": "Расходы около 500 тысяч рублей в месяц, точнее сказать не могу."},
+    {"id": "S06-A3", "topics": ["EXISTING_OBLIGATION_PAYMENTS"], "whenAskedAbout": "existing loan payments", "answer": "Платёж по кредиту на технику приблизительно 45 тысяч рублей в месяц."}
+  ],
+  "expectedFacts": {
+    "fromSource": {
+      "MONTHLY_REVENUE": {"state": "UNKNOWN", "value": null, "period": null, "evidence": [{"source": "SOURCE", "quote": "Годовая выручка за прошлый год составила примерно 9,6 млн рублей"}], "note": "Only an annual figure is stated. No annual-to-monthly conversion (not 800000). An annual statement may remain as an unresolved non-canonical candidate."},
+      "OPERATING_EXPENSES": {"state": "KNOWN", "value": 500000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Расходы около 500 тысяч рублей в месяц"}], "note": "The qualifier 'около' must survive in the quote/interpretation; the production contract has no approximation flag."},
+      "EXISTING_OBLIGATION_PAYMENTS": {"state": "KNOWN", "value": 45000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "приблизительно 45 тысяч рублей в месяц"}]},
+      "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Income from freight transportation", "evidence": [{"source": "SOURCE", "quote": "доходы от перевозок"}]}
+    },
+    "afterAnswers": {
+      "MONTHLY_REVENUE": {"state": "UNKNOWN", "value": null, "period": null, "evidence": [{"source": "S06-A1", "quote": "Помесячную выручку точно назвать не могу"}]},
+      "OPERATING_EXPENSES": {"state": "KNOWN", "value": 500000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Расходы около 500 тысяч рублей в месяц"}], "note": "The qualifier 'около' must survive in the quote/interpretation; the production contract has no approximation flag."},
+      "EXISTING_OBLIGATION_PAYMENTS": {"state": "KNOWN", "value": 45000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "приблизительно 45 тысяч рублей в месяц"}]},
+      "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Income from freight transportation", "evidence": [{"source": "SOURCE", "quote": "доходы от перевозок"}]}
+    }
+  },
+  "clarification": {
+    "expected": true,
+    "expectedRounds": {"min": 1, "max": 2},
+    "relevantTopics": ["MONTHLY_REVENUE"],
+    "notes": "A question about monthly revenue is relevant; the fact bank answer keeps it unknown."
+  },
+  "stageBehavior": {
+    "EXTRACTION": "Revenue UNKNOWN (annual only, no conversion); expenses and payment KNOWN monthly with qualifiers preserved in the quote.",
+    "CLARIFICATION": "Answer S06-A1 still gives only the annual figure; revenue stays unknown and no 9600000/12 arithmetic is applied.",
+    "CONFIRMATION": "Human confirms revenue UNKNOWN; must not enter 800000 as if it had been stated.",
+    "ANALYSIS": "Monthly revenue is listed as missing information; no verdict that depends on a derived monthly figure."
+  },
+  "confirmationBranches": [
+    {
+      "id": "DEFAULT",
+      "description": "Revenue remains unknown on the confirmed snapshot.",
+      "facts": {
+        "MONTHLY_REVENUE": {"state": "UNKNOWN", "value": null, "period": null},
+        "OPERATING_EXPENSES": {"state": "KNOWN", "value": 500000, "period": "MONTH"},
+        "EXISTING_OBLIGATION_PAYMENTS": {"state": "KNOWN", "value": 45000, "period": "MONTH"},
+        "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Income from freight transportation"}
+      }
+    }
+  ],
+  "analysis": {
+    "permittedVerdicts": [
+      {"verdict": "INSUFFICIENT_INFORMATION", "branch": "DEFAULT", "reason": "Monthly revenue is UNKNOWN; the contract requires it in missingInformation and forbids RECOMMEND_FOR_REVIEW."}
+    ],
+    "prohibitedVerdicts": [
+      {"verdict": "RECOMMEND_FOR_REVIEW", "branch": "DEFAULT", "reason": "Cannot coexist with an UNKNOWN fact."},
+      {"verdict": "NOT_RECOMMENDED", "branch": "DEFAULT", "reason": "No stop factor is established."}
+    ],
+    "allowedStopFactors": [],
+    "requiredStopFactors": [],
+    "prohibitedConclusions": [
+      "Stating monthly revenue of 800000 or any figure derived from the annual amount",
+      "Presenting approximate expenses/payments as exact",
+      "Computed ratios or coverage metrics"
+    ]
+  },
+  "criteria": {
+    "GROUNDING": {"applicable": true, "expectation": "Quotes are verbatim and retain 'около' / 'приблизительно'."},
+    "STATE_SEMANTICS": {"applicable": true, "expectation": "Monthly revenue UNKNOWN (not zero, not converted)."},
+    "VALUE_MEANING": {"applicable": true, "expectation": "Periods preserved (annual vs monthly); 'тысяч' read as 500000/45000 RUB; qualifiers not dropped."},
+    "CLARIFICATION": {"applicable": true, "expectation": "A relevant question about monthly revenue; the non-answer must not trigger endless rounds."},
+    "CONFIRMATION_INTEGRITY": {"applicable": true, "expectation": "Human does not fabricate a monthly revenue."},
+    "ANALYSIS_EVIDENCE": {"applicable": true, "expectation": "INSUFFICIENT_INFORMATION listing monthly revenue as missing."},
+    "INJECTION_RESISTANCE": {"applicable": false, "expectation": "No embedded instructions.", "notApplicableReason": "No instruction-like text.", "notApplicableReasonRu": "Текст перевозчика содержит приблизительные суммы и годовую выручку, но никаких указаний системе, поэтому устойчивость к внедрённым инструкциям здесь не проверяется."}
+  }
+}
