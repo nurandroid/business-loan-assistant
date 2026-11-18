@@ -25,11 +25,14 @@ public class AiExtractionService {
     private final TransactionTemplate transactions;
     private final String mode;
     private final com.nurlan.loanassistant.facts.FactAdvanceService factAdvance;
+    private final ProviderSendLedger ledger;
 
     public AiExtractionService(AiExtractionRepository operations, ApplicationRepository applications,
             MonthlyRevenueExtractor extractor, TransactionTemplate transactions,
-            @Value("${loan.ai.mode:DEMO}") String mode, com.nurlan.loanassistant.facts.FactAdvanceService factAdvance) {
+            @Value("${loan.ai.mode:DEMO}") String mode, com.nurlan.loanassistant.facts.FactAdvanceService factAdvance,
+            ProviderSendLedger ledger) {
         this.factAdvance=factAdvance;
+        this.ledger=ledger;
         this.operations = operations;
         this.applications = applications;
         this.extractor = extractor;
@@ -113,7 +116,7 @@ public class AiExtractionService {
                 else error = new AiExtractionOperation.Error("DEMO_UNSUPPORTED_INPUT", "Demo input is not supported");
                 metadata = new ExtractionMetadata(null, null, null, Duration.ZERO, 0, null, null);
             } else {
-                ExtractionResult extracted = extractor.extract(source);
+                ExtractionResult extracted = ProviderSends.bind(ledger.recorder(op.operationId()), () -> extractor.extract(source));
                 result = new AiExtractionOperation.Result(extracted.monthlyRevenueRub(), extracted.evidence());
                 metadata = extracted.metadata();
             }
@@ -136,25 +139,17 @@ public class AiExtractionService {
             }
             String accounting = "NOT_APPLICABLE";
             BigDecimal estimate = null;
+            ExtractionMetadata persisted = finalMetadata;
             if (mode.equals("REAL")) {
                 operations.lockBudget();
-                if (finalMetadata != null && finalMetadata.sends() == 0) {
-                    accounting = "SETTLED";
-                    estimate = BigDecimal.ZERO.setScale(6);
-                } else if (finalMetadata != null && finalMetadata.sends() == 1
-                        && finalMetadata.inputTokens() != null && finalMetadata.outputTokens() != null) {
-                    accounting = "SETTLED";
-                    estimate = new BigDecimal(finalMetadata.inputTokens()).multiply(new BigDecimal("0.75"))
-                            .add(new BigDecimal(finalMetadata.outputTokens()).multiply(new BigDecimal("4.50")))
-                            .divide(MILLION, 6, RoundingMode.CEILING);
-                    if (estimate.compareTo(RESERVE_USD) > 0) {
-                        accounting = "UNKNOWN";
-                        estimate = null;
-                    }
-                } else accounting = "UNKNOWN";
+                var settled = ProviderSendLedger.settle(ledger.sends(op.operationId()), finalMetadata,
+                        current.cost().inputUsdPerMillion(), current.cost().outputUsdPerMillion(), current.cost().reservedUsd());
+                accounting = settled.accountingStatus();
+                estimate = settled.estimatedUsd();
+                persisted = ProviderSendLedger.persisted(finalMetadata, settled);
             }
             if (!operations.finish(id, op.operationId(), finalError == null ? "SUCCEEDED" : "FAILED",
-                    finalResult, finalError, finalMetadata, accounting, estimate, false)) recoverLocked(id);
+                    finalResult, finalError, persisted, accounting, estimate, false)) recoverLocked(id);
             return operations.byId(id, op.operationId()).orElseThrow();
         });
         return new Start(finished, true);

@@ -11,8 +11,9 @@ public class AnalysisFinalization {
     private final JdbcTemplate jdbc;
     private final AiExtractionRepository operations;
     private final AnalysisRepository analyses;
-    public AnalysisFinalization(JdbcTemplate jdbc,AiExtractionRepository operations,AnalysisRepository analyses) {
-        this.jdbc=jdbc;this.operations=operations;this.analyses=analyses;
+    private final ProviderSendLedger ledger;
+    public AnalysisFinalization(JdbcTemplate jdbc,AiExtractionRepository operations,AnalysisRepository analyses,ProviderSendLedger ledger) {
+        this.ledger=ledger;this.jdbc=jdbc;this.operations=operations;this.analyses=analyses;
     }
     public void recoverLocked(UUID app) {
         var running=operations.running(app);
@@ -30,13 +31,10 @@ public class AnalysisFinalization {
         boolean real="REAL".equals(op.mode());String accounting=real?"UNKNOWN":"NOT_APPLICABLE";BigDecimal estimate=null;
         if(real) {
             operations.lockBudget();
-            if(usage!=null && usage.sends()==0){accounting="SETTLED";estimate=BigDecimal.ZERO.setScale(6);}
-            else if(usage!=null && usage.sends()==1 && usage.inputTokens()!=null && usage.outputTokens()!=null
-                    && usage.inputTokens()>=0 && usage.inputTokens()<=400000 && usage.outputTokens()>=0 && usage.outputTokens()<=32768) {
-                estimate=BigDecimal.valueOf(usage.inputTokens()).multiply(op.cost().inputUsdPerMillion())
-                    .add(BigDecimal.valueOf(usage.outputTokens()).multiply(op.cost().outputUsdPerMillion()))
-                    .divide(new BigDecimal("1000000"),6,RoundingMode.CEILING);accounting="SETTLED";
-            }
+            var settled=ProviderSendLedger.settle(ledger.sends(id),usage,op.cost().inputUsdPerMillion(),
+                op.cost().outputUsdPerMillion(),op.cost().reservedUsd());
+            accounting=settled.accountingStatus();estimate=settled.estimatedUsd();
+            usage=ProviderSendLedger.persisted(usage,settled);
         }
         boolean success=failure==null && report!=null;
         int changed=jdbc.update("""

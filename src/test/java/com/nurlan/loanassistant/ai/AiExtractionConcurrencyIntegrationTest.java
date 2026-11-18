@@ -49,6 +49,7 @@ class AiExtractionConcurrencyIntegrationTest {
                 CountDownLatch gate = gates.poll(5, TimeUnit.SECONDS);
                 if (gate == null || !gate.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Missing test gate");
             } catch (InterruptedException ex) { Thread.currentThread().interrupt(); throw new IllegalStateException(ex); }
+            com.nurlan.loanassistant.StubSends.send(1, 40L, 12L);
             return new ExtractionResult(null, null, new ExtractionMetadata(OpenAiMonthlyRevenueExtractor.MODEL,
                     "v1", "v1", Duration.ofMillis(1), 1, 40L, 12L));
         }

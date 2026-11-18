@@ -22,6 +22,7 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
         reset(adapter);
         when(monthly.extract(any())).thenReturn(new ExtractionResult(null,null,new ExtractionMetadata(null,"v1","v1",Duration.ZERO,0,null,null)));
         reset(adapter); when(adapter.process(any())).thenAnswer(call -> new DemoFactDialogueAdapter().process(call.getArgument(0)));
+        jdbc.execute("TRUNCATE TABLE ai_extractions CASCADE");
         jdbc.update("UPDATE ai_budget SET limit_usd=5 WHERE id=1");
     }
     private void expire(UUID operation) {
@@ -104,7 +105,9 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
         verifyNoInteractions(adapter);assertThat(body(send("GET",path,null,null)).path("operations")).isEmpty();
         jdbc.update("UPDATE ai_budget SET limit_usd=5 WHERE id=1");
         reset(adapter); when(adapter.process(any())).thenAnswer(call -> {
-            var d=new DemoFactDialogueAdapter().process(call.getArgument(0));return new FactDialogueResult(d.result(),new ExtractionMetadata(OpenAiFactDialogueAdapter.MODEL,"v1","v1",Duration.ZERO,2,20L,30L));
+            // First send has known usage; the retry may have reached the provider but its outcome is unknown.
+            StubSends.send(1,20L,30L);StubSends.started(2);
+            var d=new DemoFactDialogueAdapter().process(call.getArgument(0));return new FactDialogueResult(d.result(),new ExtractionMetadata(OpenAiFactDialogueAdapter.MODEL,"v1","v1",Duration.ZERO,2,null,null));
         });
         var done=advance(path,k);success(done);var cost=body(done).path("operations").get(0).path("cost");
         assertThat(cost.path("accountingStatus").asText()).isEqualTo("UNKNOWN");assertThat(cost.path("reservedUsd").decimalValue()).isEqualByComparingTo("0.894912");
@@ -114,6 +117,7 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
     @Test void singleSendUsageSettlesAtPinnedRatesRoundedUp()throws Exception {
         var path=attempt(DemoFactDialogueAdapter.COMPLETE);
         reset(adapter);when(adapter.process(any())).thenAnswer(call -> {
+            StubSends.send(1,1L,1L);
             var d=new DemoFactDialogueAdapter().process(call.getArgument(0));
             return new FactDialogueResult(d.result(),new ExtractionMetadata(OpenAiFactDialogueAdapter.MODEL,"v1","v1",Duration.ofMillis(1),1,1L,1L));
         });
@@ -122,5 +126,38 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
         assertThat(cost.path("estimatedUsd").decimalValue()).isEqualByComparingTo("0.000006");
         assertThat(cost.path("inputUsdPerMillion").decimalValue()).isEqualByComparingTo("0.75");
         assertThat(cost.path("outputUsdPerMillion").decimalValue()).isEqualByComparingTo("4.50");
+    }
+    @Test void twoSendsWithCompleteUsageSettleTheSumAndPersistPerSendRows()throws Exception {
+        var path=attempt(DemoFactDialogueAdapter.COMPLETE);
+        reset(adapter);when(adapter.process(any())).thenAnswer(call -> {
+            StubSends.send(1,1L,1L);StubSends.send(2,1L,1L);
+            var d=new DemoFactDialogueAdapter().process(call.getArgument(0));
+            return new FactDialogueResult(d.result(),new ExtractionMetadata(OpenAiFactDialogueAdapter.MODEL,"v1","v1",Duration.ofMillis(1),2,1L,1L));
+        });
+        var done=advance(path,key());success(done);var op=body(done).path("operations").get(0);
+        assertThat(op.path("cost").path("accountingStatus").asText()).isEqualTo("SETTLED");
+        assertThat(op.path("cost").path("estimatedUsd").decimalValue()).isEqualByComparingTo("0.000011");
+        assertThat(op.path("metadata").path("sends").asInt()).isEqualTo(2);
+        assertThat(op.path("metadata").path("inputTokens").asLong()).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ai_provider_sends",Integer.class)).isGreaterThanOrEqualTo(2);
+    }
+    @Test void partialUsageOrAbsentLedgerKeepsFullReserveUnknown()throws Exception {
+        var path=attempt(DemoFactDialogueAdapter.COMPLETE);
+        reset(adapter);when(adapter.process(any())).thenAnswer(call -> {
+            StubSends.send(1,5L,null); // partial usage
+            var d=new DemoFactDialogueAdapter().process(call.getArgument(0));
+            return new FactDialogueResult(d.result(),new ExtractionMetadata(OpenAiFactDialogueAdapter.MODEL,"v1","v1",Duration.ofMillis(1),1,5L,null));
+        });
+        var cost=body(advance(path,key())).path("operations").get(0).path("cost");
+        assertThat(cost.path("accountingStatus").asText()).isEqualTo("UNKNOWN");
+        assertThat(cost.path("reservedUsd").decimalValue()).isEqualByComparingTo("0.894912");
+        assertThat(cost.path("estimatedUsd").isNull()).isTrue();
+        // metadata that claims a send, usage and tokens but has no ledger row is never trusted
+        var second=attempt(DemoFactDialogueAdapter.COMPLETE);
+        reset(adapter);when(adapter.process(any())).thenAnswer(call -> {
+            var d=new DemoFactDialogueAdapter().process(call.getArgument(0));
+            return new FactDialogueResult(d.result(),new ExtractionMetadata(OpenAiFactDialogueAdapter.MODEL,"v1","v1",Duration.ofMillis(1),1,1L,1L));
+        });
+        assertThat(body(advance(second,key())).path("operations").get(0).path("cost").path("accountingStatus").asText()).isEqualTo("UNKNOWN");
     }
 }

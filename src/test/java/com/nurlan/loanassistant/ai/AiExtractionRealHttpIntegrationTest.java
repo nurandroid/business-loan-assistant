@@ -132,6 +132,17 @@ class AiExtractionRealHttpIntegrationTest {
         assertThat(body(second).path("cost").path("accountingStatus").asText()).isEqualTo("UNKNOWN");
         assertThat(body(second).path("cost").path("estimatedUsd").isNull()).isTrue();
         assertThat(REQUESTS).hasSize(before + 2);
+        // Per-send ledger: the failed first send (HTTP 500, no usage) and the known second send are separate rows.
+        var rows = jdbc.queryForList("""
+                SELECT s.send_no, s.outcome, s.input_tokens, s.output_tokens FROM ai_provider_sends s
+                JOIN ai_extractions e USING (operation_id) WHERE e.application_id = ?::uuid
+                ORDER BY e.created_at, s.send_no""", id);
+        assertThat(rows).hasSize(3);
+        assertThat(rows.get(0).get("input_tokens")).isEqualTo(40L);
+        assertThat(rows.get(1).get("outcome")).isEqualTo("RESPONDED");
+        assertThat(rows.get(1).get("input_tokens")).isNull();
+        assertThat(rows.get(2).get("input_tokens")).isEqualTo(40L);
+        assertThat(rows.get(2).get("output_tokens")).isEqualTo(12L);
         assertThat(jdbc.queryForObject("SELECT limit_usd FROM ai_budget WHERE id=1", java.math.BigDecimal.class))
                 .isEqualByComparingTo("5");
     }

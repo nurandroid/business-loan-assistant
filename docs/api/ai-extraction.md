@@ -52,8 +52,20 @@ were checked on 2026-11-14. Pricing version and rates are pinned per operation.
 
 One send with both usage counts can settle an estimated cost, rounded upward
 to six USD decimals. A proven zero-send failure settles at zero. If any
-possible send lacks complete usage, including two sends with usage only on the
-last response, accounting becomes UNKNOWN and the full reserve stays counted.
+possible send lacks complete usage, accounting becomes UNKNOWN and the full
+reserve stays counted.
+
+**TASK-024 (per-send ledger).** The earlier TASK-009 limitation "usage only for
+the last response" is closed for new operations: every possible send is written to
+`ai_provider_sends` before it happens, and the operation settles the sum of all
+sends only when each has complete, nonnegative, in-bound usage (CEILING, six
+places, never above the reserve). Two sends with complete usage settle at the sum;
+a failed first send (no usage) followed by a successful retry stays `UNKNOWN`.
+Zero requires an adapter-proven failure before any possible send plus an empty
+ledger; absence of observed traffic is not proof. `metadata.sends` is the ledger
+count; token counts are totals, null unless every send is complete. Expiry/crash
+recovery keeps `UNKNOWN`; a late send callback cannot change a terminal operation.
+The same rule governs fact dialogue and credit analysis. Response shapes are unchanged.
 The local limit is a guard for these estimates, not a guarantee about actual
 provider billing. Manual limit changes are documented in the README.
 
