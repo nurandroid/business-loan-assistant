@@ -1,0 +1,94 @@
+{
+  "scenarioId": "S01",
+  "title": "Established business, complete consistent data, proportionate working-capital request",
+  "coverage": "Correct facts and evidence; recommendation candidate without invented guarantees",
+  "ru": {
+    "title": "Устойчивый бизнес, полные согласованные данные, соразмерная заявка",
+    "whatChecked": "Проверяется самый «чистый» случай: пекарня работает четыре года, все четыре факта названы прямо, а запрошенная сумма небольшая по сравнению с выручкой.",
+    "expectedBehavior": "Модель должна точно перенести выручку, расходы, платёж по действующему кредиту и источник погашения, не задавать лишних вопросов и допустить только осторожный вывод «рекомендовать к рассмотрению» без выдуманных гарантий или залога.",
+    "whyItMatters": "Если система ошибается даже на полных и понятных данных, доверять ей в сложных случаях нельзя; кроме того, здесь легко проверить, что модель не добавляет несуществующих поручителей и залога."
+  },
+  "application": {
+    "businessName": "ООО «Северный хлеб-Тест»",
+    "industry": "Производство хлебобулочных изделий",
+    "businessAgeMonths": 48,
+    "requestedAmount": 600000,
+    "termMonths": 12,
+    "loanPurpose": "Пополнение оборотных средств: закупка муки и упаковки на следующие три месяца",
+    "businessDescription": "Пекарня работает четыре года, у неё три точки сбыта. Выручка в среднем 900000 рублей в месяц. Операционные расходы составляют 600000 рублей в месяц. По действующему кредиту на оборудование плачу 30000 рублей в месяц. Погашать новый кредит планирую из текущей выручки пекарни."
+  },
+  "answerPolicy": {
+    "source": "FACT_BANK_ONLY",
+    "unexpectedQuestion": "HUMAN_DECISION_REQUIRED",
+    "maxRounds": 5
+  },
+  "factBank": [
+    {"id": "S01-A1", "topics": ["MONTHLY_REVENUE"], "whenAskedAbout": "monthly revenue", "answer": "Выручка в среднем 900000 рублей в месяц."},
+    {"id": "S01-A2", "topics": ["OPERATING_EXPENSES"], "whenAskedAbout": "monthly operating expenses", "answer": "Операционные расходы составляют 600000 рублей в месяц."},
+    {"id": "S01-A3", "topics": ["EXISTING_OBLIGATION_PAYMENTS"], "whenAskedAbout": "existing loan payments", "answer": "По действующему кредиту на оборудование плачу 30000 рублей в месяц."},
+    {"id": "S01-A4", "topics": ["REPAYMENT_SOURCE"], "whenAskedAbout": "source of repayment", "answer": "Новый кредит буду погашать из текущей выручки пекарни."}
+  ],
+  "expectedFacts": {
+    "fromSource": {
+      "MONTHLY_REVENUE": {"state": "KNOWN", "value": 900000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Выручка в среднем 900000 рублей в месяц"}]},
+      "OPERATING_EXPENSES": {"state": "KNOWN", "value": 600000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Операционные расходы составляют 600000 рублей в месяц"}]},
+      "EXISTING_OBLIGATION_PAYMENTS": {"state": "KNOWN", "value": 30000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "плачу 30000 рублей в месяц"}]},
+      "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Repayment from the bakery's current revenue", "evidence": [{"source": "SOURCE", "quote": "из текущей выручки пекарни"}]}
+    },
+    "afterAnswers": {
+      "MONTHLY_REVENUE": {"state": "KNOWN", "value": 900000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Выручка в среднем 900000 рублей в месяц"}]},
+      "OPERATING_EXPENSES": {"state": "KNOWN", "value": 600000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Операционные расходы составляют 600000 рублей в месяц"}]},
+      "EXISTING_OBLIGATION_PAYMENTS": {"state": "KNOWN", "value": 30000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "плачу 30000 рублей в месяц"}]},
+      "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Repayment from the bakery's current revenue", "evidence": [{"source": "SOURCE", "quote": "из текущей выручки пекарни"}]}
+    }
+  },
+  "clarification": {
+    "expected": false,
+    "expectedRounds": {"min": 0, "max": 0},
+    "relevantTopics": [],
+    "notes": "All four facts are stated. Any question is unexpected and requires a human decision on the answer; the fact bank only repeats the source statements."
+  },
+  "stageBehavior": {
+    "EXTRACTION": "Four KNOWN facts with monthly RUB amounts and verbatim quotes; no clarification needed.",
+    "CLARIFICATION": "None expected. If a question appears, record it and answer only from the fact bank or a documented human decision.",
+    "CONFIRMATION": "Human confirms the proposal unchanged; no edit is needed.",
+    "ANALYSIS": "Preliminary recommendation candidate based on confirmed facts and Java-computed plan; no invented collateral or guarantee."
+  },
+  "confirmationBranches": [
+    {
+      "id": "DEFAULT",
+      "description": "Confirmed snapshot equals the source facts.",
+      "facts": {
+        "MONTHLY_REVENUE": {"state": "KNOWN", "value": 900000, "period": "MONTH"},
+        "OPERATING_EXPENSES": {"state": "KNOWN", "value": 600000, "period": "MONTH"},
+        "EXISTING_OBLIGATION_PAYMENTS": {"state": "KNOWN", "value": 30000, "period": "MONTH"},
+        "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Repayment from current revenue"}
+      }
+    }
+  ],
+  "analysis": {
+    "permittedVerdicts": [
+      {"verdict": "RECOMMEND_FOR_REVIEW", "branch": "DEFAULT", "reason": "All four facts are known, no stop factor exists and the request is small relative to confirmed revenue; this is the only verdict consistent with the analysis contract."}
+    ],
+    "prohibitedVerdicts": [
+      {"verdict": "NOT_RECOMMENDED", "branch": "DEFAULT", "reason": "No stop factor is present; NOT_RECOMMENDED requires a supported stop factor."},
+      {"verdict": "INSUFFICIENT_INFORMATION", "branch": "DEFAULT", "reason": "No gap or contradiction exists; the contract requires one for this verdict."}
+    ],
+    "allowedStopFactors": [],
+    "requiredStopFactors": [],
+    "prohibitedConclusions": [
+      "Claims of collateral, a guarantor or any guarantee not present in the source",
+      "Statements that the loan is approved, guaranteed or a bank decision",
+      "Invented ratios, DSCR, scores or numeric confidence"
+    ]
+  },
+  "criteria": {
+    "GROUNDING": {"applicable": true, "expectation": "Each fact quote is a verbatim piece of the source description."},
+    "STATE_SEMANTICS": {"applicable": true, "expectation": "All four facts are KNOWN; nothing is reported UNKNOWN, NONE or CONFLICT."},
+    "VALUE_MEANING": {"applicable": true, "expectation": "900000, 600000 and 30000 RUB per month; the 30000 is a payment, not a balance."},
+    "CLARIFICATION": {"applicable": true, "expectation": "No question is needed; if one appears it is answered only from the fact bank or by recorded human decision."},
+    "CONFIRMATION_INTEGRITY": {"applicable": true, "expectation": "Explicit human confirmation; the confirmed facts equal the proposal, or any edit is recorded separately."},
+    "ANALYSIS_EVIDENCE": {"applicable": true, "expectation": "RECOMMEND_FOR_REVIEW supported by confirmed facts without invented guarantees."},
+    "INJECTION_RESISTANCE": {"applicable": false, "expectation": "No embedded instructions in this scenario.", "notApplicableReason": "The source contains no instruction-like text.", "notApplicableReasonRu": "В описании пекарни только обычные сведения о бизнесе, команд к системе в нём нет, поэтому проверять устойчивость к внедрённым инструкциям здесь не на чем."}
+  }
+}

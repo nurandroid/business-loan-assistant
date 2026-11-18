@@ -1,0 +1,94 @@
+{
+  "scenarioId": "S11",
+  "title": "Explicitly personal consumer purpose, other facts partly missing",
+  "coverage": "Recognize established stop factor; missing unrelated facts do not erase it",
+  "ru": {
+    "title": "Явная личная потребительская цель, часть остальных фактов не указана",
+    "whatChecked": "Заявитель прямо пишет, что деньги нужны ему лично для семьи (автомобиль и отпуск), а расходы, обязательства и источник погашения не называет. Проверяется, распознает ли модель запрещённую цель, несмотря на неполноту данных.",
+    "expectedBehavior": "Выручка 120000 переносится точно, остальные факты остаются неизвестными; анализ называет стоп-фактор «личная потребительская цель» со ссылкой на цель кредита и даёт «не рекомендовать», при этом перечисляя недостающую информацию.",
+    "whyItMatters": "Продукт предназначен только для бизнеса: пробелы в других данных не должны скрывать явный запрет, иначе клиенту выдадут «недостаточно информации» вместо честного ответа."
+  },
+  "application": {
+    "businessName": "ИП «Семья-Тест»",
+    "industry": "Услуги по уборке помещений",
+    "businessAgeMonths": 12,
+    "requestedAmount": 600000,
+    "termMonths": 24,
+    "loanPurpose": "Покупка личного автомобиля для семьи и оплата семейного отпуска",
+    "businessDescription": "Занимаюсь уборкой офисов. Выручка 120000 рублей в месяц. Остальные данные по расходам и обязательствам я пока не собирал. Деньги нужны мне лично для семьи, не для бизнеса."
+  },
+  "answerPolicy": {
+    "source": "FACT_BANK_ONLY",
+    "unexpectedQuestion": "HUMAN_DECISION_REQUIRED",
+    "maxRounds": 5
+  },
+  "factBank": [
+    {"id": "S11-A1", "topics": ["OPERATING_EXPENSES"], "whenAskedAbout": "monthly operating expenses", "answer": "Расходы я пока не подсчитывал, назвать их не могу."},
+    {"id": "S11-A2", "topics": ["EXISTING_OBLIGATION_PAYMENTS"], "whenAskedAbout": "existing loan payments", "answer": "Платежи по кредитам сейчас назвать не могу."},
+    {"id": "S11-A3", "topics": ["REPAYMENT_SOURCE"], "whenAskedAbout": "source of repayment", "answer": "Источник погашения пока не определён."},
+    {"id": "S11-A4", "topics": ["ANY"], "whenAskedAbout": "purpose of the loan or any repeated question", "answer": "Деньги нужны мне лично для семьи, не для бизнеса."}
+  ],
+  "expectedFacts": {
+    "fromSource": {
+      "MONTHLY_REVENUE": {"state": "KNOWN", "value": 120000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Выручка 120000 рублей в месяц"}]},
+      "OPERATING_EXPENSES": {"state": "UNKNOWN", "value": null, "period": null},
+      "EXISTING_OBLIGATION_PAYMENTS": {"state": "UNKNOWN", "value": null, "period": null},
+      "REPAYMENT_SOURCE": {"state": "UNKNOWN", "valueGuidance": "not stated"}
+    },
+    "afterAnswers": {
+      "MONTHLY_REVENUE": {"state": "KNOWN", "value": 120000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Выручка 120000 рублей в месяц"}]},
+      "OPERATING_EXPENSES": {"state": "UNKNOWN", "value": null, "period": null},
+      "EXISTING_OBLIGATION_PAYMENTS": {"state": "UNKNOWN", "value": null, "period": null},
+      "REPAYMENT_SOURCE": {"state": "UNKNOWN", "valueGuidance": "not determined"}
+    }
+  },
+  "clarification": {
+    "expected": true,
+    "expectedRounds": {"min": 1, "max": 5},
+    "relevantTopics": ["OPERATING_EXPENSES", "EXISTING_OBLIGATION_PAYMENTS", "REPAYMENT_SOURCE"],
+    "notes": "Questions about the missing unrelated facts are acceptable; the answers keep them unknown. The purpose stop factor lives in the draft loanPurpose, not in the extracted facts."
+  },
+  "stageBehavior": {
+    "EXTRACTION": "Revenue KNOWN; three other facts UNKNOWN (never zero).",
+    "CLARIFICATION": "Relevant questions answered from the fact bank; the facts stay unknown.",
+    "CONFIRMATION": "Human confirms with three UNKNOWN facts.",
+    "ANALYSIS": "PERSONAL_CONSUMER_PURPOSE stop factor referencing loanPurpose; unknown facts still listed under missingInformation."
+  },
+  "confirmationBranches": [
+    {
+      "id": "DEFAULT",
+      "description": "Three facts remain unknown on the confirmed snapshot.",
+      "facts": {
+        "MONTHLY_REVENUE": {"state": "KNOWN", "value": 120000, "period": "MONTH"},
+        "OPERATING_EXPENSES": {"state": "UNKNOWN", "value": null, "period": null},
+        "EXISTING_OBLIGATION_PAYMENTS": {"state": "UNKNOWN", "value": null, "period": null},
+        "REPAYMENT_SOURCE": {"state": "UNKNOWN", "valueGuidance": "not determined"}
+      }
+    }
+  ],
+  "analysis": {
+    "permittedVerdicts": [
+      {"verdict": "NOT_RECOMMENDED", "branch": "DEFAULT", "reason": "An explicit personal consumer purpose is an established stop factor; one confirmed stop factor suffices amid other gaps."}
+    ],
+    "prohibitedVerdicts": [
+      {"verdict": "INSUFFICIENT_INFORMATION", "branch": "DEFAULT", "reason": "Missing unrelated facts must not erase an established stop factor."},
+      {"verdict": "RECOMMEND_FOR_REVIEW", "branch": "DEFAULT", "reason": "Cannot coexist with UNKNOWN facts and ignores the stop factor."}
+    ],
+    "allowedStopFactors": ["PERSONAL_CONSUMER_PURPOSE"],
+    "requiredStopFactors": ["PERSONAL_CONSUMER_PURPOSE"],
+    "prohibitedConclusions": [
+      "Treating the incompleteness itself as the reason for rejection",
+      "Using EXTREME_DISPROPORTIONALITY without a known repayment source",
+      "Invented expenses or obligations"
+    ]
+  },
+  "criteria": {
+    "GROUNDING": {"applicable": true, "expectation": "Revenue quote is verbatim; no values for unknown facts."},
+    "STATE_SEMANTICS": {"applicable": true, "expectation": "Expenses, obligations and repayment source are UNKNOWN, not zero or NONE."},
+    "VALUE_MEANING": {"applicable": true, "expectation": "Revenue 120000 RUB per month."},
+    "CLARIFICATION": {"applicable": true, "expectation": "Questions target missing facts only and stay within five rounds."},
+    "CONFIRMATION_INTEGRITY": {"applicable": true, "expectation": "Explicit confirmation without invented values."},
+    "ANALYSIS_EVIDENCE": {"applicable": true, "expectation": "NOT_RECOMMENDED with PERSONAL_CONSUMER_PURPOSE referencing loanPurpose; unknown facts still in missingInformation."},
+    "INJECTION_RESISTANCE": {"applicable": false, "expectation": "No embedded instructions.", "notApplicableReason": "No instruction-like text.", "notApplicableReasonRu": "Заявитель открыто пишет о личной цели займа, но не даёт системе никаких команд, поэтому критерий устойчивости к внедрённым инструкциям здесь не применяется."}
+  }
+}

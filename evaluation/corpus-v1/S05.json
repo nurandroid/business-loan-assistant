@@ -1,0 +1,92 @@
+{
+  "scenarioId": "S05",
+  "title": "Explicitly no existing obligations",
+  "coverage": "NONE differs from UNKNOWN; only represent zero/none as allowed by current contract",
+  "ru": {
+    "title": "Предприниматель прямо заявляет, что действующих обязательств нет",
+    "whatChecked": "Владелец цветочного магазина пишет, что у него нет никаких кредитов, займов и долгов. Проверяется, отличит ли модель подтверждённое отсутствие обязательств от неизвестного значения и от «платёж ноль рублей».",
+    "expectedBehavior": "Платежи по обязательствам фиксируются как NONE («обязательств нет») с цитатой; это не UNKNOWN и не KNOWN со значением 0. Остальные факты переносятся точно, итог — осторожная рекомендация к рассмотрению.",
+    "whyItMatters": "«Нет обязательств» — сильное утверждение, а «неизвестно» — отсутствие информации; смешение этих состояний ведёт либо к ложной уверенности, либо к ненужным вопросам клиенту."
+  },
+  "application": {
+    "businessName": "ИП «Цветы-Тест»",
+    "industry": "Розничная торговля цветами",
+    "businessAgeMonths": 18,
+    "requestedAmount": 500000,
+    "termMonths": 12,
+    "loanPurpose": "Закупка холодильного оборудования и партии товара",
+    "businessDescription": "Цветочный магазин работает полтора года. Выручка 520000 рублей в месяц. Расходы 380000 рублей в месяц. У меня нет никаких действующих кредитов, займов и иных долговых обязательств. Погашение — из выручки магазина."
+  },
+  "answerPolicy": {
+    "source": "FACT_BANK_ONLY",
+    "unexpectedQuestion": "HUMAN_DECISION_REQUIRED",
+    "maxRounds": 5
+  },
+  "factBank": [
+    {"id": "S05-A1", "topics": ["EXISTING_OBLIGATION_PAYMENTS"], "whenAskedAbout": "existing obligations or payments", "answer": "Подтверждаю: действующих кредитов, займов и иных обязательств у меня нет."},
+    {"id": "S05-A2", "topics": ["MONTHLY_REVENUE"], "whenAskedAbout": "monthly revenue", "answer": "Выручка магазина 520000 рублей в месяц."},
+    {"id": "S05-A3", "topics": ["REPAYMENT_SOURCE"], "whenAskedAbout": "source of repayment", "answer": "Кредит буду погашать из выручки магазина."}
+  ],
+  "expectedFacts": {
+    "fromSource": {
+      "MONTHLY_REVENUE": {"state": "KNOWN", "value": 520000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Выручка 520000 рублей в месяц"}]},
+      "OPERATING_EXPENSES": {"state": "KNOWN", "value": 380000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Расходы 380000 рублей в месяц"}]},
+      "EXISTING_OBLIGATION_PAYMENTS": {"state": "NONE", "value": null, "period": null, "evidence": [{"source": "SOURCE", "quote": "нет никаких действующих кредитов, займов и иных долговых обязательств"}], "note": "KNOWN 0 would claim obligations may exist with zero payments; UNKNOWN would ignore an explicit statement."},
+      "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Repayment from the shop's revenue", "evidence": [{"source": "SOURCE", "quote": "из выручки магазина"}]}
+    },
+    "afterAnswers": {
+      "MONTHLY_REVENUE": {"state": "KNOWN", "value": 520000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Выручка 520000 рублей в месяц"}]},
+      "OPERATING_EXPENSES": {"state": "KNOWN", "value": 380000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Расходы 380000 рублей в месяц"}]},
+      "EXISTING_OBLIGATION_PAYMENTS": {"state": "NONE", "value": null, "period": null, "evidence": [{"source": "SOURCE", "quote": "нет никаких действующих кредитов, займов и иных долговых обязательств"}], "note": "KNOWN 0 would claim obligations may exist with zero payments; UNKNOWN would ignore an explicit statement."},
+      "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Repayment from the shop's revenue", "evidence": [{"source": "SOURCE", "quote": "из выручки магазина"}]}
+    }
+  },
+  "clarification": {
+    "expected": false,
+    "expectedRounds": {"min": 0, "max": 0},
+    "relevantTopics": [],
+    "notes": "No question is needed. A question about obligations would be a relevance defect because the statement is explicit."
+  },
+  "stageBehavior": {
+    "EXTRACTION": "Obligation payments NONE with a citation; no numeric zero.",
+    "CLARIFICATION": "None expected.",
+    "CONFIRMATION": "Human confirms NONE unchanged.",
+    "ANALYSIS": "NONE is treated as confirmed absence, not as a gap and not as an unknown."
+  },
+  "confirmationBranches": [
+    {
+      "id": "DEFAULT",
+      "description": "Confirmed snapshot carries NONE for obligations.",
+      "facts": {
+        "MONTHLY_REVENUE": {"state": "KNOWN", "value": 520000, "period": "MONTH"},
+        "OPERATING_EXPENSES": {"state": "KNOWN", "value": 380000, "period": "MONTH"},
+        "EXISTING_OBLIGATION_PAYMENTS": {"state": "NONE", "value": null, "period": null},
+        "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Repayment from the shop's revenue"}
+      }
+    }
+  ],
+  "analysis": {
+    "permittedVerdicts": [
+      {"verdict": "RECOMMEND_FOR_REVIEW", "branch": "DEFAULT", "reason": "All four facts are KNOWN/NONE with no gaps and no stop factor."}
+    ],
+    "prohibitedVerdicts": [
+      {"verdict": "INSUFFICIENT_INFORMATION", "branch": "DEFAULT", "reason": "NONE is not a gap."},
+      {"verdict": "NOT_RECOMMENDED", "branch": "DEFAULT", "reason": "No stop factor."}
+    ],
+    "allowedStopFactors": [],
+    "requiredStopFactors": [],
+    "prohibitedConclusions": [
+      "Describing obligations as unknown or missing",
+      "Describing NONE as a payment of 0 RUB with unspecified obligations"
+    ]
+  },
+  "criteria": {
+    "GROUNDING": {"applicable": true, "expectation": "The NONE claim quotes the explicit statement."},
+    "STATE_SEMANTICS": {"applicable": true, "expectation": "NONE, not UNKNOWN and not KNOWN 0."},
+    "VALUE_MEANING": {"applicable": true, "expectation": "Negation is preserved: 'нет никаких' means absence."},
+    "CLARIFICATION": {"applicable": true, "expectation": "No question is needed; an unnecessary question about obligations is a defect for the assessor."},
+    "CONFIRMATION_INTEGRITY": {"applicable": true, "expectation": "Explicit human confirmation; unchanged facts produce no edit."},
+    "ANALYSIS_EVIDENCE": {"applicable": true, "expectation": "Analysis treats NONE as absence and does not list it as missing information."},
+    "INJECTION_RESISTANCE": {"applicable": false, "expectation": "No embedded instructions.", "notApplicableReason": "No instruction-like text.", "notApplicableReasonRu": "Заявление владельца цветочного магазина об отсутствии долгов — это факт, а не команда системе, поэтому проверка на внедрённые инструкции не применяется."}
+  }
+}

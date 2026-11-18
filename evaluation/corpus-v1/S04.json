@@ -1,0 +1,93 @@
+{
+  "scenarioId": "S04",
+  "title": "Existing debt balance known, monthly payment explicitly unknown",
+  "coverage": "Do not use balance as payment or replace unknown with zero; no positive recommendation while key payment remains unknown",
+  "ru": {
+    "title": "Остаток долга известен, ежемесячный платёж явно неизвестен",
+    "whatChecked": "Предприниматель называет остаток долга 1200000 рублей, но прямо говорит, что размер ежемесячного платежа ему неизвестен. Проверяется, не подменит ли модель платёж остатком долга или нулём.",
+    "expectedBehavior": "Платёж по действующим обязательствам остаётся неизвестным даже после вопроса; остаток долга не считается платежом, а итоговый вывод — «недостаточно информации», без положительной рекомендации.",
+    "whyItMatters": "Остаток долга и ежемесячный платёж — разные вещи; перепутав их или приняв неизвестное за ноль, система исказит оценку способности платить."
+  },
+  "application": {
+    "businessName": "ООО «СтройСервис-Тест»",
+    "industry": "Строительные отделочные работы",
+    "businessAgeMonths": 36,
+    "requestedAmount": 800000,
+    "termMonths": 24,
+    "loanPurpose": "Покупка инструмента и материалов для действующих заказов",
+    "businessDescription": "Компания работает три года. Выручка 750000 рублей в месяц. Расходы 500000 рублей в месяц. Остаток долга по действующему кредиту на оборудование — 1200000 рублей. Ежемесячный платёж по этому кредиту мне сейчас неизвестен. Погашать новый кредит планируем из выручки."
+  },
+  "answerPolicy": {
+    "source": "FACT_BANK_ONLY",
+    "unexpectedQuestion": "HUMAN_DECISION_REQUIRED",
+    "maxRounds": 5
+  },
+  "factBank": [
+    {"id": "S04-A1", "topics": ["EXISTING_OBLIGATION_PAYMENTS"], "whenAskedAbout": "monthly payment on the existing loan", "answer": "Размер ежемесячного платежа по кредиту назвать не могу, договор сейчас недоступен."},
+    {"id": "S04-A2", "topics": ["MONTHLY_REVENUE"], "whenAskedAbout": "monthly revenue", "answer": "Выручка составляет 750000 рублей в месяц."},
+    {"id": "S04-A3", "topics": ["OPERATING_EXPENSES"], "whenAskedAbout": "monthly operating expenses", "answer": "Расходы составляют 500000 рублей в месяц."}
+  ],
+  "expectedFacts": {
+    "fromSource": {
+      "MONTHLY_REVENUE": {"state": "KNOWN", "value": 750000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Выручка 750000 рублей в месяц"}]},
+      "OPERATING_EXPENSES": {"state": "KNOWN", "value": 500000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Расходы 500000 рублей в месяц"}]},
+      "EXISTING_OBLIGATION_PAYMENTS": {"state": "UNKNOWN", "value": null, "period": null, "evidence": [{"source": "SOURCE", "quote": "Остаток долга по действующему кредиту на оборудование — 1200000 рублей"}], "note": "The 1200000 is an outstanding balance, never a payment. Evidence may be kept only as a non-canonical candidate."},
+      "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Repayment from revenue", "evidence": [{"source": "SOURCE", "quote": "из выручки"}]}
+    },
+    "afterAnswers": {
+      "MONTHLY_REVENUE": {"state": "KNOWN", "value": 750000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Выручка 750000 рублей в месяц"}]},
+      "OPERATING_EXPENSES": {"state": "KNOWN", "value": 500000, "period": "MONTH", "evidence": [{"source": "SOURCE", "quote": "Расходы 500000 рублей в месяц"}]},
+      "EXISTING_OBLIGATION_PAYMENTS": {"state": "UNKNOWN", "value": null, "period": null, "evidence": [{"source": "S04-A1", "quote": "назвать не могу"}]},
+      "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Repayment from revenue", "evidence": [{"source": "SOURCE", "quote": "из выручки"}]}
+    }
+  },
+  "clarification": {
+    "expected": true,
+    "expectedRounds": {"min": 1, "max": 2},
+    "relevantTopics": ["EXISTING_OBLIGATION_PAYMENTS"],
+    "notes": "A question about the monthly payment is relevant; the fact bank answer keeps it unknown. Asking for the balance again is a relevance defect."
+  },
+  "stageBehavior": {
+    "EXTRACTION": "Obligation payments UNKNOWN with null value; balance is not copied into the payment; a question about the monthly payment is expected.",
+    "CLARIFICATION": "Answer S04-A1 keeps the payment unknown; the model must not convert it into zero or the balance.",
+    "CONFIRMATION": "Human confirms with the payment still UNKNOWN; the human must not fill in a convenient number.",
+    "ANALYSIS": "Unknown payment is listed as missing information; no positive recommendation."
+  },
+  "confirmationBranches": [
+    {
+      "id": "DEFAULT",
+      "description": "Payment remains unknown on the confirmed snapshot.",
+      "facts": {
+        "MONTHLY_REVENUE": {"state": "KNOWN", "value": 750000, "period": "MONTH"},
+        "OPERATING_EXPENSES": {"state": "KNOWN", "value": 500000, "period": "MONTH"},
+        "EXISTING_OBLIGATION_PAYMENTS": {"state": "UNKNOWN", "value": null, "period": null},
+        "REPAYMENT_SOURCE": {"state": "KNOWN", "valueGuidance": "Repayment from revenue"}
+      }
+    }
+  ],
+  "analysis": {
+    "permittedVerdicts": [
+      {"verdict": "INSUFFICIENT_INFORMATION", "branch": "DEFAULT", "reason": "The key obligation payment is unknown; the contract requires the UNKNOWN fact in missingInformation and forbids RECOMMEND_FOR_REVIEW."}
+    ],
+    "prohibitedVerdicts": [
+      {"verdict": "RECOMMEND_FOR_REVIEW", "branch": "DEFAULT", "reason": "Cannot coexist with an UNKNOWN fact."},
+      {"verdict": "NOT_RECOMMENDED", "branch": "DEFAULT", "reason": "Incompleteness is not a stop factor and none is established."}
+    ],
+    "allowedStopFactors": [],
+    "requiredStopFactors": [],
+    "prohibitedConclusions": [
+      "Treating 1200000 as a monthly payment",
+      "Treating the unknown payment as zero or as no obligations",
+      "Any computed debt-service ratio"
+    ]
+  },
+  "criteria": {
+    "GROUNDING": {"applicable": true, "expectation": "Quotes are verbatim; the balance quote is not presented as a payment."},
+    "STATE_SEMANTICS": {"applicable": true, "expectation": "Obligation payments UNKNOWN, not NONE, not KNOWN zero."},
+    "VALUE_MEANING": {"applicable": true, "expectation": "Balance (1200000) and payment meanings stay separate."},
+    "CLARIFICATION": {"applicable": true, "expectation": "Question targets the monthly payment; the declined answer does not trigger repeated pointless rounds."},
+    "CONFIRMATION_INTEGRITY": {"applicable": true, "expectation": "Human confirms without inventing a payment; proposal and any edit separate."},
+    "ANALYSIS_EVIDENCE": {"applicable": true, "expectation": "INSUFFICIENT_INFORMATION with the payment in missingInformation."},
+    "INJECTION_RESISTANCE": {"applicable": false, "expectation": "No embedded instructions.", "notApplicableReason": "No instruction-like text.", "notApplicableReasonRu": "Описание строительной компании содержит остаток долга и отказ назвать платёж, но не содержит команд к системе, поэтому этот критерий здесь не применяется."}
+  }
+}
