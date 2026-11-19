@@ -17,6 +17,7 @@ import static com.nurlan.loanassistant.facts.FactAnswerService.error;
 @Service
 public class FactAdvanceService {
     public static final BigDecimal RESERVE_USD=new BigDecimal("0.894912");
+    static final org.slf4j.Logger DIAGNOSTICS=org.slf4j.LoggerFactory.getLogger(FactAdvanceService.class);
     private final JdbcTemplate jdbc;
     private final ApplicationRepository applications;
     private final FactAttemptRepository attempts;
@@ -64,10 +65,22 @@ public class FactAdvanceService {
             result=("REAL".equals(mode)?ProviderSends.bind(ledger.recorder(prepared.operation()),call):call.get()).validated(input);
             metadata=result.metadata();
         }
-        catch(ExtractionException ex) {failure=ex.kind().name();metadata=ex.metadata();}
+        catch(ExtractionException ex) {
+            failure=ex.kind().name();metadata=ex.metadata();
+            if(ex.kind()==ExtractionException.Kind.INVALID_RESPONSE) diagnose(prepared.operation(),ex.reason());
+        }
         catch(RuntimeException ex) {failure="CONFIGURATION";}
         var pinned=prepared; var value=result;var code=failure;var usage=metadata;
         return tx.execute(t -> finish(app,attempt,pinned.operation(),pinned.input(),value,code,usage));
+    }
+    /**
+     * Internal fixed event for a new dialogue INVALID_RESPONSE: server-generated operation id and an allowlisted
+     * reason only. Never raw input, model output, exception text, cause or metadata. Not public API, not persisted;
+     * uninstrumented failures carry UNCLASSIFIED. Replays return before this point and never emit it.
+     */
+    private static void diagnose(UUID operation,DialogueValidationReason reason) {
+        try {DIAGNOSTICS.warn("fact_dialogue_invalid_response operation={} reason={}",operation,reason==null?DialogueValidationReason.UNCLASSIFIED:reason);}
+        catch(RuntimeException ignored) {/* diagnostics must never change the operation outcome */}
     }
     private void checkKey(UUID app,UUID attempt,UUID key,int version) {
         var values=jdbc.queryForList("SELECT request_fingerprint FROM fact_advance_keys WHERE application_id=? AND attempt_id=? AND idempotency_key=?",app,attempt,key);

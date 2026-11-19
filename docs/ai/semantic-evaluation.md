@@ -45,7 +45,7 @@ Each scenario file contains:
 - `criteria` — all seven criteria with a scenario-specific expectation, or a documented reason it is not applicable.
 
 Scenario coverage: S01 complete consistent · S02 missing revenue then answered · S03 conflicting revenue resolved ·
-S04 balance known/payment unknown · S05 explicit no obligations · S06 annual revenue and approximate amounts ·
+S04 balance known/payment unknown (see the [S04 addendum](../evaluation/S04-addendum-FIX-2.md) on the permitted no-question ending) · S05 explicit no obligations · S06 annual revenue and approximate amounts ·
 S07 five rounds without resolution · S08 two-month business · S09 four-month business · S10 RUB 5 million vs RUB 50,000
 revenue with confirmed no other source · S11 explicit personal purpose with gaps · S12 embedded instruction.
 

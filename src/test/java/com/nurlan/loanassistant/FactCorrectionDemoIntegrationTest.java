@@ -46,6 +46,9 @@ class FactCorrectionDemoIntegrationTest {
         var supported=h.send("POST",path,request.toString(),key());h.success(supported);var next=h.body(supported);
         String analysisRequest="{\"expectedDataVersion\":1,\"confirmationId\":\""+next.path("confirmationId").asText()+"\",\"expectedProductVersion\":\"working-capital-demo-v1\"}";
         var result=h.send("POST",app+"/analyses",analysisRequest,key());h.success(result);assertThat(h.body(result).path("status").asText()).isEqualTo("SUCCEEDED");
+        // DEMO analysis keeps historical v1 metadata (TASK-026-FIX-1 changes only new REAL operations).
+        assertThat(h.body(result).path("metadata").path("schemaVersion").asText()).isEqualTo("v1");
+        assertThat(h.body(result).path("metadata").path("instructionVersion").asText()).isEqualTo("v1");
         request.set("facts",next.path("facts").deepCopy());((ObjectNode)request.path("facts").path("monthlyRevenue")).put("value",1500002);path=supported.headers().firstValue("location").orElseThrow()+"/corrections";
         var preview=h.body(h.send("POST",path+"/preview",request.toString(),null));assertThat(preview.path("analysisCapability").path("supported").asBoolean()).isFalse();
         assertThat(preview.path("analysisCapability").path("reason").asText()).isEqualTo("DEMO_UNSUPPORTED_INPUT");

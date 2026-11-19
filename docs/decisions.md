@@ -232,6 +232,8 @@ implementation awaits independent review.
   No DTO, API or migration changed.
 - Add an isolated exact workshop branch to the DEMO dialogue and two exact analysis
   records; the matcher, the bakery rules and the eight earlier records are unchanged.
+- (History: the "instruction v2 for new REAL operations" statement above was superseded
+  for new operations by TASK-026 FIX-2 below; it is kept unchanged as the TASK-023 record.)
 - Examples only fill the single existing draft slot, differing user input needs an
   explicit choice, and the payment helper fills fields without sending anything.
 
@@ -242,3 +244,16 @@ implementation awaits independent review.
 - **Safety.** No application or budget lock is taken by ledger writes (application-lock then budget-lock order and short transactions are unchanged). SQL admits a record only while the operation is RUNNING, REAL and unexpired; a trigger rejects any insert/update after it ends and any delete or rewrite of a responded send, so a late callback cannot change a terminal or newer operation. Only ids, status, timing and counts are stored: no request/response text, credentials or raw errors.
 - **Compatibility.** Existing prices, reservations, rows and API shapes are untouched; historical operations simply have no ledger rows and are not reinterpreted. The previous "two sends stay UNKNOWN" and "last response only" statements in TASK-009/TASK-013/TASK-023 documents are historical. A request-size rejection inside the transport after the send record (TASK-013-FIX-1) stays STARTED, hence UNKNOWN, as before.
 - **Not done.** No provider reconciliation, background billing service or job framework; invoices are not reconciled. Verification used only deterministic local stubs; no paid or real provider call was made.
+
+## TASK-026 FIX-3 — safe dialogue validation diagnostics
+
+- **Decision.** A small closed enum of validation reasons rides internally on `ExtractionException` and drives one fixed server log event (operation UUID + reason) for new dialogue INVALID_RESPONSE. No raw text, exception or stack trace is logged; no public/persisted/billing change; validator rules unchanged.
+- **Why.** The failed S12 operation collapsed all causes into one safe error and its reason cannot be recovered. This only helps FUTURE failures; the S12 cause stays unknown.
+- **Limits.** Uninstrumented paths report UNCLASSIFIED; this does not recover historical raw responses. Current verification/review/deployment status is in [TASK-026 FIX-3](tasks/TASK-026-FIX-3.md).
+
+## TASK-026 FIX-2 — fact-dialogue instruction v3
+
+- **Decision.** New REAL fact-dialogue operations use `fact-dialogue-instruction-v3.txt` (v2 text plus appended guidance) and record instructionVersion `v3`, schema `v1`. v1/v2 files, DEMO (`v1`), historical rows, analysis (instruction v1/schema v2), model, settings, rates, reservations and the five-round limit are unchanged. No Java heuristics rewrite NONE/UNKNOWN or repair proposals.
+- **Why.** The pilot showed UNKNOWN revenue not asked about (S02), a repeated question and a later UNKNOWN→NONE change after unavailable-data answers (S12; cause uncertain, not proven to be injection), and an irrelevant citation. Prompt wording is a hypothesis to test, not a guarantee.
+- **S04.** Instruction v3 permits ending without a question when the source already declares the payment unknown. The corpus-v1 expectation differs; see the [S04 addendum](evaluation/S04-addendum-FIX-2.md). The evaluator, corpus-v1, history and grades are not changed, and no waiver mechanism was added.
+- **Not verified.** Remote semantic effectiveness; no real pilot rerun. Offline tests check the serialized request, metadata and a hand-written fixture only.

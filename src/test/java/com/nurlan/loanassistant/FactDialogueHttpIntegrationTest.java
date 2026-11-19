@@ -66,7 +66,7 @@ class FactDialogueHttpIntegrationTest {
         assertThat(advance(p,k).body()).isEqualTo(first.body());
         assertThat(send("POST",p+"/answers",answer(body(first),DemoFactDialogueAdapter.ANSWER),answerKey).body()).isEqualTo(accepted.body());
     }
-    /** Recorded dialogue instruction version of new operations: DEMO keeps v1, REAL (controlled stub) records v2. */
+    /** Recorded dialogue instruction version of new operations: DEMO keeps v1, REAL (controlled stub) records the adapter's current version (v3 since TASK-026 FIX-2). */
     String expectedInstructionVersion(){return "v1";}
     @Test void recordedAndReturnedInstructionVersionMatchesMode()throws Exception {
         var p=attempt(DemoFactDialogueAdapter.COMPLETE);var r=advance(p,key());success(r);

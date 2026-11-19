@@ -92,6 +92,37 @@ class AnalysisHttpIntegrationTest {
         assertThat(body(send("GET",r.headers().firstValue("location").orElseThrow(),null,null))).isEqualTo(body(r));
         verify(adapter,times(1)).analyze(any());
     }
+    @Test void newRealOperationsCarryV2SchemaFromReservationThroughEveryTerminalPath()throws Exception {
+        var seenWhileRunning=new CopyOnWriteArrayList<String>();
+        when(adapter.analyze(any())).thenAnswer(a->{
+            seenWhileRunning.add(jdbc.queryForObject("SELECT schema_version||'/'||instruction_version||'/'||accounting_status||'/'||status FROM ai_extractions WHERE purpose='CREDIT_ANALYSIS' AND status='RUNNING' ORDER BY created_at DESC LIMIT 1",String.class));
+            StubSends.send(1,100L,200L);return new AnalysisResult(report(),usage(1,100L,200L));});
+        var c=confirmed();String path=c.app()+"/analyses";
+        var ok=send("POST",path,request(c),key());assertThat(body(ok).path("status").asText()).isEqualTo("SUCCEEDED");
+        assertThat(seenWhileRunning).containsExactly("v2/v1/RESERVED/RUNNING");
+        assertThat(body(ok).path("metadata").path("schemaVersion").asText()).isEqualTo("v2");
+        assertThat(body(ok).path("metadata").path("instructionVersion").asText()).isEqualTo("v1");
+        // Provider-error, configuration and unexpected-runtime terminal paths, even when the failure carries stale v1 usage metadata.
+        // Accounting differs per case: a proven pre-send CONFIGURATION failure (sends=0, empty ledger) settles zero (TASK-024).
+        var failures=List.<Throwable>of(new ExtractionException(ExtractionException.Kind.PROVIDER,usage(1,null,null)),
+                new ExtractionException(ExtractionException.Kind.CONFIGURATION,usage(0,null,null)),new IllegalStateException("x"));
+        var expectedAccounting=List.of("UNKNOWN","SETTLED","UNKNOWN");
+        for(int i=0;i<failures.size();i++) {
+            var failure=failures.get(i);
+            var d=confirmed();doThrow((Throwable)failure).when(adapter).analyze(any());
+            var failed=send("POST",d.app()+"/analyses",request(d),key());
+            assertThat(body(failed).path("status").asText()).isEqualTo("FAILED");
+            assertThat(body(failed).path("metadata").path("schemaVersion").asText()).isEqualTo("v2");
+            assertThat(body(failed).path("metadata").path("instructionVersion").asText()).isEqualTo("v1");
+            assertThat(body(failed).path("cost").path("accountingStatus").asText()).as("case "+i).isEqualTo(expectedAccounting.get(i));
+            if(i==1) {
+                assertThat(body(failed).path("metadata").path("sends").asInt()).isZero();
+                assertThat(body(failed).path("cost").path("estimatedUsd").decimalValue()).isEqualByComparingTo("0");
+            }
+        }
+        // Historical rows are not rewritten and other purposes keep their own versions.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ai_extractions WHERE purpose<>'CREDIT_ANALYSIS' AND schema_version='v2'",Integer.class)).isZero();
+    }
     @Test void strictValidationBeforeReplayAndProductConflictsAndScopes()throws Exception {
         var c=confirmed();String path=c.app()+"/analyses",k=key();var r=send("POST",path,request(c),k);assertThat(r.statusCode()).isEqualTo(201);
         for(String raw:List.of("{}",request(c).replace("\"expectedDataVersion\":1","\"expectedDataVersion\":1,\"expectedDataVersion\":1"),request(c).replace("\"expectedDataVersion\":1","\"expectedDataVersion\":\"1\"")))code(send("POST",path,raw,k),400,"INVALID_REQUEST");

@@ -1,5 +1,46 @@
 # Project Status
 
+## Current status — 2026-11-19
+
+This section is current. Earlier milestone sections are historical records.
+
+- Owner accepted [TASK-026](tasks/TASK-026.md) as a completed controlled pilot with
+  open dialogue defect TASK-026-KNOWN1. This accepts evaluation evidence, not an
+  S12 semantic PASS or universal AI quality. Publication and CI remain pending.
+- Checkout: `D:\IdeaProject\business-loan-assistant`, detached TASK-025 base
+  `b624dfe8377f33d7c8d5e7a5512c6315f314a32a` before the publication commit.
+  GitHub main freshly verified at the same base; no open PRs.
+- Reviewed FIX-1 adds analysis schema v2; FIX-2 adds dialogue instruction v3;
+  FIX-3 adds bounded validation diagnostics. Final local gates: clean verify/package
+  308 backend tests, 40 browser E2E; OpenAPI 22 self-tests / 165 schemas / 2187 fresh
+  responses; secret-filter 99 and package checks 31. Independent FIX-3: No findings.
+- S01 received positive owner evaluation; v3 S02 asked revenue and incorporated the
+  exact answer. S04 preserved UNKNOWN but asked a possibly redundant question;
+  canonical corpus-v1 scoring remains disputed in its addendum.
+- TASK-026-KNOWN1: S12 repeats an obligation-payment question after explicit
+  unavailable-information answer S12-A2. Last operation technically succeeded and
+  retained UNKNOWN facts, but useful progress failed. No fourth answer, confirmation
+  or S12 analysis. The earlier INVALID_RESPONSE cause remains unknown.
+- Stop paid prompt retries. Separately scope deterministic question-topic/progress/
+  stopping control. No further paid calls or implementation authorized.
+- Accounting: 18 operations, zero RUNNING, one UNKNOWN; settled estimates USD0.049440
+  plus preserved UNKNOWN reserve USD0.894912 = USD0.944352 of original USD2.
+  These are application estimates/reservations, not a reconciled provider invoice.
+- Isolated runtime last verified PID7152 on8093, reviewed FIX-3, same pilot DB.
+  Preserve answers, operation history and UNKNOWN reservation. Protect DEMO8092,
+  Compose `bla-task023` and volume `bla-task023_postgres-data`.
+- Keep the acting architect through publication, green CI and closure; then prepare
+  a compact verified handoff. Accepted process guidance does not waive mandatory
+  verification gates. Do not start another implementation task yet.
+
+Detailed evidence remains outside code at
+`C:\Users\Gulfira\.codex\visualizations\2026\11\17\01a1ea18-5944-7da2-a0f5-e367374c294c`:
+`TASK-026-FIX-3/final-verification-ru.md`, source manifest and independent review;
+`TASK-026-S12-diagnostics-1/result-ru.md`, outcome and budget/history snapshots;
+`TASK-026-regression-v3` retains prior failures and partial evaluation reports.
+Acceptance and publication preparation: `TASK-026-publication`.
+Recheck live state before consequential actions. Never include credentials.
+
 ## TASK-021 entrepreneur journey — implementation and local verification
 
 The entrepreneur journey extends the existing static client with combined

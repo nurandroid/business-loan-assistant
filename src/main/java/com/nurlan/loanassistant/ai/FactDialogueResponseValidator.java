@@ -1,6 +1,7 @@
 package com.nurlan.loanassistant.ai;
 
 import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -9,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import static com.nurlan.loanassistant.ai.BusinessFacts.*;
+import static com.nurlan.loanassistant.ai.DialogueValidationReason.*;
 
 /** Mechanical shape/provenance/claim checks cannot establish semantic truth. */
 final class FactDialogueResponseValidator {
@@ -17,29 +19,38 @@ final class FactDialogueResponseValidator {
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
+    /** Internal carrier of an allowlisted reason only: no message, cause or stack, never leaves this class. */
+    private static final class Rejected extends RuntimeException {
+        private final DialogueValidationReason reason;
+        Rejected(DialogueValidationReason reason) { super(null, null, false, false); this.reason = reason; }
+    }
+
     static FactDialogueResult validate(String json, FactDialogueInput input, ExtractionMetadata metadata) {
         try {
-            require(json != null && json.length() <= 262144);
-            JsonNode envelope = JSON.readTree(json);
+            require(SHAPE, json != null);
+            require(TEXT_BOUNDS, json.length() <= 262144);
+            JsonNode envelope;
+            try { envelope = JSON.readTree(json); }
+            catch (JsonProcessingException syntax) { throw new Rejected(JSON_SYNTAX); }
             fields(envelope,"capacityExceeded","result");
-            require(envelope.get("capacityExceeded").isBoolean());
+            require(SHAPE, envelope.get("capacityExceeded").isBoolean());
             if(envelope.get("capacityExceeded").booleanValue()) {
-                require(envelope.get("result").isNull());
-                throw ExtractionException.capacity(metadata);
+                require(SHAPE, envelope.get("result").isNull());
+                throw ExtractionException.dialogueCapacity(metadata);
             }
             JsonNode proposal=envelope.get("result");
             fields(proposal,"facts","question","sufficient");
-            require(proposal.get("sufficient").isBoolean());
+            require(SHAPE, proposal.get("sufficient").isBoolean());
             boolean sufficient=proposal.get("sufficient").booleanValue();
             FactModelResult.Question question=null;
             JsonNode q=proposal.get("question");
             if(!q.isNull()) {
-                fields(q,"text"); require(q.get("text").isTextual());
+                fields(q,"text"); require(SHAPE, q.get("text").isTextual());
                 safeText(q.get("text").textValue(),2000);
-                require(!q.get("text").textValue().strip().isEmpty());
+                require(TEXT_BOUNDS, !q.get("text").textValue().strip().isEmpty());
                 question=new FactModelResult.Question(q.get("text").textValue());
             }
-            require(input.expectedRound()==5 ? question==null : sufficient==(question==null));
+            require(DIALOGUE_RULE, input.expectedRound()==5 ? question==null : sufficient==(question==null));
             JsonNode root=proposal.get("facts");
             // Structural checks mirror business-facts-schema-v1.json, independently of provider enforcement.
             fields(root, "monthlyRevenue", "operatingExpenses", "existingObligationPayments", "repaymentSource");
@@ -52,11 +63,14 @@ final class FactDialogueResponseValidator {
             // so UNKNOWN may end the dialogue. An unresolved CONFLICT may not end it early; a conflicting
             // summary is still published without a decision only at the round-five limit.
             if(sufficient) for(State state:List.of(revenue.state(),expenses.state(),obligations.state(),source.state()))
-                require(state!=State.CONFLICT);
+                require(DIALOGUE_RULE, state!=State.CONFLICT);
             return new FactDialogueResult(new FactModelResult(new BusinessFacts(revenue,expenses,obligations,source),question,sufficient),metadata);
         } catch (ExtractionException safe) { throw safe;
+        } catch (Rejected rejected) {
+            throw ExtractionException.invalidDialogue(metadata, rejected.reason);
         } catch (Exception ignored) {
-            throw new ExtractionException(ExtractionException.Kind.INVALID_RESPONSE, metadata, true);
+            // Unexpected failure: bounded fallback, the original type/message/cause is never retained.
+            throw ExtractionException.invalidDialogue(metadata, UNCLASSIFIED);
         }
     }
 
@@ -64,12 +78,12 @@ final class FactDialogueResponseValidator {
         fields(node, "state", "value", "period", "candidates", "conflictDescription");
         State state = state(node.get("state"));
         Object value = value(node.get("value"));
-        require(value == null || value instanceof BigDecimal);
+        require(SHAPE, value == null || value instanceof BigDecimal);
         Period period = period(node.get("period"));
         var candidates = candidates(node.get("candidates"), input, false);
         String description = description(node.get("conflictDescription"));
         validateState(state, value, period, candidates, description, false, allowsNone);
-        if (state == State.KNOWN && monthly) require(period == Period.MONTH);
+        if (state == State.KNOWN && monthly) require(VALUE_OR_PERIOD, period == Period.MONTH);
         return new MonetaryFact(state, (BigDecimal) value, period, candidates, description);
     }
 
@@ -77,7 +91,7 @@ final class FactDialogueResponseValidator {
         fields(node, "state", "value", "candidates", "conflictDescription");
         State state = state(node.get("state"));
         Object value = value(node.get("value"));
-        require(value == null || value instanceof String);
+        require(SHAPE, value == null || value instanceof String);
         var candidates = candidates(node.get("candidates"), input, true);
         String description = description(node.get("conflictDescription"));
         validateState(state, value, null, candidates, description, true, true);
@@ -85,33 +99,35 @@ final class FactDialogueResponseValidator {
     }
 
     private static List<Candidate> candidates(JsonNode array, FactDialogueInput input, boolean text) {
-        require(array.isArray() && array.size() <= 16);
+        require(SHAPE, array.isArray());
+        require(CAPACITY, array.size() <= 16);
         List<Candidate> result = new ArrayList<>();
         for (JsonNode node : array) {
             fields(node,"origin","round","quote","submittedValue","period");
-            require(node.get("origin").isTextual());
-            Origin origin=Origin.valueOf(node.get("origin").textValue());
-            require(origin!=Origin.USER_EDIT);
+            require(SHAPE, node.get("origin").isTextual());
+            Origin origin=origin(node.get("origin").textValue());
+            require(PROVENANCE, origin!=Origin.USER_EDIT);
             Integer round=null;
             String evidence=input.businessDescription();
             if(origin==Origin.USER_ANSWER) {
-                require(node.get("round").isIntegralNumber() && node.get("round").canConvertToInt());
+                require(SHAPE, node.get("round").isIntegralNumber() && node.get("round").canConvertToInt());
                 round=node.get("round").intValue();
-                require(round>=1 && round<=input.expectedRound());
+                require(PROVENANCE, round>=1 && round<=input.expectedRound());
                 evidence=input.history().get(round-1).answer();
-            } else require(node.get("round").isNull());
-            require(node.get("quote").isTextual());
+            } else require(PROVENANCE, node.get("round").isNull());
+            require(SHAPE, node.get("quote").isTextual());
             String quote = node.get("quote").textValue();
             safeText(quote, 256);
-            require(evidence.contains(quote));
+            // Membership of the quote in the referenced source/accepted answer.
+            require(CITATION_MEMBERSHIP, evidence.contains(quote));
             Object value = value(node.get("submittedValue"));
             Period period = period(node.get("period"));
-            if (text) require(!(value instanceof BigDecimal) && period == null);
-            if (value == null) require(period == null);
+            if (text) require(VALUE_OR_PERIOD, !(value instanceof BigDecimal) && period == null);
+            if (value == null) require(VALUE_OR_PERIOD, period == null);
             // Unresolved monetary wording (e.g. USD) remains a string, never becomes RUB.
             Candidate candidate = new Candidate(origin, input.dataVersion(), input.attemptId(),
                     round, quote, value, period);
-            require(result.stream().noneMatch(existing -> sameCandidate(existing, candidate)));
+            require(DUPLICATE_CANDIDATE, result.stream().noneMatch(existing -> sameCandidate(existing, candidate)));
             result.add(candidate);
         }
         return result;
@@ -129,16 +145,16 @@ final class FactDialogueResponseValidator {
     // Subject checks beyond JSON Schema: canonical state, compatible claims, trusted source links.
     private static void validateState(State state, Object value, Period period, List<Candidate> candidates,
                                       String description, boolean text, boolean allowsNone) {
-        require((state == State.CONFLICT) == (description != null));
+        require(FACT_STATE, (state == State.CONFLICT) == (description != null));
         if (state == State.KNOWN) {
-            require(value != null && (text || period != null) && !candidates.isEmpty());
-            for (Candidate c : candidates) require(same(value, c.submittedValue()) && period == c.period());
+            require(FACT_STATE, value != null && (text || period != null) && !candidates.isEmpty());
+            for (Candidate c : candidates) require(VALUE_OR_PERIOD, same(value, c.submittedValue()) && period == c.period());
         } else {
-            require(value == null && period == null);
+            require(FACT_STATE, value == null && period == null);
         }
         if (state == State.NONE) {
-            require(allowsNone && !candidates.isEmpty());
-            for (Candidate c : candidates) require(c.submittedValue() == null && c.period() == null);
+            require(FACT_STATE, allowsNone && !candidates.isEmpty());
+            for (Candidate c : candidates) require(FACT_STATE, c.submittedValue() == null && c.period() == null);
         }
         boolean incompatible = false;
         for (Candidate a : candidates) for (Candidate b : candidates) {
@@ -153,9 +169,9 @@ final class FactDialogueResponseValidator {
                     && b.submittedValue() instanceof BigDecimal y && y.signum() > 0 && b.period() != null)
                 incompatible = true;
         }
-        if (state == State.CONFLICT) require(candidates.size() >= 2 && incompatible);
+        if (state == State.CONFLICT) require(FACT_STATE, candidates.size() >= 2 && incompatible);
         // Unresolved text candidates may describe compatible sources or currencies; Java cannot prove semantics.
-        if (!text && state != State.CONFLICT) require(!incompatible);
+        if (!text && state != State.CONFLICT) require(FACT_STATE, !incompatible);
     }
 
     private static boolean same(Object a, Object b) {
@@ -165,50 +181,54 @@ final class FactDialogueResponseValidator {
     }
 
     private static State state(JsonNode node) {
-        require(node.isTextual());
-        return State.valueOf(node.textValue());
+        require(SHAPE, node.isTextual());
+        try { return State.valueOf(node.textValue()); } catch (IllegalArgumentException e) { throw new Rejected(SHAPE); }
+    }
+
+    private static Origin origin(String name) {
+        try { return Origin.valueOf(name); } catch (IllegalArgumentException e) { throw new Rejected(SHAPE); }
     }
 
     private static Period period(JsonNode node) {
         if (node.isNull()) return null;
-        require(node.isTextual());
-        return Period.valueOf(node.textValue());
+        require(SHAPE, node.isTextual());
+        try { return Period.valueOf(node.textValue()); } catch (IllegalArgumentException e) { throw new Rejected(SHAPE); }
     }
 
     private static Object value(JsonNode node) {
         if (node.isNull()) return null;
         if (node.isNumber()) {
             BigDecimal value = node.decimalValue();
-            require(value.signum() >= 0 && value.stripTrailingZeros().scale() <= 2);
+            require(VALUE_OR_PERIOD, value.signum() >= 0 && value.stripTrailingZeros().scale() <= 2);
             return value;
         }
-        require(node.isTextual());
+        require(SHAPE, node.isTextual());
         safeText(node.textValue(), 256);
         return node.textValue();
     }
 
     private static String description(JsonNode node) {
         if (node.isNull()) return null;
-        require(node.isTextual());
+        require(SHAPE, node.isTextual());
         safeText(node.textValue(), 512);
         return node.textValue();
     }
 
     static void safeText(String value, int max) {
-        require(value != null && !value.isBlank() && value.length() <= max);
+        require(TEXT_BOUNDS, value != null && !value.isBlank() && value.length() <= max);
         for (int i = 0; i < value.length(); i++) {
             char ch = value.charAt(i);
-            require(ch != 0);
+            require(TEXT_BOUNDS, ch != 0);
             if (Character.isHighSurrogate(ch)) {
-                require(++i < value.length() && Character.isLowSurrogate(value.charAt(i)));
-            } else require(!Character.isLowSurrogate(ch));
+                require(TEXT_BOUNDS, ++i < value.length() && Character.isLowSurrogate(value.charAt(i)));
+            } else require(TEXT_BOUNDS, !Character.isLowSurrogate(ch));
         }
     }
 
     private static void fields(JsonNode node, String... names) {
-        require(node != null && node.isObject() && node.size() == names.length);
-        for (String name : names) require(node.has(name));
+        require(SHAPE, node != null && node.isObject() && node.size() == names.length);
+        for (String name : names) require(SHAPE, node.has(name));
     }
 
-    private static void require(boolean valid) { if (!valid) throw new IllegalArgumentException("Invalid business facts"); }
+    private static void require(DialogueValidationReason reason, boolean valid) { if (!valid) throw new Rejected(reason); }
 }
