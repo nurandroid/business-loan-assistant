@@ -35,6 +35,7 @@ final class OpenAiExtractionCall {
     static final String TEST_KEY = "fictional-task007-secret-marker";
     private final String instructionResource;
     private final String instructionVersion;
+    private final String schemaVersion;
     private final String schemaResource;
     private final String formatName;
     private final int maxOutputTokens;
@@ -54,6 +55,16 @@ final class OpenAiExtractionCall {
     OpenAiExtractionCall(String apiKey, String baseUrl, Duration attemptTimeout,
                          Duration operationTimeout, EventListener events, String instructionResource,
                          String instructionVersion, String schemaResource, String formatName, int maxOutputTokens) {
+        this(apiKey, baseUrl, attemptTimeout, operationTimeout, events, instructionResource, instructionVersion,
+                "v1", schemaResource, formatName, maxOutputTokens);
+    }
+
+    /** Explicit schema version: used where a newer provider schema resource is selected. */
+    OpenAiExtractionCall(String apiKey, String baseUrl, Duration attemptTimeout,
+                         Duration operationTimeout, EventListener events, String instructionResource,
+                         String instructionVersion, String schemaVersion, String schemaResource,
+                         String formatName, int maxOutputTokens) {
+        this.schemaVersion = schemaVersion;
         this.instructionVersion = instructionVersion;
         this.apiKey = apiKey;
         this.baseUrl = baseUrl;
@@ -230,7 +241,7 @@ final class OpenAiExtractionCall {
     }
 
     private ExtractionMetadata metadata(long started, int sends, Long input, Long output) {
-        return new ExtractionMetadata(MODEL, instructionVersion, "v1",
+        return new ExtractionMetadata(MODEL, instructionVersion, schemaVersion,
                 Duration.ofNanos(System.nanoTime() - started), sends, input, output);
     }
 }

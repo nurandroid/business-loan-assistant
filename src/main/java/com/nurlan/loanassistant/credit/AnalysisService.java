@@ -77,10 +77,11 @@ public class AnalysisService {
         jdbc.update("""
             INSERT INTO ai_extractions(operation_id,application_id,data_version,idempotency_key,purpose,confirmation_id,product_version,repayment_plan,
               mode,status,accounting_status,reserved_usd,pricing_version,input_usd_per_million,output_usd_per_million,model,instruction_version,schema_version,sends)
-            VALUES(?,?,?,?,'CREDIT_ANALYSIS',?,?,?::jsonb,?,'RUNNING',?,?,?,?,?,?,'v1','v1',0)
+            VALUES(?,?,?,?,'CREDIT_ANALYSIS',?,?,?::jsonb,?,'RUNNING',?,?,?,?,?,?,'v1',?,0)
             """,op,app,r.expectedDataVersion(),key,r.confirmationId(),terms.productVersion(),analyses.encode(plan),mode,
             real?"RESERVED":"NOT_APPLICABLE",real?FactAdvanceService.RESERVE_USD:null,real?"gpt-5.4-mini-analysis-2026-11-15":null,
-            real?new BigDecimal("0.75"):null,real?new BigDecimal("4.50"):null,real?OpenAiMonthlyRevenueExtractor.MODEL:null);
+            real?new BigDecimal("0.75"):null,real?new BigDecimal("4.50"):null,real?OpenAiMonthlyRevenueExtractor.MODEL:null,
+            real?com.nurlan.loanassistant.ai.OpenAiAnalysisAdapter.SCHEMA_VERSION:"v1");
         jdbc.update("UPDATE application_drafts SET ai_status='RUNNING' WHERE id=?",app);
         return new Prepared(op,input,null);
     }

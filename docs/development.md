@@ -1,5 +1,37 @@
 # Development
 
+## AI-assisted engineering process — adopted 2026-11-19
+
+Use the existing owner -> acting architect -> executor -> independent read-only
+review -> architect/owner acceptance workflow. No extra coordinator or orchestration
+platform is required. English technical assignments/reviews, Russian owner summaries
+with a short plain-language explanation. [AGENTS](../AGENTS.md) provides entry links;
+[project status](project-status.md) identifies the active task and next allowed action.
+
+Before implementation, state the result, scope/exclusions, affected components and
+contracts, complexity (S/M/L), risk (low/medium/high), acceptance criteria and needed
+checks. Consider a simpler existing solution first. Complexity and risk are separate:
+a small financial/authorization/prompt change can still require high-risk review.
+Use Test First when useful; do not add mirror tests or procedures without a concrete
+failure mode. Routine implementation choices within accepted scope need no repeated
+owner approval; material scope/risk/process changes do.
+
+Record actual commands, results and gaps against the final changes. For uncommitted
+work, identify base SHA plus changed-file hashes or equivalent reviewed-tree evidence;
+SHA alone does not identify a mutable working tree. Keep detailed evidence external
+and concise outcome/references in status/TASK. Distinguish structural/DB/HTTP tests,
+static review and live model semantics: one does not prove the others. Independent
+reviewers report which checks they actually reproduced. Acceptance, publication,
+CI success and task closure remain distinct; targeted checks are not full verification.
+
+This process does not waive the full verification/OpenAPI/browser/CI requirements
+below. A narrower check is intermediate evidence unless an explicit project decision
+changes a gate. Paid calls always need separately authorized scope and budget.
+After a task, preserve only new reusable lessons in existing tests/decisions/docs;
+no useful new lesson means no new retrospective document. Do not rewrite historical
+observations or expectations to produce success. Assess process overhead on the next
+2–3 tasks and simplify if steps add no demonstrated value.
+
 ## TASK-021 entrepreneur journey
 
 Create/start/initial processing and answer/advance are each one user gesture,

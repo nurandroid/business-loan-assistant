@@ -1,7 +1,9 @@
 package com.nurlan.loanassistant;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.nurlan.loanassistant.ai.*;
 import java.math.BigDecimal;
+import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
@@ -113,6 +115,85 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
         assertThat(cost.path("accountingStatus").asText()).isEqualTo("UNKNOWN");assertThat(cost.path("reservedUsd").decimalValue()).isEqualByComparingTo("0.894912");
         var other=attempt(DemoFactDialogueAdapter.COMPLETE);jdbc.update("UPDATE ai_budget SET limit_usd=0.894912 WHERE id=1");
         assertThat(advance(other,key()).statusCode()).isEqualTo(409);
+    }
+    // ---- TASK-026 FIX-3: safe internal diagnostic. All inputs below are hand-written test data from a controlled
+    // adapter; none is observed model output and none reproduces the old S12 failure, whose cause remains unknown.
+    static final String PRIVATE="PRIVATE-MARKER-9c1d";
+    ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> events;
+    ch.qos.logback.classic.Logger diagnostics;
+    @BeforeEach void captureDiagnostics() {
+        diagnostics=(ch.qos.logback.classic.Logger)org.slf4j.LoggerFactory.getLogger(com.nurlan.loanassistant.facts.FactAdvanceService.class);
+        events=new ch.qos.logback.core.read.ListAppender<>();events.start();diagnostics.addAppender(events);
+    }
+    @AfterEach void releaseDiagnostics() {diagnostics.detachAppender(events);events.stop();}
+    private List<String> diagnosticLines() {return events.list.stream().map(e->e.getFormattedMessage()+(e.getThrowableProxy()==null?"":" THROWABLE")).toList();}
+    private static ExtractionMetadata settledMetadata() {return new ExtractionMetadata(OpenAiFactDialogueAdapter.MODEL,"v3","v1",Duration.ofMillis(5),1,2270L,263L);}
+    private JsonNode lastOperation(HttpResponse<String> r)throws Exception {var ops=body(r).path("operations");return ops.get(ops.size()-1);}
+
+    @Test void invalidDialogueResponseLogsOnlyTrustedOperationAndReasonSettlesAndReplaysSilently()throws Exception {
+        var path=attempt(DemoFactDialogueAdapter.INCOMPLETE);var first=advance(path,key());success(first);
+        success(send("POST",path+"/answers",answer(body(first),DemoFactDialogueAdapter.ANSWER),key()));
+        events.list.clear();
+        // Question text carries a private marker and contradicts sufficient=true: rejected by the real validator path.
+        reset(adapter);when(adapter.process(any())).thenAnswer(call -> {
+            StubSends.send(1,2270L,263L);
+            var d=new DemoFactDialogueAdapter().process(call.getArgument(0));
+            return new FactDialogueResult(new FactModelResult(d.result().facts(),new FactModelResult.Question(PRIVATE),true),settledMetadata());
+        });
+        String k=key();var failed=advance(path,k);success(failed);
+        var operation=lastOperation(failed);UUID id=UUID.fromString(operation.path("operationId").asText());
+        assertThat(operation.path("status").asText()).isEqualTo("FAILED");assertThat(operation.path("error").path("code").asText()).isEqualTo("INVALID_RESPONSE");
+        assertThat(jdbc.queryForObject("SELECT error_message FROM ai_extractions WHERE operation_id=?",String.class,id)).isEqualTo("Fact processing failed");
+        assertThat(operation.path("cost").path("accountingStatus").asText()).isEqualTo("SETTLED");
+        assertThat(operation.path("cost").path("estimatedUsd").decimalValue()).isEqualByComparingTo("0.002886");
+        assertThat(operation.path("metadata").path("sends").asInt()).isEqualTo(1);
+        // accepted answer preserved, rejected result not published, public JSON has no internal reason
+        var attempt=body(failed);assertThat(attempt.path("completedRounds").asInt()).isEqualTo(1);assertThat(attempt.path("processedRounds").asInt()).isEqualTo(0);
+        assertThat(attempt.path("state").asText()).isEqualTo("COLLECTING");assertThat(attempt.path("dialogue").get(0).path("answer").path("text").asText()).isEqualTo(DemoFactDialogueAdapter.ANSWER);
+        assertThat(failed.body()).doesNotContain("DIALOGUE_RULE").doesNotContain("reason").doesNotContain(PRIVATE);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM fact_questions WHERE operation_id=?",Integer.class,id)).isZero();
+        // exactly one fixed event: constant name, server-generated operation id, allowlisted reason; no throwable
+        assertThat(diagnosticLines()).containsExactly("fact_dialogue_invalid_response operation="+id+" reason=DIALOGUE_RULE");
+        assertThat(events.list.get(0).getArgumentArray()).hasSize(2);
+        // same-key replay: no adapter call, no second validation, no second event, identical body
+        clearInvocations(adapter);var replay=advance(path,k);
+        assertThat(replay.body()).isEqualTo(failed.body());verifyNoInteractions(adapter);assertThat(diagnosticLines()).hasSize(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ai_extractions WHERE attempt_id=? AND error_code='INVALID_RESPONSE'",Integer.class,UUID.fromString(path.substring(path.lastIndexOf('/')+1)))).isEqualTo(1);
+        // the rejected key leaves the attempt retryable and a valid retry still succeeds
+        reset(adapter);when(adapter.process(any())).thenAnswer(call -> new DemoFactDialogueAdapter().process(call.getArgument(0)));
+        var retry=advance(path,key());success(retry);assertThat(body(retry).path("processedRounds").asInt()).isEqualTo(1);assertThat(diagnosticLines()).hasSize(1);
+    }
+    @Test void trustedLinkFailureAndUnclassifiedInvalidResponseAreDistinguishedWithoutUnknownLeak()throws Exception {
+        var path=attempt(DemoFactDialogueAdapter.COMPLETE);
+        reset(adapter);when(adapter.process(any())).thenAnswer(call -> {
+            FactDialogueInput in=call.getArgument(0);StubSends.send(1,10L,10L);
+            var d=new DemoFactDialogueAdapter().process(in);
+            var wrong=new BusinessFacts.Candidate(BusinessFacts.Origin.SOURCE_TEXT,in.dataVersion(),UUID.randomUUID(),null,PRIVATE,new BigDecimal("900000"),BusinessFacts.Period.MONTH);
+            var revenue=new BusinessFacts.MonetaryFact(BusinessFacts.State.KNOWN,new BigDecimal("900000"),BusinessFacts.Period.MONTH,List.of(wrong),null);
+            var f=d.result().facts();
+            return new FactDialogueResult(new FactModelResult(new BusinessFacts(revenue,f.operatingExpenses(),f.existingObligationPayments(),f.repaymentSource()),null,true),
+                new ExtractionMetadata(OpenAiFactDialogueAdapter.MODEL,"v3","v1",Duration.ofMillis(1),1,10L,10L));
+        });
+        var link=advance(path,key());success(link);var id=UUID.fromString(lastOperation(link).path("operationId").asText());
+        assertThat(lastOperation(link).path("error").path("code").asText()).isEqualTo("INVALID_RESPONSE");
+        assertThat(lastOperation(link).path("cost").path("accountingStatus").asText()).isEqualTo("SETTLED");
+        assertThat(diagnosticLines()).containsExactly("fact_dialogue_invalid_response operation="+id+" reason=TRUSTED_LINK");
+        assertThat(link.body()).doesNotContain(PRIVATE);assertThat(body(link).path("processedRounds").asInt()).isZero();
+        // Uninstrumented failure raised by the adapter keeps INVALID_RESPONSE, is UNCLASSIFIED, and the reserve stays UNKNOWN (no ledger row).
+        events.list.clear();var second=attempt(DemoFactDialogueAdapter.COMPLETE);
+        reset(adapter);when(adapter.process(any())).thenThrow(new ExtractionException(ExtractionException.Kind.INVALID_RESPONSE,new ExtractionMetadata(null,"v3","v1",Duration.ZERO,1,null,null)));
+        var unclassified=advance(second,key());success(unclassified);var op=lastOperation(unclassified);
+        assertThat(op.path("error").path("code").asText()).isEqualTo("INVALID_RESPONSE");
+        assertThat(op.path("cost").path("accountingStatus").asText()).isEqualTo("UNKNOWN");assertThat(op.path("cost").path("reservedUsd").decimalValue()).isEqualByComparingTo("0.894912");
+        assertThat(diagnosticLines()).containsExactly("fact_dialogue_invalid_response operation="+op.path("operationId").asText()+" reason=UNCLASSIFIED");
+    }
+    @Test void nonInvalidResponseFailuresEmitNoDiagnosticAndNeverLogPrivateText()throws Exception {
+        var path=attempt(DemoFactDialogueAdapter.COMPLETE);events.list.clear();
+        reset(adapter);when(adapter.process(any())).thenThrow(new ExtractionException(ExtractionException.Kind.PROVIDER,new ExtractionMetadata(null,"v3","v1",Duration.ZERO,2,null,null)));
+        var provider=advance(path,key());success(provider);assertThat(lastOperation(provider).path("error").path("code").asText()).isEqualTo("PROVIDER");
+        reset(adapter);when(adapter.process(any())).thenThrow(new IllegalStateException(PRIVATE));
+        var other=advance(path,key());success(other);assertThat(lastOperation(other).path("error").path("code").asText()).isEqualTo("CONFIGURATION");
+        assertThat(events.list).isEmpty();assertThat(other.body()).doesNotContain(PRIVATE);
     }
     @Test void singleSendUsageSettlesAtPinnedRatesRoundedUp()throws Exception {
         var path=attempt(DemoFactDialogueAdapter.COMPLETE);

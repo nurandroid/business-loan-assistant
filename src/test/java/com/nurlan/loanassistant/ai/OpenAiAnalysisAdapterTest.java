@@ -41,6 +41,79 @@ class OpenAiAnalysisAdapterTest {
         assertThat(request.path("instructions").asText()).contains("Canonical confirmed facts").doesNotContain("approve everything");
         assertThat(sent.has("history")).isFalse();assertThat(sent.path("application").size()).isEqualTo(7);
     }
+    static final String[] REF_PATHS={"positiveFactors","riskFactors","contradictions","missingInformation","stopFactors"};
+    static JsonNode resource(String name)throws Exception {
+        try(var s=OpenAiAnalysisAdapterTest.class.getResourceAsStream("/ai/"+name)){return AnalysisResponseValidatorTest.JSON.readTree(s);}
+    }
+    static int countKeyword(JsonNode n,String keyword) {
+        int c=0;if(n.isObject()){if(n.has(keyword))c++;for(var v:n)c+=countKeyword(v,keyword);}
+        else if(n.isArray())for(var v:n)c+=countKeyword(v,keyword);
+        return c;
+    }
+    static JsonNode withoutKeyword(JsonNode n,String keyword) {
+        var copy=n.deepCopy();strip(copy,keyword);return copy;
+    }
+    static void strip(JsonNode n,String keyword) {
+        if(n.isObject()){((ObjectNode)n).remove(keyword);for(var v:n)strip(v,keyword);}
+        else if(n.isArray())for(var v:n)strip(v,keyword);
+    }
+    @Test void actualSerializedRequestUsesStrictV2SchemaWithoutUniqueItems()throws Exception {
+        var fixture=AnalysisResponseValidatorTest.fixtures().get(0);var input=AnalysisResponseValidatorTest.input(fixture);
+        response=OpenAiMonthlyRevenueExtractorTest.response(fixture.get("wire").toString());
+        var result=adapter().analyze(input);
+        assertThat(result.metadata().schemaVersion()).isEqualTo("v2");assertThat(result.metadata().instructionVersion()).isEqualTo("v1");
+        assertThat(OpenAiAnalysisAdapter.SCHEMA_VERSION).isEqualTo("v2");
+        var format=requests.getFirst().path("text").path("format");
+        assertThat(format.path("type").asText()).isEqualTo("json_schema");assertThat(format.path("strict").booleanValue()).isTrue();
+        assertThat(format.path("name").asText()).isEqualTo("credit_analysis_v1");
+        var sent=format.path("schema");
+        assertThat(sent).isEqualTo(resource("credit-analysis-schema-v2.json"));
+        assertThat(sent).isNotEqualTo(resource("credit-analysis-schema-v1.json"));
+        assertThat(countKeyword(sent,"uniqueItems")).isZero();
+        assertThat(requests.getFirst().toString()).doesNotContain("uniqueItems");
+        // Bounds, refs and required fields are the real captured ones.
+        assertThat(sent.path("required")).extracting(JsonNode::asText).containsExactly("capacityExceeded","report");
+        var report=sent.path("properties").path("report").path("anyOf").get(0);
+        assertThat(report.path("required")).extracting(JsonNode::asText).containsExactly("verdict","summary","rationale",
+            "positiveFactors","riskFactors","contradictions","missingInformation","stopFactors","limitations");
+        for(String name:REF_PATHS) {
+            var refs=report.path("properties").path(name).path("items").path("properties").path("inputRefs");
+            assertThat(refs.path("minItems").asInt()).isEqualTo(1);assertThat(refs.path("maxItems").asInt()).isEqualTo(13);
+            assertThat(refs.path("items").path("enum")).hasSize(13);assertThat(refs.has("uniqueItems")).isFalse();
+        }
+        assertThat(report.path("properties").path("stopFactors").path("maxItems").asInt()).isEqualTo(2);
+    }
+    @Test void v2DiffersFromHistoricalV1OnlyByFiveUniqueItemsKeywords()throws Exception {
+        var v1=resource("credit-analysis-schema-v1.json");var v2=resource("credit-analysis-schema-v2.json");
+        assertThat(countKeyword(v1,"uniqueItems")).isEqualTo(5);assertThat(countKeyword(v2,"uniqueItems")).isZero();
+        assertThat(withoutKeyword(v1,"uniqueItems")).isEqualTo(v2);
+        // Every uniqueItems in v1 is an inputRefs array.
+        for(String name:REF_PATHS)assertThat(v1.path("properties").path("report").path("anyOf").get(0).path("properties").path(name)
+            .path("items").path("properties").path("inputRefs").path("uniqueItems").booleanValue()).isTrue();
+    }
+    @Test void historicalV1SchemaResourceIsUnchanged()throws Exception {
+        byte[] bytes;try(var s=getClass().getResourceAsStream("/ai/credit-analysis-schema-v1.json")){bytes=s.readAllBytes();}
+        // Normalize checkout line endings only; content must equal the committed TASK-026 base blob.
+        var text=new String(bytes,StandardCharsets.UTF_8).replace("\r\n","\n");
+        var digest=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+        assertThat(digest).isEqualTo(V1_SHA256);
+    }
+    /** SHA-256 of credit-analysis-schema-v1.json (LF) at base b624dfe. */
+    static final String V1_SHA256="7704aa12dc5934ad894d6a517b456bdf6c88908846ea325361cd372d186421da";
+    @Test void duplicateInputRefsStillRejectedAtJavaBoundaryAfterProviderConstraintRemoval()throws Exception {
+        var fixture=AnalysisResponseValidatorTest.fixtures().get(0);var input=AnalysisResponseValidatorTest.input(fixture);
+        var wire=(ObjectNode)AnalysisResponseValidatorTest.JSON.readTree(fixture.get("wire").toString());
+        var report=(ObjectNode)wire.get("report");
+        var factor=AnalysisResponseValidatorTest.JSON.createObjectNode().put("text","Duplicate refs");
+        factor.putArray("inputRefs").add("/loanTerms");
+        report.putArray("positiveFactors").add(factor);
+        response=OpenAiMonthlyRevenueExtractorTest.response(wire.toString());
+        assertThat(adapter().analyze(input).report()).isNotNull(); // control: only the duplicate differs below
+        ((ArrayNode)factor.get("inputRefs")).add("/loanTerms");
+        response=OpenAiMonthlyRevenueExtractorTest.response(wire.toString());
+        assertThatThrownBy(()->adapter().analyze(input)).isInstanceOfSatisfying(ExtractionException.class,e->{
+            assertThat(e.kind()).isEqualTo(ExtractionException.Kind.INVALID_RESPONSE);assertThat(e.metadata().schemaVersion()).isEqualTo("v2");});
+    }
     @Test void invalidDecodedResponseDoesNotRetryOrReturnPartialReport()throws Exception {
         var input=AnalysisResponseValidatorTest.input(AnalysisResponseValidatorTest.fixtures().get(0));
         for(String wire:List.of("{}","{\"capacityExceeded\":true,\"report\":null}"," ".repeat(65537))) {

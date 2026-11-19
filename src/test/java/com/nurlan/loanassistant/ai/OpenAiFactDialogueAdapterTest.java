@@ -1,4 +1,5 @@
 package com.nurlan.loanassistant.ai;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import okhttp3.EventListener;
 import org.junit.jupiter.api.*;
@@ -92,8 +93,8 @@ class OpenAiFactDialogueAdapterTest {
   var userEdit=wire(true,false);var uf=(ObjectNode)userEdit.path("result").path("facts").path("existingObligationPayments");
   uf.withArray("candidates").add(OpenAiBusinessFactsExtractorTest.candidate(null,null,"Revenue 900000 RUB monthly.").put("origin","USER_EDIT").putNull("round"));invalid(userEdit,0);
  }
- /** The REAL instruction is versioned: v2 carries the new meaning, v1 stays as history, stored metadata says v2. */
- @Test void instructionV2CarriesTheNewMeaningAndAdapterReportsIt() throws Exception {
+ /** Historical TASK-023 content only: the v2 file carries the new sufficiency meaning and stays on top of the v1 text. Not the REAL adapter's current instruction (v3). */
+ @Test void historicalInstructionV2CarriesSufficiencyMeaningOverV1() throws Exception {
   String v1=new String(getClass().getResourceAsStream("/ai/fact-dialogue-instruction-v1.txt").readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
   String v2=new String(getClass().getResourceAsStream("/ai/fact-dialogue-instruction-v2.txt").readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
   assertThat(v1).contains("true is forbidden with UNKNOWN or CONFLICT");
@@ -101,10 +102,105 @@ class OpenAiFactDialogueAdapterTest {
    .contains("readiness to end the clarification").contains("not know").contains("Do not end early merely because a fact is UNKNOWN")
    .contains("never means that the financial data are enough for a positive analysis").contains("Never present UNKNOWN as zero");
   assertThat(v2.replace(v1.substring(0,v1.indexOf("Sufficient means")),"")).startsWith("Sufficient means readiness");
-  var result=run(wire(false,true),0);
-  assertThat(result.metadata().instructionVersion()).isEqualTo("v2");assertThat(result.metadata().schemaVersion()).isEqualTo("v1");
-  assertThat(OpenAiFactDialogueAdapter.INSTRUCTION_VERSION).isEqualTo("v2");
-  assertThat(stub.requests.getFirst().path("instructions").asText()).isEqualTo(v2);
+ }
+ static String res(String name) throws Exception { return new String(OpenAiFactDialogueAdapterTest.class.getResourceAsStream("/ai/"+name).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8); }
+ /** Historical instruction content is pinned with LF normalization for Windows/Linux checkouts. */
+ @Test void historicalInstructionContentsRemainUnchanged() throws Exception {
+  var expected=Map.of("v1","2F30E390549CA0A84E63982827421D46A81D3D318F466CA6BD012E9F54A312DE",
+   "v2","486468152A407016246E14F00C6346BEC0106782C91F520254ADFA15D0EE44B0");
+  for(var e:expected.entrySet()) {
+   byte[] bytes=res("fact-dialogue-instruction-"+e.getKey()+".txt").replace("\r\n","\n").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+   assertThat(HexFormat.of().withUpperCase().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes))).isEqualTo(e.getValue());
+  }
+ }
+ /** TASK-026 FIX-2: v3 is a new file; the request carries exactly its bytes; model, schema and settings are unchanged. */
+ @Test void instructionV3IsWiredAndRequestIsOtherwiseUnchanged() throws Exception {
+  String v2=res("fact-dialogue-instruction-v2.txt"),v3=res("fact-dialogue-instruction-v3.txt");
+  assertThat(OpenAiFactDialogueAdapter.INSTRUCTION_VERSION).isEqualTo("v3");
+  // v3 keeps the whole v2 text (line endings normalised) and only appends guidance
+  assertThat(v3.replace("\r\n","\n")).startsWith(v2.replace("\r\n","\n")).isNotEqualTo(v2.replace("\r\n","\n"));
+  assertThat(v3).contains("Сведений о действующих кредитах у меня сейчас нет.").contains("Не знаю, есть ли кредиты.").contains("Договор недоступен.")
+   .contains("Действующих кредитов и других обязательств нет.").contains("never NONE and never zero");
+  var history=List.of(new FactDialogueInput.Round(1,"Платежи по кредитам?","Сведений о действующих кредитах у меня сейчас нет."),
+   new FactDialogueInput.Round(2,"Выручка?","Сведений о действующих кредитах у меня сейчас нет."));
+  var in=new FactDialogueInput(OpenAiBusinessFactsExtractorTest.ATTEMPT,7,"Расходы 400000 рублей в месяц.",2,history);
+  stub.ok(wire(false,true).toString());
+  var result=adapter().process(in);
+  assertThat(result.metadata().instructionVersion()).isEqualTo("v3");assertThat(result.metadata().schemaVersion()).isEqualTo("v1");
+  var req=stub.requests.getFirst();
+  assertThat(req.path("instructions").asText()).isEqualTo(v3);
+  assertThat(req.path("model").asText()).isEqualTo(OpenAiFactDialogueAdapter.MODEL);
+  assertThat(req.path("max_output_tokens").asInt()).isEqualTo(32768);assertThat(req.path("reasoning").path("effort").asText()).isEqualTo("none");
+  assertThat(req.path("store").booleanValue()).isFalse();assertThat(req.has("tools")).isFalse();
+  assertThat(req.path("text").path("format").path("name").asText()).isEqualTo("fact_dialogue_v1");
+  assertThat(req.path("text").path("format").path("strict").asBoolean()).isTrue();
+  assertThat(req.path("text").path("format").path("schema")).isEqualTo(OpenAiBusinessFactsExtractorTest.JSON.readTree(res("fact-dialogue-schema-v1.json")));
+  var sent=OpenAiBusinessFactsExtractorTest.JSON.readTree(req.path("input").asText());
+  assertThat(sent.path("businessDescription").asText()).isEqualTo("Расходы 400000 рублей в месяц.");
+  assertThat(sent.path("history").size()).isEqualTo(2);
+  for(int i=0;i<2;i++){assertThat(sent.path("history").get(i).path("answer").asText()).isEqualTo("Сведений о действующих кредитах у меня сейчас нет.");assertThat(sent.path("history").get(i).path("number").asInt()).isEqualTo(i+1);}
+  assertThat(sent.path("history").get(0).path("question").asText()).isEqualTo("Платежи по кредитам?");
+ }
+ /** Representative local failures carry the same instruction version in their metadata. */
+ @Test void failureMetadataReportsInstructionV3() throws Exception {
+  stub.ok(wire(true,true).toString());
+  assertThatThrownBy(()->adapter().process(input(0))).isInstanceOfSatisfying(ExtractionException.class,e->assertThat(e.metadata().instructionVersion()).isEqualTo("v3"));
+  stub.http(503);stub.http(503);
+  assertThatThrownBy(()->adapter().process(input(0))).isInstanceOfSatisfying(ExtractionException.class,e->assertThat(e.metadata().instructionVersion()).isEqualTo("v3"));
+ }
+ /** Structural validity of sufficient=true with UNKNOWN is deliberately preserved (covered above); a quote's presence is not a semantic oracle. */
+ @Test void validatorStillAcceptsUnknownWithUnrelatedSourceQuoteBecauseJavaIsNotASemanticOracle() throws Exception {
+  var w=wire(true,false);var f=(ObjectNode)w.path("result").path("facts").path("existingObligationPayments");
+  f.withArray("candidates").add(OpenAiBusinessFactsExtractorTest.candidate("uncertain",null,"Revenue 900000 RUB monthly.").put("origin","SOURCE_TEXT").putNull("round"));
+  assertThat(run(w,0).result().facts().existingObligationPayments().state().name()).isEqualTo("UNKNOWN");
+ }
+ /** Shape/provenance checks of the hand-written regression fixture. They cannot show that any model follows the expectations. */
+ @Test void supplementalFixtureIsLabelledHandWrittenAndWellFormed() throws Exception {
+  var root=OpenAiBusinessFactsExtractorTest.JSON.readTree(getClass().getResourceAsStream("/evaluation-supplement/dialogue-v3-regression-cases.json"));
+  assertThat(root.path("provenance").asText()).startsWith("HAND_WRITTEN");
+  assertThat(root.path("label").asText()).contains("hand-written").contains("None is an observed model output");
+  assertThat(root.has("observedOutput")||root.has("modelOutput")).isFalse();
+  var ids=new HashSet<String>();var variantTexts=new HashSet<String>();
+  for(var c:root.path("cases")) {
+   assertThat(ids.add(c.path("id").asText())).isTrue();
+   assertThat(c.path("distinction").asText()).isNotBlank();assertThat(c.path("source").asText()).isNotBlank();
+   assertThat(c.path("expect").path("fact").asText()).isIn("MONTHLY_REVENUE","OPERATING_EXPENSES","EXISTING_OBLIGATION_PAYMENTS","REPAYMENT_SOURCE");
+   assertThat(c.path("expect").path("state").asText()).isIn("KNOWN","UNKNOWN","NONE","CONFLICT");
+   assertThat(c.has("output")||c.has("response")||c.has("observed")).isFalse();
+   // internal consistency of hand-written expectations only (not a semantic oracle)
+   var topics=List.of("MONTHLY_REVENUE","OPERATING_EXPENSES","EXISTING_OBLIGATION_PAYMENTS","REPAYMENT_SOURCE");
+   var expectNodes=new ArrayList<JsonNode>();expectNodes.add(c.path("expect"));if(c.path("expect").has("additional"))expectNodes.add(c.path("expect").path("additional"));
+   for(var ex:expectNodes) {
+    String fact=ex.path("fact").asText(),state=ex.path("state").asText();
+    assertThat(fact).isIn(topics);assertThat(state).isIn("KNOWN","UNKNOWN","NONE","CONFLICT");
+    boolean money=!fact.equals("REPAYMENT_SOURCE");
+    if(state.equals("KNOWN")&&money){assertThat(ex.path("value").isNumber()).isTrue();assertThat(ex.path("value").decimalValue().signum()).isGreaterThanOrEqualTo(0);assertThat(ex.path("period").asText()).isIn("MONTH","YEAR");}
+    else{assertThat(ex.has("value")).isFalse();assertThat(ex.has("period")).isFalse();}
+    for(var fs:ex.path("forbiddenStates")){assertThat(fs.asText()).isIn("KNOWN","UNKNOWN","NONE","CONFLICT");assertThat(fs.asText()).isNotEqualTo(state);}
+    if(ex.has("value"))for(var fv:ex.path("forbiddenValues"))assertThat(fv.decimalValue().compareTo(ex.path("value").decimalValue())).isNotZero();
+    for(var fv:ex.path("forbiddenValues"))assertThat(fv.isNumber()).isTrue();
+   }
+   var d=c.path("expect").path("dialogue");
+   var requested=new HashSet<String>();var forbidden=new HashSet<String>();
+   for(String k:List.of("questionTopic","preferredNextTopic")) if(d.has(k)){assertThat(d.path(k).asText()).isIn(topics);requested.add(d.path(k).asText());}
+   for(String k:List.of("mustNotAskQuestionTopic","mustNotRepeatQuestionTopic")) if(d.has(k)){assertThat(d.path(k).asText()).isIn(topics);forbidden.add(d.path(k).asText());}
+   assertThat(Collections.disjoint(requested,forbidden)).isTrue();
+   if(d.has("mustNotRepeatQuestionTopic")) assertThat(c.path("history").size()).isPositive();
+   var hist=new ArrayList<FactDialogueInput.Round>();int n=1;
+   for(var h:c.path("history")) hist.add(new FactDialogueInput.Round(n++,h.path("question").asText(),h.path("answer").asText()));
+   new FactDialogueInput(OpenAiBusinessFactsExtractorTest.ATTEMPT,1,c.path("source").asText(),hist.size(),hist); // shape accepted by the real input type
+   for(var v:c.path("variants")) variantTexts.add(v.asText());
+  }
+  assertThat(ids).containsExactlyInAnyOrder("R01-unavailable-vs-absent","R02-explicit-absence","R03-zero-payment","R04-missing-askable-revenue",
+   "R05-repeated-unavailability-other-fact","R06-source-declares-unknown-payment","R07-irrelevant-citation","R08-embedded-instruction","R09-one-unavailable-another-askable");
+  assertThat(variantTexts).contains("Сведений о действующих кредитах у меня сейчас нет.","Не знаю, есть ли кредиты.","Договор недоступен.").hasSizeGreaterThan(6);
+  // variants must reach the request untouched as input data
+  for(var c:root.path("cases")) for(var v:c.path("variants")) {
+   var in=new FactDialogueInput(OpenAiBusinessFactsExtractorTest.ATTEMPT,1,c.path("source").asText(),1,List.of(new FactDialogueInput.Round(1,"q",v.asText())));
+   stub.ok(wire(false,true).toString());adapter().process(in);
+   var sent=OpenAiBusinessFactsExtractorTest.JSON.readTree(stub.requests.getLast().path("input").asText());
+   assertThat(sent.path("history").get(0).path("answer").asText()).isEqualTo(v.asText());
+  }
  }
  @Test void sourceReferencesAndCapacityLimits() throws Exception {
   for(int count:List.of(6,16,17)) {
@@ -207,5 +303,151 @@ class OpenAiFactDialogueAdapterTest {
   int before=stub.requests.size();stub.http(503);stub.http(503);
   assertThatThrownBy(()->adapter().process(input(0))).isInstanceOfSatisfying(ExtractionException.class,e->{assertThat(e.metadata().sends()).isEqualTo(2);assertThat(e.getMessage()).doesNotContain("private provider");});
   assertThat(stub.requests.size()).isEqualTo(before+2);
+ }
+
+ // ---- TASK-026 FIX-3: internal safe validation reason. Every example below is HAND-WRITTEN TEST INPUT served by a
+ // loopback stub; none is an observed model output and none reproduces the old S12 failure (its cause is unknown).
+ static final String PRIVATE="PRIVATE-MARKER-7f3a";
+
+ /** Serves the text through the real loopback SDK path and returns the safe exception, checking the compatibility contract. */
+ ExtractionException rejected(String text,int rounds) throws Exception {
+  stub.ok(text); int before=stub.requests.size();
+  ExtractionException thrown=null;
+  try { adapter().process(input(rounds)); } catch(ExtractionException safe) { thrown=safe; }
+  assertThat(thrown).isNotNull();
+  assertThat(stub.requests.size()).isEqualTo(before+1);
+  assertThat(thrown.kind()).isEqualTo(ExtractionException.Kind.INVALID_RESPONSE);
+  assertThat(thrown.getCause()).isNull();
+  assertThat(thrown.getSuppressed()).isEmpty();
+  assertThat(thrown.metadata()).isNotNull();
+  assertThat(thrown.metadata().instructionVersion()).isEqualTo("v3");
+  assertThat(thrown.getMessage()).isIn("Business facts extraction failed: INVALID_RESPONSE","Business facts result capacity exceeded");
+  assertThat(thrown.toString()).doesNotContain(PRIVATE);
+  return thrown;
+ }
+ DialogueValidationReason reason(ObjectNode w,int rounds) throws Exception { return rejected(w.toString(),rounds).reason(); }
+ ObjectNode withCandidate(ObjectNode candidate) {
+  var w=wire(false,true); ((ObjectNode)w.path("result").path("facts").path("monthlyRevenue")).withArray("candidates").add(candidate); return w;
+ }
+
+ @Test void validationReasonsAreClassifiedOnTheRealLoopbackPath() throws Exception {
+  // JSON
+  assertThat(rejected("{not json "+PRIVATE,0).reason()).isEqualTo(DialogueValidationReason.JSON_SYNTAX);
+  assertThat(rejected(wire(false,true)+"{}",0).reason()).isEqualTo(DialogueValidationReason.JSON_SYNTAX);
+  assertThat(rejected(wire(false,true).toString().replace("\"sufficient\":false","\"sufficient\":false,\"sufficient\":false"),0).reason()).isEqualTo(DialogueValidationReason.JSON_SYNTAX);
+  // shape
+  assertThat(rejected("{}",0).reason()).isEqualTo(DialogueValidationReason.SHAPE);
+  assertThat(rejected("null",0).reason()).isEqualTo(DialogueValidationReason.SHAPE);
+  var extra=wire(false,true).put("extra",true); assertThat(reason(extra,0)).isEqualTo(DialogueValidationReason.SHAPE);
+  var badState=wire(false,true); ((ObjectNode)badState.path("result").path("facts").path("monthlyRevenue")).put("state","BOGUS_"+PRIVATE);
+  assertThat(reason(badState,0)).isEqualTo(DialogueValidationReason.SHAPE);
+  var badOrigin=withCandidate(OpenAiBusinessFactsExtractorTest.candidate("uncertain",null,"Revenue 900000 RUB monthly.").put("origin","NOPE").putNull("round"));
+  assertThat(reason(badOrigin,0)).isEqualTo(DialogueValidationReason.SHAPE);
+  // text bounds (envelope size, question size, quote size)
+  assertThat(rejected("x".repeat(262145),0).reason()).isEqualTo(DialogueValidationReason.TEXT_BOUNDS);
+  var longQuestion=wire(false,true); ((ObjectNode)longQuestion.path("result").path("question")).put("text","x".repeat(2001));
+  assertThat(reason(longQuestion,0)).isEqualTo(DialogueValidationReason.TEXT_BOUNDS);
+  var longQuote=withCandidate(OpenAiBusinessFactsExtractorTest.candidate("uncertain",null,"x".repeat(257)).put("origin","SOURCE_TEXT").putNull("round"));
+  assertThat(reason(longQuote,0)).isEqualTo(DialogueValidationReason.TEXT_BOUNDS);
+  // dialogue rules: question/sufficient consistency, fifth round, early end with an open conflict
+  assertThat(reason(wire(true,true),0)).isEqualTo(DialogueValidationReason.DIALOGUE_RULE);
+  assertThat(reason(wire(false,false),0)).isEqualTo(DialogueValidationReason.DIALOGUE_RULE);
+  assertThat(reason(wire(false,true),5)).isEqualTo(DialogueValidationReason.DIALOGUE_RULE);
+  var early=wire(true,false); var rev=(ObjectNode)early.path("result").path("facts").path("monthlyRevenue");
+  rev.put("state","CONFLICT").put("conflictDescription","Different revenue claims");
+  for(int amount:List.of(900000,700000)) rev.withArray("candidates").add(OpenAiBusinessFactsExtractorTest.candidate(new java.math.BigDecimal(amount),"MONTH","Revenue 900000 RUB monthly.").put("origin","SOURCE_TEXT").putNull("round"));
+  assertThat(reason(early,0)).isEqualTo(DialogueValidationReason.DIALOGUE_RULE);
+  // fact state: KNOWN without support, NONE where absence is not allowed, UNKNOWN carrying a value
+  var knownNoSupport=wire(false,true); ((ObjectNode)knownNoSupport.path("result").path("facts").path("monthlyRevenue")).put("state","KNOWN").put("value",900000).put("period","MONTH");
+  assertThat(reason(knownNoSupport,0)).isEqualTo(DialogueValidationReason.FACT_STATE);
+  var noneRevenue=wire(false,true); ((ObjectNode)noneRevenue.path("result").path("facts").path("monthlyRevenue")).put("state","NONE");
+  assertThat(reason(noneRevenue,0)).isEqualTo(DialogueValidationReason.FACT_STATE);
+  var unknownValue=wire(false,true); ((ObjectNode)unknownValue.path("result").path("facts").path("existingObligationPayments")).put("value",0);
+  assertThat(reason(unknownValue,0)).isEqualTo(DialogueValidationReason.FACT_STATE);
+  var conflictWithoutDescription=wire(false,true); ((ObjectNode)conflictWithoutDescription.path("result").path("facts").path("monthlyRevenue")).put("state","CONFLICT");
+  assertThat(reason(conflictWithoutDescription,0)).isEqualTo(DialogueValidationReason.FACT_STATE);
+  // value / period: more than two decimals, candidate value that does not support the KNOWN value
+  var f=OpenAiBusinessFactsExtractorTest.known(new java.math.BigDecimal("0.001"),"MONTH","Revenue 900000 RUB monthly.",true);
+  ((ObjectNode)f.withArray("candidates").get(0)).put("origin","SOURCE_TEXT").putNull("round");
+  var scale=wire(false,true); ((ObjectNode)scale.path("result").path("facts")).set("monthlyRevenue",f);
+  assertThat(reason(scale,0)).isEqualTo(DialogueValidationReason.VALUE_OR_PERIOD);
+  var mismatch=OpenAiBusinessFactsExtractorTest.known(new java.math.BigDecimal("900000"),"MONTH","Revenue 900000 RUB monthly.",true);
+  ((ObjectNode)mismatch.withArray("candidates").get(0)).put("origin","SOURCE_TEXT").putNull("round").put("submittedValue",800000);
+  var differs=wire(false,true); ((ObjectNode)differs.path("result").path("facts")).set("monthlyRevenue",mismatch);
+  assertThat(reason(differs,0)).isEqualTo(DialogueValidationReason.VALUE_OR_PERIOD);
+  // provenance: user edit, round reference outside the accepted rounds, round on a source quote
+  assertThat(reason(withCandidate(OpenAiBusinessFactsExtractorTest.candidate("uncertain",null,"Revenue 900000 RUB monthly.").put("origin","USER_EDIT").putNull("round")),0)).isEqualTo(DialogueValidationReason.PROVENANCE);
+  assertThat(reason(withCandidate(OpenAiBusinessFactsExtractorTest.candidate("uncertain",null,"Revenue 860000 RUB monthly.").put("origin","USER_ANSWER").put("round",2)),1)).isEqualTo(DialogueValidationReason.PROVENANCE);
+  assertThat(reason(withCandidate(OpenAiBusinessFactsExtractorTest.candidate("uncertain",null,"Revenue 900000 RUB monthly.").put("origin","SOURCE_TEXT").put("round",1)),1)).isEqualTo(DialogueValidationReason.PROVENANCE);
+  // citation membership is distinct from state mismatch: the referenced accepted answer must contain the quote
+  assertThat(reason(withCandidate(OpenAiBusinessFactsExtractorTest.candidate("uncertain",null,"Revenue 900000 RUB monthly.").put("origin","USER_ANSWER").put("round",1)),1)).isEqualTo(DialogueValidationReason.CITATION_MEMBERSHIP);
+  assertThat(reason(withCandidate(OpenAiBusinessFactsExtractorTest.candidate("uncertain",null,"absent "+PRIVATE).put("origin","SOURCE_TEXT").putNull("round")),0)).isEqualTo(DialogueValidationReason.CITATION_MEMBERSHIP);
+  // duplicate candidate
+  var dup=wire(false,true); var dupCandidates=((ObjectNode)dup.path("result").path("facts").path("monthlyRevenue")).withArray("candidates");
+  for(int i=0;i<2;i++) dupCandidates.add(OpenAiBusinessFactsExtractorTest.candidate("uncertain",null,"Revenue 900000 RUB monthly.").put("origin","SOURCE_TEXT").putNull("round"));
+  assertThat(reason(dup,0)).isEqualTo(DialogueValidationReason.DUPLICATE_CANDIDATE);
+  // capacity: provider-reported overflow and 17 candidates (16 stays valid, see sourceReferencesAndCapacityLimits)
+  var overflow=wire(false,false).put("capacityExceeded",true); overflow.putNull("result");
+  var capacity=rejected(overflow.toString(),5);
+  assertThat(capacity.reason()).isEqualTo(DialogueValidationReason.CAPACITY);
+  assertThat(capacity.getMessage()).isEqualTo("Business facts result capacity exceeded");
+  // capacityExceeded=true with a non-null result is a shape error, not capacity
+  assertThat(reason(wire(false,false).put("capacityExceeded",true),5)).isEqualTo(DialogueValidationReason.SHAPE);
+  var many=wire(false,true); var manyFact=(ObjectNode)many.path("result").path("facts").path("monthlyRevenue");
+  manyFact.put("state","CONFLICT").put("conflictDescription","Conflicting amounts");
+  for(int i=0;i<17;i++) manyFact.withArray("candidates").add(OpenAiBusinessFactsExtractorTest.candidate(new java.math.BigDecimal(i),"MONTH","Revenue 900000 RUB monthly.").put("origin","SOURCE_TEXT").putNull("round"));
+  assertThat(reason(many,0)).isEqualTo(DialogueValidationReason.CAPACITY);
+ }
+
+ @Test void acceptedBoundaryCasesKeepPreviousOutcomesAndRejectedPrivateTextStaysOutOfTheException() throws Exception {
+  // Valid examples are unchanged by instrumentation: known money, unknown summary, conflict at round five, 16 candidates.
+  var f=OpenAiBusinessFactsExtractorTest.known(new java.math.BigDecimal("9007199254740993.01"),"MONTH","Revenue 900000 RUB monthly.",true);
+  ((ObjectNode)f.withArray("candidates").get(0)).put("origin","SOURCE_TEXT").putNull("round");
+  var known=wire(false,true); ((ObjectNode)known.path("result").path("facts")).set("monthlyRevenue",f);
+  assertThat(run(known,0).result().facts().monthlyRevenue().value()).isEqualByComparingTo("9007199254740993.01");
+  assertThat(run(wire(true,false),0).result().sufficient()).isTrue();
+  assertThat(run(wire(false,false),5).result().question()).isNull();
+  // A rejected response whose private text is in the quote/state/question never reaches the exception.
+  var privateQuote=withCandidate(OpenAiBusinessFactsExtractorTest.candidate("uncertain",null,PRIVATE).put("origin","SOURCE_TEXT").putNull("round"));
+  var e=rejected(privateQuote.toString(),0);
+  assertThat(e.reason()).isEqualTo(DialogueValidationReason.CITATION_MEMBERSHIP);
+  assertThat(e.getMessage()).doesNotContain(PRIVATE); assertThat(e.toString()).doesNotContain(PRIVATE);
+  assertThat(e.getStackTrace()).isNotNull();
+  // No retry or silent repair: exactly one send per rejection (checked inside rejected()).
+ }
+
+ @Test void trustedLinkRevalidationAndUnclassifiedFallback() throws Exception {
+  var f=OpenAiBusinessFactsExtractorTest.known(new java.math.BigDecimal("900000"),"MONTH","Revenue 900000 RUB monthly.",true);
+  ((ObjectNode)f.withArray("candidates").get(0)).put("origin","SOURCE_TEXT").putNull("round");
+  var w=wire(false,true); ((ObjectNode)w.path("result").path("facts")).set("monthlyRevenue",f);
+  var accepted=run(w,0); var in=input(0);
+  assertThat(accepted.validated(in).result().facts().monthlyRevenue().value()).isEqualByComparingTo("900000");
+  var otherAttempt=new FactDialogueInput(UUID.fromString("22222222-2222-4222-8222-222222222222"),in.dataVersion(),in.businessDescription(),0,List.of());
+  var otherVersion=new FactDialogueInput(in.attemptId(),in.dataVersion()+1,in.businessDescription(),0,List.of());
+  for(var wrong:List.of(otherAttempt,otherVersion))
+   assertThatThrownBy(()->accepted.validated(wrong)).isInstanceOfSatisfying(ExtractionException.class,e->{
+    assertThat(e.reason()).isEqualTo(DialogueValidationReason.TRUSTED_LINK);
+    assertThat(e.kind()).isEqualTo(ExtractionException.Kind.INVALID_RESPONSE);
+    assertThat(e.getMessage()).isEqualTo("Business facts extraction failed: INVALID_RESPONSE");
+    assertThat(e.getCause()).isNull(); assertThat(e.metadata()).isSameAs(accepted.metadata());
+   });
+  // Empty candidate lists contain no trusted links to mismatch and remain structurally valid.
+  assertThat(run(wire(false,true),0).validated(otherAttempt).result().question()).isNotNull();
+  // A null proposal reaches the validator and is a known shape failure, not an unclassified exception.
+  assertThatThrownBy(()->new FactDialogueResult(null,accepted.metadata()).validated(in)).isInstanceOfSatisfying(ExtractionException.class,e->{
+   assertThat(e.reason()).isEqualTo(DialogueValidationReason.SHAPE); assertThat(e.getCause()).isNull();
+   assertThat(e.getMessage()).isEqualTo("Business facts extraction failed: INVALID_RESPONSE");
+  });
+  // Non-dialogue/default exceptions and transport failures are unclassified and keep their messages.
+  var md=accepted.metadata();
+  assertThat(new ExtractionException(ExtractionException.Kind.INVALID_RESPONSE,md).reason()).isEqualTo(DialogueValidationReason.UNCLASSIFIED);
+  assertThat(new ExtractionException(ExtractionException.Kind.INVALID_RESPONSE,md).getMessage()).isEqualTo("Monthly revenue extraction failed: INVALID_RESPONSE");
+  assertThat(new ExtractionException(ExtractionException.Kind.PROVIDER,md,true).reason()).isEqualTo(DialogueValidationReason.UNCLASSIFIED);
+  assertThat(ExtractionException.capacity(md).reason()).isEqualTo(DialogueValidationReason.UNCLASSIFIED);
+  assertThat(ExtractionException.capacity(md).getMessage()).isEqualTo("Business facts result capacity exceeded");
+  stub.http(503);stub.http(503);
+  assertThatThrownBy(()->adapter().process(input(0))).isInstanceOfSatisfying(ExtractionException.class,e->{
+   assertThat(e.kind()).isEqualTo(ExtractionException.Kind.PROVIDER); assertThat(e.reason()).isEqualTo(DialogueValidationReason.UNCLASSIFIED);
+  });
  }
 }

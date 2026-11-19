@@ -1,0 +1,288 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "capacityExceeded": {
+      "type": "boolean"
+    },
+    "report": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "enum": [
+                "RECOMMEND_FOR_REVIEW",
+                "NOT_RECOMMENDED",
+                "INSUFFICIENT_INFORMATION"
+              ]
+            },
+            "summary": {
+              "minLength": 1,
+              "type": "string",
+              "maxLength": 1500
+            },
+            "rationale": {
+              "minLength": 1,
+              "type": "string",
+              "maxLength": 2000
+            },
+            "positiveFactors": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "inputRefs": {
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "/application/businessName",
+                        "/application/industry",
+                        "/application/businessAgeMonths",
+                        "/application/requestedAmount",
+                        "/application/termMonths",
+                        "/application/loanPurpose",
+                        "/application/businessDescription",
+                        "/confirmation/facts/monthlyRevenue",
+                        "/confirmation/facts/operatingExpenses",
+                        "/confirmation/facts/existingObligationPayments",
+                        "/confirmation/facts/repaymentSource",
+                        "/loanTerms",
+                        "/repaymentPlan"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 13,
+                    "type": "array"
+                  },
+                  "text": {
+                    "minLength": 1,
+                    "type": "string",
+                    "maxLength": 768
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "text",
+                  "inputRefs"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 8,
+              "type": "array"
+            },
+            "riskFactors": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "inputRefs": {
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "/application/businessName",
+                        "/application/industry",
+                        "/application/businessAgeMonths",
+                        "/application/requestedAmount",
+                        "/application/termMonths",
+                        "/application/loanPurpose",
+                        "/application/businessDescription",
+                        "/confirmation/facts/monthlyRevenue",
+                        "/confirmation/facts/operatingExpenses",
+                        "/confirmation/facts/existingObligationPayments",
+                        "/confirmation/facts/repaymentSource",
+                        "/loanTerms",
+                        "/repaymentPlan"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 13,
+                    "type": "array"
+                  },
+                  "text": {
+                    "minLength": 1,
+                    "type": "string",
+                    "maxLength": 768
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "text",
+                  "inputRefs"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 8,
+              "type": "array"
+            },
+            "contradictions": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "inputRefs": {
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "/application/businessName",
+                        "/application/industry",
+                        "/application/businessAgeMonths",
+                        "/application/requestedAmount",
+                        "/application/termMonths",
+                        "/application/loanPurpose",
+                        "/application/businessDescription",
+                        "/confirmation/facts/monthlyRevenue",
+                        "/confirmation/facts/operatingExpenses",
+                        "/confirmation/facts/existingObligationPayments",
+                        "/confirmation/facts/repaymentSource",
+                        "/loanTerms",
+                        "/repaymentPlan"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 13,
+                    "type": "array"
+                  },
+                  "text": {
+                    "minLength": 1,
+                    "type": "string",
+                    "maxLength": 768
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "text",
+                  "inputRefs"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 8,
+              "type": "array"
+            },
+            "missingInformation": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "inputRefs": {
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "/application/businessName",
+                        "/application/industry",
+                        "/application/businessAgeMonths",
+                        "/application/requestedAmount",
+                        "/application/termMonths",
+                        "/application/loanPurpose",
+                        "/application/businessDescription",
+                        "/confirmation/facts/monthlyRevenue",
+                        "/confirmation/facts/operatingExpenses",
+                        "/confirmation/facts/existingObligationPayments",
+                        "/confirmation/facts/repaymentSource",
+                        "/loanTerms",
+                        "/repaymentPlan"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 13,
+                    "type": "array"
+                  },
+                  "text": {
+                    "minLength": 1,
+                    "type": "string",
+                    "maxLength": 768
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "text",
+                  "inputRefs"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 8,
+              "type": "array"
+            },
+            "stopFactors": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "minLength": 1,
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "PERSONAL_CONSUMER_PURPOSE",
+                      "EXTREME_DISPROPORTIONALITY"
+                    ]
+                  },
+                  "inputRefs": {
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "/application/businessName",
+                        "/application/industry",
+                        "/application/businessAgeMonths",
+                        "/application/requestedAmount",
+                        "/application/termMonths",
+                        "/application/loanPurpose",
+                        "/application/businessDescription",
+                        "/confirmation/facts/monthlyRevenue",
+                        "/confirmation/facts/operatingExpenses",
+                        "/confirmation/facts/existingObligationPayments",
+                        "/confirmation/facts/repaymentSource",
+                        "/loanTerms",
+                        "/repaymentPlan"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 13,
+                    "type": "array"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "kind",
+                  "text",
+                  "inputRefs"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 2,
+              "type": "array"
+            },
+            "limitations": {
+              "items": {
+                "minLength": 1,
+                "type": "string",
+                "maxLength": 512
+              },
+              "minItems": 1,
+              "maxItems": 5,
+              "type": "array"
+            }
+          },
+          "type": "object",
+          "required": [
+            "verdict",
+            "summary",
+            "rationale",
+            "positiveFactors",
+            "riskFactors",
+            "contradictions",
+            "missingInformation",
+            "stopFactors",
+            "limitations"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "type": "object",
+  "required": [
+    "capacityExceeded",
+    "report"
+  ]
+}

@@ -1,5 +1,69 @@
 # Monthly revenue extraction integration (TASK-007)
 
+## TASK-026 FIX-3 — safe dialogue validation diagnostics
+
+The event describes validator rejection before operation finalization, not a
+terminal-status verdict. Expiry/state recovery in `finish()` may persist
+PROCESSING_INTERRUPTED instead; correlate the operation UUID with saved status.
+No one-to-one event-to-persisted-error guarantee is claimed.
+
+`ExtractionException` carries an internal `DialogueValidationReason` (closed enum:
+JSON_SYNTAX, SHAPE, DIALOGUE_RULE, FACT_STATE, VALUE_OR_PERIOD, PROVENANCE,
+CITATION_MEMBERSHIP, DUPLICATE_CANDIDATE, TEXT_BOUNDS, CAPACITY, TRUSTED_LINK,
+UNCLASSIFIED). Constructors, messages, kind, metadata and the absent cause are
+unchanged. `FactDialogueResponseValidator` and the trusted-link recheck in
+`FactDialogueResult.validated` set the reason; no acceptance rule, bound or numeric
+rule changed. For a NEW dialogue INVALID_RESPONSE `FactAdvanceService` logs one fixed
+event `fact_dialogue_invalid_response operation=<server UUID> reason=<enum>` through
+its ordinary logger. It never contains input, quotes, answers, model output,
+exception text, cause or metadata. Replays do not re-validate or log again. The reason
+is not in the public API, not persisted and not billing-relevant.
+
+Coverage limit: transport/SDK/other-adapter INVALID_RESPONSE, an unexpected validator
+exception and any uninstrumented path report UNCLASSIFIED. The old S12 failure
+(operation a1f6368b-…) was not recorded and its cause remains unknown. Offline tests
+use hand-written inputs, not observed model output; they were NOT RUN by the executor.
+
+## TASK-026 FIX-2 — fact-dialogue instruction v3
+
+New REAL fact-dialogue operations use `fact-dialogue-instruction-v3.txt` and record
+instructionVersion `v3` at reservation and on terminal outcomes (both come from
+`OpenAiFactDialogueAdapter.INSTRUCTION_VERSION`; no service code changed). Files v1
+and v2 are untouched; v3 is the v2 text plus appended guidance (absent vs unavailable
+obligations, per-fact history inspection without repeating a question the person
+cannot answer, citation relevance, embedded instructions). Historical operations and
+DEMO keep their metadata. Schema v1, model, settings, retries, rates, reservations,
+five-round limit, analysis (instruction v1/schema v2) and other adapters are unchanged.
+Java adds no keyword heuristics and does not rewrite NONE/UNKNOWN.
+
+Limitations: this is a prompt mitigation and a hypothesis to test. No real pilot rerun
+was done. Offline tests check the serialized loopback request and metadata, and a
+hand-written fixture (`src/test/resources/evaluation-supplement/`) is shape-validated
+only; none of it shows that the model follows the instruction. Remote semantic
+effectiveness is unverified. S04 discrepancy with corpus-v1:
+[S04 addendum](../evaluation/S04-addendum-FIX-2.md).
+
+## TASK-026 FIX-1 — analysis provider schema v2
+
+New REAL credit-analysis operations use `credit-analysis-schema-v2.json` and
+record schemaVersion `v2` from reservation through finalization. Instruction
+version stays `v1`; the pinned model, response shape, rates and business rules
+are unchanged. Historical schema v1 is retained byte-for-byte. DEMO and other
+adapters keep their existing schema versions.
+
+The v2 provider schema removes only five `uniqueItems` constraints on `inputRefs`.
+Java `AnalysisResponseValidator` still rejects duplicate refs. OpenAI Structured
+Outputs supports a JSON Schema subset; its documented array constraints are
+`minItems` and `maxItems`:
+https://developers.openai.com/api/docs/guides/structured-outputs .
+
+S01's original REAL analysis failed with a safe PROVIDER code and UNKNOWN cost;
+the specific remote error/status was not retained. Schema incompatibility is a
+strong hypothesis, not a proven reconstruction of that response. Offline captured-
+request checks establish the intended request structure only; they do not prove
+remote acceptance or semantic quality. No paid retry is part of this correction,
+and the original failed operation and reserve must remain unchanged.
+
 The future multi-fact and clarification operation contract is in
 [business facts and dialogue](../api/business-facts-dialog.md). It preserves
 the existing monthly revenue operation and its saved results.
@@ -472,12 +536,18 @@ the person for review (TASK-023); it is not a financial-sufficiency claim. True 
 allowed with UNKNOWN facts but never with CONFLICT. Before round five it requires
 null question; false requires a question. At five question is always null and
 insufficiency remains a successful incomplete-information proposal, not a verdict.
-The REAL instruction is `fact-dialogue-instruction-v2.txt` (metadata instructionVersion
-v2; schema stays v1). It asks for a useful clarification first and allows ending only
+**Current state (TASK-026 FIX-2): new REAL operations use
+`fact-dialogue-instruction-v3.txt`, record instructionVersion `v3` with schema `v1`;
+new DEMO operations keep `v1`; historical v1/v2 rows keep their recorded versions.**
+The following TASK-023 paragraph is history and is superseded for new REAL operations:
+
+(TASK-023, historical) The REAL instruction was `fact-dialogue-instruction-v2.txt`
+(metadata instructionVersion v2; schema stays v1). It asks for a useful clarification first and allows ending only
 when the person says the information is unknown and repeating the question would add
 nothing; it is not a rule that any unknown fact ends the dialogue. The v1 file is kept
-as history; stored operations keep their recorded version. New REAL operations record
-`v2`; new DEMO operations (no model is called) keep `v1`.
+as history; stored operations keep their recorded version. At TASK-023 new REAL
+operations recorded `v2` (now `v3`, see above); new DEMO operations (no model is
+called) keep `v1`.
 
 Separate limits: 16 candidates/fact (64 total), quote/string values 256 UTF-16,
 conflict descriptions 512, question.text 2000, output JSON 262144 UTF-16,
