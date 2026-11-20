@@ -1,8 +1,10 @@
 # TASK-027 — Backend-controlled clarification topics
 
 Status: implementation and mandatory local verification complete. Architect
-acceptance is recorded and a local commit is present; owner acceptance,
-publication and CI remain pending. Final independent review of the code reported
+acceptance is recorded. The owner authorized publication on 2026-11-20. Commits
+`db3e9ab`, `008c4c6` and `e73f8bd` are on local branch
+`codex/task-027-backend-controlled-clarification-topics`; branch/main publication
+and CI remain pending. Final independent review of the code reported
 no actionable defects or missed criteria (patch SHA256
 `3CA06A3B7101DC841441F6EBF81C1D4DF9D413CB8ACB5D1AA562952954849AA4`). The reviewer
 did not rerun the recorded verification commands. Owner approved one question
@@ -176,7 +178,9 @@ Codex then completed local inspection and repaired the issues recorded below.
   reported no actionable defect or missed criterion. Codex also checked all source
   references for obsolete fixture constants and searched validator tooling for
   hard-coded response counts; none were found. Mandatory clean verification is
-  complete. Architect acceptance is recorded and the TASK-027 local commit is
-  present; owner acceptance, publication and CI remain pending. Review of commit
+  complete. Architect acceptance is recorded; the owner authorized publication.
+  Commits `db3e9ab`, `008c4c6` and `e73f8bd` are on local task branch
+  `codex/task-027-backend-controlled-clarification-topics`; branch/main publication
+  and CI remain pending. Review of commit
   `db3e9ab` found no code defect and one low status-record contradiction, corrected
   in the follow-up.

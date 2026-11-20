@@ -68,17 +68,19 @@ This section is current. Earlier milestone sections are historical records.
   checks; those were run locally as recorded above.
   Codex independently searched the full source tree for obsolete fixture constants
   and the validator for hard-coded response counts; none were found. The architect
-  accepts the local TASK-027 implementation against the approved criteria. Owner
-  acceptance remains pending; a local TASK-027 commit is present. Publication and
-  TASK-027 CI remain pending. The Codex sandbox
+  accepts the local TASK-027 implementation against the approved criteria. The
+  owner authorized publication on 2026-11-20. Commits `db3e9ab`, `008c4c6` and
+  `e73f8bd` are on local task branch
+  `codex/task-027-backend-controlled-clarification-topics`; branch/main publication
+  and TASK-027 CI remain pending. The Codex sandbox
   caused the prior user-log failure, while a native-permission diagnostic succeeds.
   The first high run ended at output length without a report. Earlier completed
   OpenCode charges were about $0.0596; two failed attempts and later review calls
   have not been reconciled. Preserve that additional spend as UNKNOWN. A later
   review of commit `db3e9ab` found no code defect and one low status-document
   contradiction; this follow-up corrects that record. Mandatory clean verification
-  and architect acceptance are complete. Owner acceptance, publication and
-  TASK-027 CI remain pending.
+  and architect acceptance are complete. Owner authorized publication; branch/main
+  publication and TASK-027 CI remain pending.
   Preserve the existing pilot UNKNOWN reservation and protected DEMO resources.
   Accepted process guidance does not waive mandatory verification gates.
 
