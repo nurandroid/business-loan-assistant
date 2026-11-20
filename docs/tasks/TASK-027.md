@@ -1,14 +1,15 @@
 # TASK-027 — Backend-controlled clarification topics
 
 Status: implementation and mandatory local verification complete. Architect
-acceptance is recorded. The owner authorized publication on 2026-11-20. Commits
-`db3e9ab`, `008c4c6`, `e73f8bd` and `210c2a9` are on local branch
-`codex/task-027-backend-controlled-clarification-topics`; branch/main publication
-and CI remain pending. Review of the branch diff through `210c2a9` (patch SHA256
-`441CB9CC9197AA69348D59A2213B80A4909F86CC8919804131DE93D58B388013`) found no
-actionable code defects or missed criteria, but identified documentation status
-and legacy-path wording to correct before publication. The reviewer did not rerun
-the recorded verification commands. Owner approved one question
+acceptance is recorded. The owner authorized publication on 2026-11-20. Core
+implementation and acceptance commits db3e9ab, 008c4c6, e73f8bd and 210c2a9 are
+on local task branch `codex/task-027-backend-controlled-clarification-topics`;
+branch/main publication and CI remain pending. Independent review of the branch
+diff through commit 1aea165 (patch SHA256
+6B66C06F03D3A61732542DBC0200B091782BB8B3F50DB0E64EE38D829DAA3F34) found no
+functional defects, but identified two remaining documentation corrections and
+could not reproduce the required browser verification. These are being corrected
+before publication. The reviewer did not rerun verification. Owner approved one question
 per business-fact topic per attempt and authorized sending the required TASK-027
 source to Claude Code on 2026-11-19. Codex repaired migration compatibility and
 stale UI expectations. After explicit owner authorization, the isolated REAL-mode
@@ -182,7 +183,7 @@ Codex then completed local inspection and repaired the issues recorded below.
   references for obsolete fixture constants and searched validator tooling for
   hard-coded response counts; none were found. Mandatory clean verification is
   complete. Architect acceptance is recorded; the owner authorized publication.
-  Commits `db3e9ab`, `008c4c6` and `e73f8bd` are on local task branch
+  Core implementation and acceptance commits db3e9ab, 008c4c6, e73f8bd and 210c2a9 are on local task branch
   `codex/task-027-backend-controlled-clarification-topics`; branch/main publication
   and CI remain pending. Review of commit
   `db3e9ab` found no code defect and one low status-record contradiction, corrected
