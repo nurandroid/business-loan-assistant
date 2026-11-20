@@ -9,8 +9,13 @@ Do not load the whole task history by default; earlier milestone text is histori
   implements; independent DeepSeek Harness reviews read-only. The architect/owner
   decides acceptance. Do not equate an executor report with independent review.
 - Work in the existing `D:\IdeaProject\business-loan-assistant` checkout. Do not
-  create source copies, branches or worktrees, delete existing data, or use
-  `reset --hard`. Preserve unrelated/uncommitted work and historical instructions.
+  create source copies or worktrees, delete existing data, or use `reset --hard`.
+  Preserve unrelated/uncommitted work and historical instructions.
+- For each owner-approved TASK, use one task-specific branch; do not implement
+  directly on `main`. Follow [development](docs/development.md) and
+  [decisions](docs/decisions.md) for branch, review, merge and publication order.
+  Do not merge or publish until required verification, independent read-only review
+  and architect acceptance are complete.
 - Preserve DEMO port 8092, Compose project `bla-task023` and volume
   `bla-task023_postgres-data`. Keep evaluation environments isolated.
 - No paid provider calls without explicit scope, model, budget and stop conditions.
