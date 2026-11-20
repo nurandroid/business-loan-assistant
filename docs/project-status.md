@@ -1,15 +1,18 @@
 # Project Status
 
-## Current status — 2026-11-19
+## Current status — 2026-11-20
 
 This section is current. Earlier milestone sections are historical records.
 
 - Owner accepted [TASK-026](tasks/TASK-026.md) as a completed controlled pilot with
   open dialogue defect TASK-026-KNOWN1. This accepts evaluation evidence, not an
-  S12 semantic PASS or universal AI quality. Publication and CI remain pending.
-- Checkout: `D:\IdeaProject\business-loan-assistant`, detached TASK-025 base
-  `b624dfe8377f33d7c8d5e7a5512c6315f314a32a` before the publication commit.
-  GitHub main freshly verified at the same base; no open PRs.
+  S12 semantic PASS or universal AI quality. Publication and CI are verified:
+  owner-provided GitHub Actions screenshot shows Verify #56 green on `main` for
+  merge `5abc853ee9d5645a84f171f54ad75b277a35fe4f` (2026-11-19).
+- Checkout: `D:\IdeaProject\business-loan-assistant`, detached at TASK-026 merge
+  `5abc853ee9d5645a84f171f54ad75b277a35fe4f`; read-only `git ls-remote` verified
+  `origin/main` at the same SHA on 2026-11-19. The CI evidence is the owner's
+  GitHub Actions screenshot; the unauthenticated check-runs API returned 404.
 - Reviewed FIX-1 adds analysis schema v2; FIX-2 adds dialogue instruction v3;
   FIX-3 adds bounded validation diagnostics. Final local gates: clean verify/package
   308 backend tests, 40 browser E2E; OpenAPI 22 self-tests / 165 schemas / 2187 fresh
@@ -21,17 +24,60 @@ This section is current. Earlier milestone sections are historical records.
   unavailable-information answer S12-A2. Last operation technically succeeded and
   retained UNKNOWN facts, but useful progress failed. No fourth answer, confirmation
   or S12 analysis. The earlier INVALID_RESPONSE cause remains unknown.
-- Stop paid prompt retries. Separately scope deterministic question-topic/progress/
-  stopping control. No further paid calls or implementation authorized.
+- For TASK-026, stop paid prompt retries. TASK-027 was separately scoped and owner-
+  approved for deterministic question-topic/progress/stopping control.
 - Accounting: 18 operations, zero RUNNING, one UNKNOWN; settled estimates USD0.049440
   plus preserved UNKNOWN reserve USD0.894912 = USD0.944352 of original USD2.
   These are application estimates/reservations, not a reconciled provider invoice.
-- Isolated runtime last verified PID7152 on8093, reviewed FIX-3, same pilot DB.
+- Isolated runtime now verified PID 25500 on 8093, rebuilt from accepted TASK-026
+  HEAD, same `bla_task026_pilot` database, health UP.
   Preserve answers, operation history and UNKNOWN reservation. Protect DEMO8092,
   Compose `bla-task023` and volume `bla-task023_postgres-data`.
-- Keep the acting architect through publication, green CI and closure; then prepare
-  a compact verified handoff. Accepted process guidance does not waive mandatory
-  verification gates. Do not start another implementation task yet.
+- TASK-026 is closed after publication and green CI for the exact merge commit.
+  TASK-027 implements backend-controlled one-question-per-topic dialogue. The
+  owner approved this rule and authorized the source transfer to Claude Code;
+  local implementation is complete, with focused checks passed. The documented Corretto
+  21.0.13 JDK was found. Java tests passed (317, zero failures/errors/skips);
+  focused migration/demo tests passed (9); OpenAPI passed on fresh captures (22
+  self-tests, 165 schemas, 2,186 HTTP responses); browser E2E after the
+  sufficiency normalization passed (40, zero failures/errors/skips). A later
+  final browser E2E after the DEMO fixture rename passed (40, zero failures,
+  errors or skips). Final screenshots at 1360px and 320px were
+  inspected: wrapping is readable with no horizontal overflow.
+  Secret-filter 99 and packaging 31 passed. After explicit owner authorization,
+  `tools/verify.ps1` completed successfully with JDK 21: clean Maven verify,
+  OpenAPI 22 self-tests / 165 schemas / 2,186 actual responses, secret-filter 99
+  and packaging 31. Its first run exposed 40 read-only generated resources under
+  `target/classes`; every copy matched its tracked source by SHA-256, so only those
+  generated attributes were cleared before the successful clean run. The pilot was
+  restarted on 127.0.0.1:8093 from a bootable build of accepted HEAD
+  `5abc853ee9d5645a84f171f54ad75b277a35fe4f`, using the same isolated
+  `bla_task026_pilot` database; `/actuator/health` reports UP. No provider request
+  was made. The prior file at the JAR path was a thin, non-executable archive, so
+  the restarted artifact was rebuilt from that accepted HEAD. The
+  owner-provided Claude Code usage screen showed 12% session and 37% weekly usage;
+  earlier `--max-turns` values were our own run limits, not Claude subscription
+  limits. DeepSeek review API spend is separate. The read-only OpenCode reviewer
+  profile defaults to `low` with a 24-step cap. The earlier patch review at
+  `5F3E0C6A…E8F5B` returned findings; later review at `19D147A9…59A4D71` confirmed
+  the double-advance guard but found a `sufficient`/CONFLICT mismatch and missing
+  operation-history assertions. Both were corrected in the current source.
+  DeepSeek's final read-only review of patch SHA256
+  `3CA06A3B7101DC841441F6EBF81C1D4DF9D413CB8ACB5D1AA562952954849AA4` found no
+  actionable code defects or missed criteria. It did not rerun the documented
+  checks; those were run locally as recorded above.
+  Codex independently searched the full source tree for obsolete fixture constants
+  and the validator for hard-coded response counts; none were found. The architect
+  accepts the local TASK-027 implementation against the approved criteria. Owner
+  acceptance, commit, publication and TASK-027 CI remain pending. The Codex sandbox
+  caused the prior user-log failure, while a native-permission diagnostic succeeds.
+  The first high run ended at output length without a report. Earlier completed
+  OpenCode charges were about $0.0596; two failed attempts and later review calls
+  have not been reconciled. Preserve that additional spend as UNKNOWN. Architect
+  assessment and owner acceptance remain pending, along with commit, publication
+  and TASK-027 CI. Mandatory clean verification is complete.
+  Preserve the existing pilot UNKNOWN reservation and protected DEMO resources.
+  Accepted process guidance does not waive mandatory verification gates.
 
 Detailed evidence remains outside code at
 `C:\Users\Gulfira\.codex\visualizations\2026\11\17\01a1ea18-5944-7da2-a0f5-e367374c294c`:

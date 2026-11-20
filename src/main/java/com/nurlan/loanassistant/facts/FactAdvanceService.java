@@ -162,6 +162,15 @@ public class FactAdvanceService {
             usage=ProviderSendLedger.persisted(usage,settled);
         }
         boolean success=failure==null && value!=null;
+        ClarificationPlanner.Plan plan=null;
+        if(success && topicStorageAvailable()) {
+            // The backend, not the model, decides the next topic or the summary; only the facts are the model's proposal.
+            var asked=jdbc.queryForList("SELECT topic FROM fact_questions WHERE application_id=? AND attempt_id=?",String.class,app,attempt);
+            plan=ClarificationPlanner.plan(value.result().facts(),asked,input.expectedRound());
+            value=new FactDialogueResult(new FactModelResult(value.result().facts(),
+                plan.summaryReady()?null:new FactModelResult.Question(plan.text()),
+                plan.summaryReady() && ClarificationPlanner.summarySufficient(value.result().facts())),value.metadata());
+        }
         int changed=jdbc.update("""
             UPDATE ai_extractions SET status=?,completed_at=clock_timestamp(),fact_result=?::jsonb,error_code=?,error_message=?,
               sends=?,input_tokens=?,output_tokens=?,duration_millis=?,accounting_status=?,estimated_usd=?
@@ -174,12 +183,22 @@ public class FactAdvanceService {
             usage==null || usage.duration()==null || usage.duration().isNegative()?null:usage.duration().toMillis(),accounting,estimate,op,app,attempt,input.expectedRound(),input.dataVersion());
         if(changed==0) {recoverLocked(app);return response(app,attempt,op);}
         if(success) {
-            boolean summary=input.expectedRound()==5 || value.result().sufficient();
+            boolean summary=plan==null?(input.expectedRound()>=ClarificationPlanner.MAX_ROUNDS || value.result().sufficient()):plan.summaryReady();
             jdbc.update("UPDATE fact_attempts SET facts=?::jsonb,processed_rounds=?,state=? WHERE application_id=? AND attempt_id=?",encode(value.result().facts()),input.expectedRound(),summary?"SUMMARY_READY":"AWAITING_ANSWER",app,attempt);
-            if(!summary) jdbc.update("INSERT INTO fact_questions(application_id,attempt_id,round,question_id,question,operation_id) VALUES(?,?,?,?,?,?)",app,attempt,input.expectedRound()+1,UUID.randomUUID(),value.result().question().text(),op);
+            if(!summary) {
+                if(plan==null) jdbc.update("INSERT INTO fact_questions(application_id,attempt_id,round,question_id,question,operation_id) VALUES(?,?,?,?,?,?)",app,attempt,input.expectedRound()+1,UUID.randomUUID(),value.result().question().text(),op);
+                else jdbc.update("INSERT INTO fact_questions(application_id,attempt_id,round,question_id,question,operation_id,topic) VALUES(?,?,?,?,?,?,?)",app,attempt,input.expectedRound()+1,UUID.randomUUID(),plan.text(),op,plan.topic().name());
+            }
         }
         jdbc.update("UPDATE application_drafts SET ai_status='IDLE' WHERE id=?",app);
         return saveResponse(app,attempt,op);
+    }
+    /** Keep the pre-V12 service usable while an upgrade test exercises the old schema. */
+    private boolean topicStorageAvailable() {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+            SELECT EXISTS(SELECT 1 FROM information_schema.columns
+              WHERE table_schema=current_schema() AND table_name='fact_questions' AND column_name='topic')
+            """,Boolean.class));
     }
     private String encode(Object value) {try{return json.writeValueAsString(value);}catch(java.io.IOException e){throw new IllegalStateException("Cannot serialize fact result",e);}}
     private FactAnswerService.Saved saveResponse(UUID app,UUID attempt,UUID op) {

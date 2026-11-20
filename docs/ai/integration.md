@@ -531,15 +531,24 @@ Candidates carry origin and nullable round; Java restores attemptId/dataVersion,
 checks SOURCE_TEXT against description and USER_ANSWER against the referenced raw
 answer, and rejects USER_EDIT and all extra fields. Questions are never evidence.
 All values retain exact BigDecimal semantics and numeric candidate uniqueness.
-Sufficient means readiness to end the clarification and hand the collected facts to
-the person for review (TASK-023); it is not a financial-sufficiency claim. True is
-allowed with UNKNOWN facts but never with CONFLICT. Before round five it requires
-null question; false requires a question. At five question is always null and
-insufficiency remains a successful incomplete-information proposal, not a verdict.
+For raw provider proposals, sufficient means readiness to end the clarification
+and hand the collected facts to the person for review (TASK-023); it is not a
+financial-sufficiency claim. A provider may return true with UNKNOWN facts, but
+not with CONFLICT. Before round five, the raw proposal pairs true with a null
+question and false with a question; at five its question is always null.
 **Current state (TASK-026 FIX-2): new REAL operations use
 `fact-dialogue-instruction-v3.txt`, record instructionVersion `v3` with schema `v1`;
 new DEMO operations keep `v1`; historical v1/v2 rows keep their recorded versions.**
 The following TASK-023 paragraph is history and is superseded for new REAL operations:
+
+**TASK-027 orchestration.** The provider still returns its validated facts plus
+question/sufficient suggestions under the existing v3/v1 envelope. `FactAdvanceService`
+does not publish those two suggestions: `ClarificationPlanner` chooses a fixed,
+server-authored question from the unresolved fact states and topics already asked,
+or ends clarification with a summary when no topic remains. The durable operation
+result is normalized to that server plan, while the four proposed fact states and
+their candidates are preserved. No provider prompt/schema/model change or live
+provider validation is part of TASK-027.
 
 (TASK-023, historical) The REAL instruction was `fact-dialogue-instruction-v2.txt`
 (metadata instructionVersion v2; schema stays v1). It asks for a useful clarification first and allows ending only
