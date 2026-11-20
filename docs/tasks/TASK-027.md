@@ -4,12 +4,16 @@ Status: implementation and mandatory local verification complete. Architect
 acceptance is recorded. The owner authorized publication on 2026-11-20. Core
 implementation and acceptance commits db3e9ab, 008c4c6, e73f8bd and 210c2a9 are
 on local task branch `codex/task-027-backend-controlled-clarification-topics`;
-branch/main publication and CI remain pending. Independent review of the branch
-diff through commit 1aea165 (patch SHA256
-6B66C06F03D3A61732542DBC0200B091782BB8B3F50DB0E64EE38D829DAA3F34) found no
-functional defects, but identified two remaining documentation corrections and
-could not reproduce the required browser verification. These are being corrected
-before publication. The reviewer did not rerun verification. Owner approved one question
+branch/main publication and CI remain pending. Review of the branch diff through
+`1aea165` (patch SHA256
+`6B66C06F03D3A61732542DBC0200B091782BB8B3F50DB0E64EE38D829DAA3F34`) found no
+functional defects, but identified two documentation inaccuracies, corrected in
+`82988fb`. The exact Java 21 command `mvnw -B -Pui-e2e verify` ran 40 browser tests
+with zero failures, errors or skips; Maven then failed in Spring Boot repackage
+because live pilot PID 25500 holds the target JAR. The pilot health endpoint is UP.
+The separate required `tools/verify.ps1` had already passed its clean verification,
+OpenAPI and package gates. The reviewer did not execute checks; final review of the
+corrected branch diff and publication remain pending. Owner approved one question
 per business-fact topic per attempt and authorized sending the required TASK-027
 source to Claude Code on 2026-11-19. Codex repaired migration compatibility and
 stale UI expectations. After explicit owner authorization, the isolated REAL-mode
@@ -144,6 +148,13 @@ Codex then completed local inspection and repaired the issues recorded below.
   topic question wraps readably with no horizontal overflow. A later no-behavior
   DEMO fixture rename is included. Targeted UI execution does not replace
   `tools/verify.ps1` or its clean OpenAPI stage.
+- The exact required Java 21 `mvnw -B -Pui-e2e verify` profile then executed 40 tests,
+  zero failures/errors/skips, and generated fresh UI evidence. The overall Maven
+  lifecycle failed afterward when Spring Boot repackage could not rename the target
+  JAR held by live pilot PID 25500. `/actuator/health` on the pilot remains UP;
+  `tools/verify.ps1` separately passed clean verify, OpenAPI, secret-filter and
+  packaging checks. The profile's browser test gate passed; the profile invocation
+  as a whole did not report BUILD SUCCESS.
 - Sufficiency review finding: the V12 backend previously set `sufficient=true` for
   every terminal summary, including one retaining `CONFLICT`, contrary to the
   adapter/result contract. V12 now keeps it false when it asks a question or

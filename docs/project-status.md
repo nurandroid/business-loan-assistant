@@ -63,17 +63,24 @@ This section is current. Earlier milestone sections are historical records.
   `5F3E0C6A…E8F5B` returned findings; later review at `19D147A9…59A4D71` confirmed
   the double-advance guard but found a `sufficient`/CONFLICT mismatch and missing
   operation-history assertions. Both were corrected in the current source.
-  DeepSeek's read-only review of branch diff through commit `210c2a9`, patch SHA256
-  `441CB9CC9197AA69348D59A2213B80A4909F86CC8919804131DE93D58B388013`, found no
-  actionable code defects or missed criteria, but identified stale branch/review
-  status and wording conflating the pre-V12 schema path with V12 legacy questions.
-  Those documentation points are corrected in the next commit and the final branch
-  diff is being reviewed again. The reviewer did not rerun the documented checks.
+  DeepSeek's read-only review through commit `210c2a9` found no code defect and
+  identified stale branch status and wording that conflated pre-V12 schema fallback
+  with V12 legacy rows; these were clarified in commit `1aea165`. A follow-up review
+  of the full branch diff through `1aea165`, SHA256
+  `6B66C06F03D3A61732542DBC0200B091782BB8B3F50DB0E64EE38D829DAA3F34`, found no
+  functional defect and identified two more documentation inaccuracies, corrected
+  in `82988fb`. On Java 21 the exact `mvnw -B -Pui-e2e verify` run executed 40 UI
+  tests with zero failures/errors/skips, then failed only in Spring Boot repackage:
+  live pilot PID 25500 holds the target JAR. The pilot health endpoint is UP.
+  `tools/verify.ps1` had independently completed successfully, including packaging
+  checks. The reviewer did not run tests; final review of the corrected diff is
+  pending.
   Codex independently searched the full source tree for obsolete fixture constants
   and the validator for hard-coded response counts; none were found. The architect
   accepts the local TASK-027 implementation against the approved criteria. The
-  owner authorized publication on 2026-11-20. Commits `db3e9ab`, `008c4c6`,
-  `e73f8bd` and `210c2a9` are on local task branch
+  owner authorized publication on 2026-11-20. Core implementation and acceptance
+  commits `db3e9ab`, `008c4c6`, `e73f8bd` and `210c2a9`, plus documentation
+  follow-ups `1aea165` and `82988fb`, are on local task branch
   `codex/task-027-backend-controlled-clarification-topics`; branch/main publication
   and TASK-027 CI remain pending. The Codex sandbox
   caused the prior user-log failure, while a native-permission diagnostic succeeds.
