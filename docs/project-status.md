@@ -9,10 +9,11 @@ This section is current. Earlier milestone sections are historical records.
   S12 semantic PASS or universal AI quality. Publication and CI are verified:
   owner-provided GitHub Actions screenshot shows Verify #56 green on `main` for
   merge `5abc853ee9d5645a84f171f54ad75b277a35fe4f` (2026-11-19).
-- Checkout: `D:\IdeaProject\business-loan-assistant`, detached at TASK-026 merge
-  `5abc853ee9d5645a84f171f54ad75b277a35fe4f`; read-only `git ls-remote` verified
-  `origin/main` at the same SHA on 2026-11-19. The CI evidence is the owner's
-  GitHub Actions screenshot; the unauthenticated check-runs API returned 404.
+- Checkout: `D:\IdeaProject\business-loan-assistant`, on local task branch
+  `codex/task-027-backend-controlled-clarification-topics` for TASK-027 publication
+  preparation. The TASK-026 CI evidence is the owner's GitHub Actions screenshot
+  for `5abc853ee9d5645a84f171f54ad75b277a35fe4f`; an unauthenticated check-runs
+  API request returned 404.
 - Reviewed FIX-1 adds analysis schema v2; FIX-2 adds dialogue instruction v3;
   FIX-3 adds bounded validation diagnostics. Final local gates: clean verify/package
   308 backend tests, 40 browser E2E; OpenAPI 22 self-tests / 165 schemas / 2187 fresh
@@ -62,15 +63,17 @@ This section is current. Earlier milestone sections are historical records.
   `5F3E0C6A…E8F5B` returned findings; later review at `19D147A9…59A4D71` confirmed
   the double-advance guard but found a `sufficient`/CONFLICT mismatch and missing
   operation-history assertions. Both were corrected in the current source.
-  DeepSeek's final read-only review of patch SHA256
-  `3CA06A3B7101DC841441F6EBF81C1D4DF9D413CB8ACB5D1AA562952954849AA4` found no
-  actionable code defects or missed criteria. It did not rerun the documented
-  checks; those were run locally as recorded above.
+  DeepSeek's read-only review of branch diff through commit `210c2a9`, patch SHA256
+  `441CB9CC9197AA69348D59A2213B80A4909F86CC8919804131DE93D58B388013`, found no
+  actionable code defects or missed criteria, but identified stale branch/review
+  status and wording conflating the pre-V12 schema path with V12 legacy questions.
+  Those documentation points are corrected in the next commit and the final branch
+  diff is being reviewed again. The reviewer did not rerun the documented checks.
   Codex independently searched the full source tree for obsolete fixture constants
   and the validator for hard-coded response counts; none were found. The architect
   accepts the local TASK-027 implementation against the approved criteria. The
-  owner authorized publication on 2026-11-20. Commits `db3e9ab`, `008c4c6` and
-  `e73f8bd` are on local task branch
+  owner authorized publication on 2026-11-20. Commits `db3e9ab`, `008c4c6`,
+  `e73f8bd` and `210c2a9` are on local task branch
   `codex/task-027-backend-controlled-clarification-topics`; branch/main publication
   and TASK-027 CI remain pending. The Codex sandbox
   caused the prior user-log failure, while a native-permission diagnostic succeeds.

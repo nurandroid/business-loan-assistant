@@ -2,12 +2,13 @@
 
 Status: implementation and mandatory local verification complete. Architect
 acceptance is recorded. The owner authorized publication on 2026-11-20. Commits
-`db3e9ab`, `008c4c6` and `e73f8bd` are on local branch
+`db3e9ab`, `008c4c6`, `e73f8bd` and `210c2a9` are on local branch
 `codex/task-027-backend-controlled-clarification-topics`; branch/main publication
-and CI remain pending. Final independent review of the code reported
-no actionable defects or missed criteria (patch SHA256
-`3CA06A3B7101DC841441F6EBF81C1D4DF9D413CB8ACB5D1AA562952954849AA4`). The reviewer
-did not rerun the recorded verification commands. Owner approved one question
+and CI remain pending. Review of the branch diff through `210c2a9` (patch SHA256
+`441CB9CC9197AA69348D59A2213B80A4909F86CC8919804131DE93D58B388013`) found no
+actionable code defects or missed criteria, but identified documentation status
+and legacy-path wording to correct before publication. The reviewer did not rerun
+the recorded verification commands. Owner approved one question
 per business-fact topic per attempt and authorized sending the required TASK-027
 source to Claude Code on 2026-11-19. Codex repaired migration compatibility and
 stale UI expectations. After explicit owner authorization, the isolated REAL-mode
@@ -173,9 +174,11 @@ Codex then completed local inspection and repaired the issues recorded below.
 - Known completed OpenCode session charges total about $0.0596 across the high
   attempt and two low reviews; charges for earlier failed attempts are unknown.
   No OpenAI API call or real loan-assessment provider request was made.
-- Earlier TASK-027 independent review had findings. After fixes, final review of
-  patch SHA256 `3CA06A3B7101DC841441F6EBF81C1D4DF9D413CB8ACB5D1AA562952954849AA4`
-  reported no actionable defect or missed criterion. Codex also checked all source
+- Earlier TASK-027 independent review had findings. The latest review through
+  commit `210c2a9`, patch SHA256
+  `441CB9CC9197AA69348D59A2213B80A4909F86CC8919804131DE93D58B388013`, reported no
+  actionable code defect or missed criterion and found documentation inaccuracies
+  that are corrected in the follow-up before final review. Codex also checked all source
   references for obsolete fixture constants and searched validator tooling for
   hard-coded response counts; none were found. Mandatory clean verification is
   complete. Architect acceptance is recorded; the owner authorized publication.
@@ -183,4 +186,5 @@ Codex then completed local inspection and repaired the issues recorded below.
   `codex/task-027-backend-controlled-clarification-topics`; branch/main publication
   and CI remain pending. Review of commit
   `db3e9ab` found no code defect and one low status-record contradiction, corrected
-  in the follow-up.
+  in the follow-up. Publication remains pending until the corrected final diff is
+  independently reviewed.
