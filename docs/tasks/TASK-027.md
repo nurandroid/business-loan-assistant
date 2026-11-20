@@ -1,9 +1,9 @@
 # TASK-027 — Backend-controlled clarification topics
 
 Status: implementation and mandatory local verification complete. Architect
-acceptance is recorded; owner acceptance, commit, publication and CI remain
-pending. Final independent review reported no actionable defects or missed
-criteria (patch SHA256
+acceptance is recorded and a local commit is present; owner acceptance,
+publication and CI remain pending. Final independent review of the code reported
+no actionable defects or missed criteria (patch SHA256
 `3CA06A3B7101DC841441F6EBF81C1D4DF9D413CB8ACB5D1AA562952954849AA4`). The reviewer
 did not rerun the recorded verification commands. Owner approved one question
 per business-fact topic per attempt and authorized sending the required TASK-027
@@ -176,5 +176,7 @@ Codex then completed local inspection and repaired the issues recorded below.
   reported no actionable defect or missed criterion. Codex also checked all source
   references for obsolete fixture constants and searched validator tooling for
   hard-coded response counts; none were found. Mandatory clean verification is
-  complete. Architect acceptance is recorded; owner acceptance, commit, publication
-  and CI remain pending.
+  complete. Architect acceptance is recorded and the TASK-027 local commit is
+  present; owner acceptance, publication and CI remain pending. Review of commit
+  `db3e9ab` found no code defect and one low status-record contradiction, corrected
+  in the follow-up.
