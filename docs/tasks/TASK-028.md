@@ -55,9 +55,46 @@ upgrade separate.
 
 ## Executor report
 
-Pending implementation and local checks. Record the changed files, commands and
-actual results, final SHA or equivalent tree evidence, acceptance criteria,
-deviations and remaining gaps.
+Executor: Claude (2026-11-24). Base `1ab34ec` (the TASK-028 definition commit on
+`f1efb97`). Work is uncommitted; tree evidence: SHA-256 of the one new file
+`src/test/java/com/nurlan/loanassistant/ai/S12OfflineDialogueRegressionTest.java` is
+`ed78a66e7d4500972b3a4fe5493a56238c83b8d98570de4199a018f8e9130e83`, plus this report.
+
+**Changed files.** New test `S12OfflineDialogueRegressionTest` (package `ai`, because
+`forLocalTests` is package-private). It runs REAL mode on PostgreSQL 17.12 with V12
+applied (asserted), the public HTTP API, the production `OpenAiFactDialogueAdapter`
+pointed at the loopback stub reused from `OpenAiBusinessFactsExtractorTest`, and the
+application and answers read from `evaluation/corpus-v1/S12.json`. No production code,
+contract, migration, prompt, corpus or scoring change.
+
+**Acceptance.** (1) Questions were published in order revenue, obligations, repayment
+source. After S12-A2 the stub proposed a different, repeated obligations question; the
+API published the repayment-source question and the repeated text is absent from the
+response. History has each topic once. (2) After S12-A3 the attempt is
+`SUMMARY_READY` with no question; obligations are UNKNOWN with null value and period;
+expenses KNOWN 250000 per MONTH. (3) The four saved operation results (DB and public)
+agree with the dialogue history; the last has no question and `sufficient=true`.
+This is a scripted offline regression, not a live model observation; the TASK-026
+live S12 status is unchanged.
+
+**Commands and actual results.**
+- Focused test: 1 test, 0 failures/errors/skipped (passed first run).
+- `git diff --check`: clean.
+- `pwsh` 7.6.8 `-NoProfile -File .\tools\verify.ps1` (JDK 21.0.13): exit 0. Clean Maven
+  verify 318 tests, 0 failures/errors/skipped, BUILD SUCCESS; OpenAPI 22 self-tests,
+  165 Schema Objects, 2186 fresh responses VALID; secret-filter 99 passed; packaging 31 passed.
+- `.\mvnw.cmd -B -Pui-e2e verify` after the script, same tree: 40 browser tests,
+  0 failures/errors/skipped, BUILD SUCCESS.
+- Earlier, with Windows PowerShell 5.1 (script unavailable), the manual stages gave the
+  same Maven result (318) and OpenAPI VALID (1725 responses on a manual capture subset);
+  superseded by the script run above. A first "exit 0" was a stale code from
+  `git diff --check`, not from the script, and is not evidence.
+
+**Deviations and gaps.** `pwsh` 7.6.8 came from an existing local runtime
+(`.codex\...\TASK-023\pwsh-runtime`), not 7.6.9 as the owner mentioned; it meets the 7.4
+requirement. The Mockito/byte-buddy self-attach warning is pre-existing. No review
+package was requested. No paid or network provider call; only a loopback stub.
+Not yet done: commit, independent review, publication.
 
 ## Review and architect decision
 
