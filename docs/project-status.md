@@ -9,11 +9,17 @@ This section is current. Earlier milestone sections are historical records.
   S12 semantic PASS or universal AI quality. Publication and CI are verified:
   owner-provided GitHub Actions screenshot shows Verify #56 green on `main` for
   merge `5abc853ee9d5645a84f171f54ad75b277a35fe4f` (2026-11-19).
-- Checkout: `D:\IdeaProject\business-loan-assistant`, on local task branch
-  `codex/task-027-backend-controlled-clarification-topics` for TASK-027 publication
-  preparation. The TASK-026 CI evidence is the owner's GitHub Actions screenshot
-  for `5abc853ee9d5645a84f171f54ad75b277a35fe4f`; an unauthenticated check-runs
-  API request returned 404.
+- TASK-027 source branch `codex/task-027-backend-controlled-clarification-topics`
+  was published at `69d6d7215ff4bca09e3637bf23f22dd5854c0856` through PR [#4](https://github.com/nurandroid/business-loan-assistant/pull/4).
+  The ordinary merge commit is `e7406baa8dfe3723b11b2bef72c9bf2c5f9f2f22`
+  (2026-11-24); `origin/main` was verified at that SHA. Both `verify` and
+  `ui-e2e` passed in PR run [45413025127](https://github.com/nurandroid/business-loan-assistant/actions/runs/45413025127)
+  and branch push run [45412962751](https://github.com/nurandroid/business-loan-assistant/actions/runs/45412962751).
+  The post-merge `main` run [45416523289](https://github.com/nurandroid/business-loan-assistant/actions/runs/45416523289)
+  passed both jobs on the merge commit.
+- The TASK-026 CI evidence is the owner's GitHub Actions screenshot for
+  `5abc853ee9d5645a84f171f54ad75b277a35fe4f`; an unauthenticated check-runs API
+  request returned 404.
 - Reviewed FIX-1 adds analysis schema v2; FIX-2 adds dialogue instruction v3;
   FIX-3 adds bounded validation diagnostics. Final local gates: clean verify/package
   308 backend tests, 40 browser E2E; OpenAPI 22 self-tests / 165 schemas / 2187 fresh
@@ -32,9 +38,9 @@ This section is current. Earlier milestone sections are historical records.
   These are application estimates/reservations, not a reconciled provider invoice.
 - On 2026-11-20, the TASK-026 pilot was restored from accepted commit `5abc853`.
   The health endpoint on port 8093 returned UP for PID 14616 using the same isolated
-  database. Current pilot and database status is unverified. Preserve the pilot
-  data and UNKNOWN reservation, DEMO port 8092, Compose project `bla-task023`,
-  and volume `bla-task023_postgres-data`.
+  database. The last confirmed pilot check was on 2026-11-20. Its current
+  state is unknown. Preserve the pilot data and UNKNOWN reservation, DEMO port
+  8092, Compose project `bla-task023`, and volume `bla-task023_postgres-data`.
 - TASK-026 is closed after publication and green CI for the exact merge commit.
   TASK-027 implements backend-controlled one-question-per-topic dialogue. The
   owner approved this rule and authorized the source transfer to Claude Code;
@@ -72,10 +78,10 @@ This section is current. Earlier milestone sections are historical records.
   BUILD SUCCESS, including packaging. All 40 browser tests ran without failures,
   errors or skips. The separate `tools/verify.ps1` had already passed. DeepSeek
   did not execute these checks.
-- Final independent review and architect acceptance of the corrected tree are
-  pending. The publication authorization from 2026-11-20 covered an earlier
-  revision. Publication of the task branch and `main` requires owner approval
-  for the final commit. TASK-027 CI has not run.
+- Final independent read-only review covered the corrected TASK-027 tree through
+  `69d6d7215ff4bca09e3637bf23f22dd5854c0856` and found no actionable defect;
+  architect acceptance and publication were completed. TASK-027 is closed after
+  PR #4 merged to `main` and the post-merge CI run passed.
 - Earlier completed OpenCode charges were about USD 0.0596. Additional review
   charges remain unreconciled and their amount is UNKNOWN.
 
