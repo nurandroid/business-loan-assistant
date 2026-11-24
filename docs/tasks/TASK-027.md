@@ -1,26 +1,19 @@
 # TASK-027 — Backend-controlled clarification topics
 
-Status: implementation and mandatory local verification complete. Architect
-acceptance is recorded. The owner authorized publication on 2026-11-20. Core
-implementation and acceptance commits db3e9ab, 008c4c6, e73f8bd and 210c2a9 are
-on local task branch `codex/task-027-backend-controlled-clarification-topics`;
-branch/main publication and CI remain pending. Review of the branch diff through
-`1aea165` (patch SHA256
-`6B66C06F03D3A61732542DBC0200B091782BB8B3F50DB0E64EE38D829DAA3F34`) found no
-functional defects, but identified two documentation inaccuracies, corrected in
-`82988fb`. The exact Java 21 command `mvnw -B -Pui-e2e verify` ran 40 browser tests
-with zero failures, errors or skips; Maven then failed in Spring Boot repackage
-because live pilot PID 25500 holds the target JAR. The pilot health endpoint is UP.
-The separate required `tools/verify.ps1` had already passed its clean verification,
-OpenAPI and package gates. The reviewer did not execute checks; final review of the
-corrected branch diff and publication remain pending. Owner approved one question
-per business-fact topic per attempt and authorized sending the required TASK-027
-source to Claude Code on 2026-11-19. Codex repaired migration compatibility and
-stale UI expectations. After explicit owner authorization, the isolated REAL-mode
-pilot was briefly stopped and restarted on port 8093 from a bootable build of the
-accepted TASK-026 HEAD, with the same `bla_task026_pilot` database. Health is UP;
-no provider request was made. Answers, operation history and budget data were not
-changed by verification or restart.
+Implementation and local verification are complete. Final independent review and
+architect acceptance of the corrected tree are pending. The owner approved a
+prior publication revision on 2026-11-20. Publication requires approval for the
+final commit after review. TASK-027 has not been published and its GitHub Actions
+checks have not run. Verify #56 covered TASK-026.
+
+On 2026-11-20, JDK 21 `mvnw -B -Pui-e2e verify` completed with BUILD SUCCESS
+after the test helper fix in `2043b28`. All 40 browser tests ran without failures,
+errors or skips. The separate `tools/verify.ps1` had already passed. On the same
+date, the TASK-026 pilot was restored from accepted commit `5abc853` and returned
+UP on port 8093 as PID 14616. Current pilot and database status is unverified.
+
+The owner approved one question per business-fact topic per attempt and authorized
+sending the required TASK-027 source to Claude Code on 2026-11-19.
 TASK-026 remains closed; its S12 semantic defect is separate.
 No paid OpenAI calls are authorized.
 
@@ -126,11 +119,8 @@ Codex then completed local inspection and repaired the issues recorded below.
   pilot held the JAR. With owner authorization, its JAR was preserved and the
   process stopped. Maven then exposed 40 read-only generated resource copies in
   `target/classes`; each matched its tracked source by SHA-256. Only those generated
-  attributes were cleared. The clean run then passed. The pilot now runs as PID
-  25500 on 127.0.0.1:8093 from a bootable JAR built at accepted HEAD
-  `5abc853ee9d5645a84f171f54ad75b277a35fe4f`, connected to the same
-  `bla_task026_pilot` database; health is UP. Verification used isolated disposable
-  Testcontainers databases and made no provider request.
+  attributes were cleared. The clean run then passed. Verification used isolated
+  disposable Testcontainers databases and made no provider request.
 - Java 21 `mvnw -B -Dmaven.resources.skip=true test`: PASS, 317 tests, zero failures,
   errors or skips, using isolated Testcontainers PostgreSQL. Resource copying was
   skipped because the generated target resource was ReadOnly and source/target
@@ -148,13 +138,13 @@ Codex then completed local inspection and repaired the issues recorded below.
   topic question wraps readably with no horizontal overflow. A later no-behavior
   DEMO fixture rename is included. Targeted UI execution does not replace
   `tools/verify.ps1` or its clean OpenAPI stage.
-- The exact required Java 21 `mvnw -B -Pui-e2e verify` profile then executed 40 tests,
-  zero failures/errors/skips, and generated fresh UI evidence. The overall Maven
-  lifecycle failed afterward when Spring Boot repackage could not rename the target
-  JAR held by live pilot PID 25500. `/actuator/health` on the pilot remains UP;
-  `tools/verify.ps1` separately passed clean verify, OpenAPI, secret-filter and
-  packaging checks. The profile's browser test gate passed; the profile invocation
-  as a whole did not report BUILD SUCCESS.
+- The exact required Java 21 `mvnw -B -Pui-e2e verify` first exposed one intermittent
+  Selenium stale-element error in `lostIntermediateCommandsCommitOnceAndRequireExplicitContinuation`.
+  Its shared `find` helper now retries when the DOM replaces the found node. The
+  focused scenario passed 1/1; the complete profile then passed all 40 tests with
+  zero failures/errors/skips and Maven reported BUILD SUCCESS, including Spring
+  Boot repackage. The separate `tools/verify.ps1` had already passed its clean
+  verify, OpenAPI, secret-filter and packaging gates.
 - Sufficiency review finding: the V12 backend previously set `sufficient=true` for
   every terminal summary, including one retaining `CONFLICT`, contrary to the
   adapter/result contract. V12 now keeps it false when it asks a question or
@@ -186,17 +176,8 @@ Codex then completed local inspection and repaired the issues recorded below.
 - Known completed OpenCode session charges total about $0.0596 across the high
   attempt and two low reviews; charges for earlier failed attempts are unknown.
   No OpenAI API call or real loan-assessment provider request was made.
-- Earlier TASK-027 independent review had findings. The latest review through
-  commit `210c2a9`, patch SHA256
-  `441CB9CC9197AA69348D59A2213B80A4909F86CC8919804131DE93D58B388013`, reported no
-  actionable code defect or missed criterion and found documentation inaccuracies
-  that are corrected in the follow-up before final review. Codex also checked all source
-  references for obsolete fixture constants and searched validator tooling for
-  hard-coded response counts; none were found. Mandatory clean verification is
-  complete. Architect acceptance is recorded; the owner authorized publication.
-  Core implementation and acceptance commits db3e9ab, 008c4c6, e73f8bd and 210c2a9 are on local task branch
-  `codex/task-027-backend-controlled-clarification-topics`; branch/main publication
-  and CI remain pending. Review of commit
-  `db3e9ab` found no code defect and one low status-record contradiction, corrected
-  in the follow-up. Publication remains pending until the corrected final diff is
-  independently reviewed.
+- Independent review through `84f024e` covered the full branch diff at patch SHA256
+  `57E9B18218F70BE43F114C3EA326A45F671EDFBE6AC505D078448E5AB3D93D3C`. It found no
+  functional defect and flagged the incomplete Maven run and wording about the
+  five-round cap. The completed run and wording fix are recorded above. The
+  reviewer did not run local verification. Final review is pending.

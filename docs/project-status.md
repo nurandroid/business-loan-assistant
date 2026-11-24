@@ -1,6 +1,6 @@
 # Project Status
 
-## Current status — 2026-11-20
+## TASK-026 and TASK-027 status
 
 This section is current. Earlier milestone sections are historical records.
 
@@ -30,10 +30,11 @@ This section is current. Earlier milestone sections are historical records.
 - Accounting: 18 operations, zero RUNNING, one UNKNOWN; settled estimates USD0.049440
   plus preserved UNKNOWN reserve USD0.894912 = USD0.944352 of original USD2.
   These are application estimates/reservations, not a reconciled provider invoice.
-- Isolated runtime now verified PID 25500 on 8093, rebuilt from accepted TASK-026
-  HEAD, same `bla_task026_pilot` database, health UP.
-  Preserve answers, operation history and UNKNOWN reservation. Protect DEMO8092,
-  Compose `bla-task023` and volume `bla-task023_postgres-data`.
+- On 2026-11-20, the TASK-026 pilot was restored from accepted commit `5abc853`.
+  The health endpoint on port 8093 returned UP for PID 14616 using the same isolated
+  database. Current pilot and database status is unverified. Preserve the pilot
+  data and UNKNOWN reservation, DEMO port 8092, Compose project `bla-task023`,
+  and volume `bla-task023_postgres-data`.
 - TASK-026 is closed after publication and green CI for the exact merge commit.
   TASK-027 implements backend-controlled one-question-per-topic dialogue. The
   owner approved this rule and authorized the source transfer to Claude Code;
@@ -50,12 +51,7 @@ This section is current. Earlier milestone sections are historical records.
   OpenAPI 22 self-tests / 165 schemas / 2,186 actual responses, secret-filter 99
   and packaging 31. Its first run exposed 40 read-only generated resources under
   `target/classes`; every copy matched its tracked source by SHA-256, so only those
-  generated attributes were cleared before the successful clean run. The pilot was
-  restarted on 127.0.0.1:8093 from a bootable build of accepted HEAD
-  `5abc853ee9d5645a84f171f54ad75b277a35fe4f`, using the same isolated
-  `bla_task026_pilot` database; `/actuator/health` reports UP. No provider request
-  was made. The prior file at the JAR path was a thin, non-executable archive, so
-  the restarted artifact was rebuilt from that accepted HEAD. The
+  generated attributes were cleared before the successful clean run. The
   owner-provided Claude Code usage screen showed 12% session and 37% weekly usage;
   earlier `--max-turns` values were our own run limits, not Claude subscription
   limits. DeepSeek review API spend is separate. The read-only OpenCode reviewer
@@ -65,34 +61,23 @@ This section is current. Earlier milestone sections are historical records.
   operation-history assertions. Both were corrected in the current source.
   DeepSeek's read-only review through commit `210c2a9` found no code defect and
   identified stale branch status and wording that conflated pre-V12 schema fallback
-  with V12 legacy rows; these were clarified in commit `1aea165`. A follow-up review
-  of the full branch diff through `1aea165`, SHA256
-  `6B66C06F03D3A61732542DBC0200B091782BB8B3F50DB0E64EE38D829DAA3F34`, found no
-  functional defect and identified two more documentation inaccuracies, corrected
-  in `82988fb`. On Java 21 the exact `mvnw -B -Pui-e2e verify` run executed 40 UI
-  tests with zero failures/errors/skips, then failed only in Spring Boot repackage:
-  live pilot PID 25500 holds the target JAR. The pilot health endpoint is UP.
-  `tools/verify.ps1` had independently completed successfully, including packaging
-  checks. The reviewer did not run tests; final review of the corrected diff is
-  pending.
-  Codex independently searched the full source tree for obsolete fixture constants
-  and the validator for hard-coded response counts; none were found. The architect
-  accepts the local TASK-027 implementation against the approved criteria. The
-  owner authorized publication on 2026-11-20. Core implementation and acceptance
-  commits `db3e9ab`, `008c4c6`, `e73f8bd` and `210c2a9`, plus documentation
-  follow-ups `1aea165` and `82988fb`, are on local task branch
-  `codex/task-027-backend-controlled-clarification-topics`; branch/main publication
-  and TASK-027 CI remain pending. The Codex sandbox
-  caused the prior user-log failure, while a native-permission diagnostic succeeds.
-  The first high run ended at output length without a report. Earlier completed
-  OpenCode charges were about $0.0596; two failed attempts and later review calls
-  have not been reconciled. Preserve that additional spend as UNKNOWN. A later
-  review of commit `db3e9ab` found no code defect and one low status-document
-  contradiction; this follow-up corrects that record. Mandatory clean verification
-  and architect acceptance are complete. Owner authorized publication; branch/main
-  publication and TASK-027 CI remain pending.
-  Preserve the existing pilot UNKNOWN reservation and protected DEMO resources.
-  Accepted process guidance does not waive mandatory verification gates.
+  with V12 legacy rows; these were clarified in commit `1aea165`. Follow-up review
+  through `1aea165` (patch SHA256
+  `6B66C06F03D3A61732542DBC0200B091782BB8B3F50DB0E64EE38D829DAA3F34`) found no
+  functional defect and two documentation inaccuracies, corrected in `82988fb`.
+  Review through `84f024e` found no functional defect and flagged an incomplete
+  UI Maven run and unclear wording about the five-round cap. Commit `2043b28`
+  clarifies the cap and updates the Selenium helper to retry a stale DOM lookup.
+  On 2026-11-20 the exact JDK 21 `mvnw -B -Pui-e2e verify` command completed with
+  BUILD SUCCESS, including packaging. All 40 browser tests ran without failures,
+  errors or skips. The separate `tools/verify.ps1` had already passed. DeepSeek
+  did not execute these checks.
+- Final independent review and architect acceptance of the corrected tree are
+  pending. The publication authorization from 2026-11-20 covered an earlier
+  revision. Publication of the task branch and `main` requires owner approval
+  for the final commit. TASK-027 CI has not run.
+- Earlier completed OpenCode charges were about USD 0.0596. Additional review
+  charges remain unreconciled and their amount is UNKNOWN.
 
 Detailed evidence remains outside code at
 `C:\Users\Gulfira\.codex\visualizations\2026\11\17\01a1ea18-5944-7da2-a0f5-e367374c294c`:
