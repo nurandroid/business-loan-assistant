@@ -539,8 +539,6 @@ question and false with a question; at five its question is always null.
 **Current state (TASK-026 FIX-2): new REAL operations use
 `fact-dialogue-instruction-v3.txt`, record instructionVersion `v3` with schema `v1`;
 new DEMO operations keep `v1`; historical v1/v2 rows keep their recorded versions.**
-The following TASK-023 paragraph is history and is superseded for new REAL operations:
-
 **TASK-027 orchestration.** The provider still returns its validated facts plus
 question/sufficient suggestions under the existing v3/v1 envelope. `FactAdvanceService`
 does not publish those two suggestions: `ClarificationPlanner` chooses a fixed,
@@ -549,6 +547,8 @@ or ends clarification with a summary when no topic remains. The durable operatio
 result is normalized to that server plan, while the four proposed fact states and
 their candidates are preserved. No provider prompt/schema/model change or live
 provider validation is part of TASK-027.
+
+The following TASK-023 paragraph is history and is superseded for new REAL operations:
 
 (TASK-023, historical) The REAL instruction was `fact-dialogue-instruction-v2.txt`
 (metadata instructionVersion v2; schema stays v1). It asks for a useful clarification first and allows ending only
