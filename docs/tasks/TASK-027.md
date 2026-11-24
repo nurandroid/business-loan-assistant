@@ -1,10 +1,14 @@
 # TASK-027 — Backend-controlled clarification topics
 
-Implementation and local verification are complete. Final independent review and
-architect acceptance of the corrected tree are pending. The owner approved a
-prior publication revision on 2026-11-20. Publication requires approval for the
-final commit after review. TASK-027 has not been published and its GitHub Actions
-checks have not run. Verify #56 covered TASK-026.
+Implementation, local verification, final independent review and architect
+acceptance are complete. The owner approved publication of `69d6d7215ff4bca09e3637bf23f22dd5854c0856`.
+PR [#4](https://github.com/nurandroid/business-loan-assistant/pull/4) merged to
+`main` on 2026-11-24 with ordinary merge commit
+`e7406baa8dfe3723b11b2bef72c9bf2c5f9f2f22`. PR run 45413025127 and branch push
+run 45412962751 passed both `verify` and `ui-e2e`; post-merge run
+[45416523289](https://github.com/nurandroid/business-loan-assistant/actions/runs/45416523289)
+passed both jobs on that merge commit. TASK-027 is closed. Verify #56 covered
+TASK-026, not TASK-027.
 
 On 2026-11-20, JDK 21 `mvnw -B -Pui-e2e verify` completed with BUILD SUCCESS
 after the test helper fix in `2043b28`. All 40 browser tests ran without failures,
@@ -180,4 +184,7 @@ Codex then completed local inspection and repaired the issues recorded below.
   `57E9B18218F70BE43F114C3EA326A45F671EDFBE6AC505D078448E5AB3D93D3C`. It found no
   functional defect and flagged the incomplete Maven run and wording about the
   five-round cap. The completed run and wording fix are recorded above. The
-  reviewer did not run local verification. Final review is pending.
+  reviewer did not run local verification. A final read-only review of the corrected
+  commit `69d6d7215ff4bca09e3637bf23f22dd5854c0856` found no actionable defect;
+  the reviewer did not run verification. Final local verification, publication,
+  PR CI and post-merge `main` CI are recorded separately above.
