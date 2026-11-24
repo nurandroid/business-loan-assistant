@@ -1,8 +1,20 @@
 # Project Status
 
+## Active task — TASK-028
+
+- The owner approved [TASK-028](tasks/TASK-028.md) on 2026-11-24. It is ready for
+  the executor on `task/028-s12-offline-regression`, based on the verified
+  `origin/main` at `f1efb97b0fab623895f551b31115eced0caf61ca`.
+- Scope is one offline S12 regression through the public HTTP API and REAL
+  dialogue adapter with a loopback provider stub. Complexity S, low risk.
+  Next action: executor implementation and local verification.
+- The TASK-026 pilot on port 8093 remains UNVERIFIED (last confirmed 2026-11-20).
+  Preserve its data and UNKNOWN reservation, and the DEMO environment on 8092.
+- The GitHub Actions runtime upgrade remains a separate technical debt item.
+
 ## TASK-026 and TASK-027 status
 
-This section is current. Earlier milestone sections are historical records.
+This section records closed tasks. Earlier milestone sections are historical records.
 
 - Owner accepted [TASK-026](tasks/TASK-026.md) as a completed controlled pilot with
   open dialogue defect TASK-026-KNOWN1. This accepts evaluation evidence, not an
