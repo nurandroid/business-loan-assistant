@@ -197,6 +197,8 @@ class S12OfflineDialogueRegressionTest {
         var last = operations.get(3).path("result");
         assertThat(last.path("question").isNull()).isTrue();
         assertThat(last.path("sufficient").asBoolean()).isTrue();
+        assertThat(last.path("facts").isObject()).isTrue();
+        assertThat(last.path("facts")).isEqualTo(facts);
         assertThat(jdbc.queryForList("""
                 SELECT fact_result->'question'->>'text' FROM ai_extractions WHERE attempt_id = ? ORDER BY created_at
                 """, String.class, attemptId))

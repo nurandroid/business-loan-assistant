@@ -56,9 +56,17 @@ upgrade separate.
 ## Executor report
 
 Executor: Claude (2026-11-24). Base `1ab34ec` (the TASK-028 definition commit on
-`f1efb97`). Work is uncommitted; tree evidence: SHA-256 of the one new file
-`src/test/java/com/nurlan/loanassistant/ai/S12OfflineDialogueRegressionTest.java` is
-`ed78a66e7d4500972b3a4fe5493a56238c83b8d98570de4199a018f8e9130e83`, plus this report.
+`f1efb97`). First implementation commit `45a3947369599fd46d8201b90cdc8a59e6276820`
+(test SHA-256 `ed78a66e…130e83`); its review requested changes (see the correction
+below). The correction is committed on the same branch; its exact SHA is reported in
+the executor handoff, since a commit cannot contain its own SHA. Corrected test
+SHA-256: `210a3e01d8abdb01464b3e46fa1244f9b011b690439efa69c57c7e905fb1d536`.
+
+**Correction after review of `45a3947`.** The test now also asserts that the terminal
+operation's `result.facts` equals the public summary's `facts` (the existing question,
+sufficiency, SQL and final GET assertions are kept). This status text and
+`docs/project-status.md` were updated to reflect the committed work and the pending
+repeat review.
 
 **Changed files.** New test `S12OfflineDialogueRegressionTest` (package `ai`, because
 `forLocalTests` is package-private). It runs REAL mode on PostgreSQL 17.12 with V12
@@ -73,11 +81,19 @@ API published the repayment-source question and the repeated text is absent from
 response. History has each topic once. (2) After S12-A3 the attempt is
 `SUMMARY_READY` with no question; obligations are UNKNOWN with null value and period;
 expenses KNOWN 250000 per MONTH. (3) The four saved operation results (DB and public)
-agree with the dialogue history; the last has no question and `sufficient=true`.
+agree with the dialogue history; the last has no question and `sufficient=true`, and
+its `facts` equal the public summary's `facts` (added by the correction).
 This is a scripted offline regression, not a live model observation; the TASK-026
 live S12 status is unchanged.
 
-**Commands and actual results.**
+**Commands and actual results — corrected tree.** Focused S12 test: 1 passed, 0
+failures/errors/skipped; `git diff --check` clean; `pwsh` 7.6.8 `tools\verify.ps1`
+exit 0 (Maven 318 tests 0 failures/errors/skipped, OpenAPI 22 self-tests / 165 schemas /
+2186 responses VALID, secret-filter 99, packaging 31); then `mvnw.cmd -B -Pui-e2e verify`:
+40 browser tests, 0 failures/errors/skipped, BUILD SUCCESS. Not mutation-tested against
+production code.
+
+**Commands and actual results — first implementation `45a3947` (earlier evidence, kept).**
 - Focused test: 1 test, 0 failures/errors/skipped (passed first run).
 - `git diff --check`: clean.
 - `pwsh` 7.6.8 `-NoProfile -File .\tools\verify.ps1` (JDK 21.0.13): exit 0. Clean Maven
@@ -94,7 +110,8 @@ live S12 status is unchanged.
 (`.codex\...\TASK-023\pwsh-runtime`), not 7.6.9 as the owner mentioned; it meets the 7.4
 requirement. The Mockito/byte-buddy self-attach warning is pre-existing. No review
 package was requested. No paid or network provider call; only a loopback stub.
-Not yet done: commit, independent review, publication.
+Not yet done: repeat independent review of the corrected commit, architect
+acceptance, publication.
 
 ## Review and architect decision
 
