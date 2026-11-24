@@ -1,6 +1,6 @@
 # TASK-028 — Offline S12 dialogue regression through REAL mode
 
-**Status: owner-approved and ready for execution.** The owner approved the scope
+**Status: architect accepted. Owner approval of the publication HEAD is pending.** The owner approved the scope
 on 2026-11-24. Complexity S, low risk. Branch `task/028-s12-offline-regression`
 starts at `f1efb97b0fab623895f551b31115eced0caf61ca`, confirmed from `origin/main`
 before branch creation.
@@ -110,9 +110,17 @@ production code.
 (`.codex\...\TASK-023\pwsh-runtime`), not 7.6.9 as the owner mentioned; it meets the 7.4
 requirement. The Mockito/byte-buddy self-attach warning is pre-existing. No review
 package was requested. No paid or network provider call; only a loopback stub.
-Not yet done: repeat independent review of the corrected commit, architect
-acceptance, publication.
+Owner approval of the publication HEAD and publication are pending.
 
 ## Review and architect decision
 
-Pending independent review and architect acceptance.
+On 2026-11-24, independent repeat review passed the offline S12 regression at
+`69042b6dab85957efd9be69faafe2956baa5398d`. The local report is
+`.reviews/TASK-028-review.md`. The reviewer reproduced the focused integration
+test, separately verified that mismatched facts fail the new assertion, and
+confirmed from executor logs that `ui-e2e` ran after `verify.ps1` passed. Both
+full gates exited zero. This status update resolves the remaining wording finding.
+
+Architect decision: accepted for the approved offline scope. The published
+dialogue skips the repeated obligation question and the terminal summary agrees
+with the saved operation facts. Live S12 model behavior retains its prior status.
