@@ -86,7 +86,7 @@ class UiBrowserE2ETest {
         Files.write(dir.resolve(name+".png"),driver.getScreenshotAs(OutputType.BYTES));
     }
     void ready(){wait.until(d->d.findElement(By.id("main")).getAttribute("aria-busy")==null && !d.findElements(By.cssSelector("#main h1")).isEmpty());var checks=driver.findElements(By.linkText("Проверить сведения"));if(!checks.isEmpty()){checks.getFirst().click();wait.until(d->!d.findElements(By.id("confirm-facts")).isEmpty());}}
-    WebElement find(String id){if(id.equals("confirm-facts")){wait.until(d->!d.findElements(By.id(id)).isEmpty()||!d.findElements(By.linkText("Проверить сведения")).isEmpty());var checks=driver.findElements(By.linkText("Проверить сведения"));if(!checks.isEmpty()){checks.getFirst().click();ready();}}var found=wait.until(ExpectedConditions.presenceOfElementLocated(By.id(id)));driver.executeScript("for(let p=arguments[0].parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true",found);return wait.until(ExpectedConditions.visibilityOfElementLocated(By.id(id)));}
+    WebElement find(String id){if(id.equals("confirm-facts")){wait.until(d->!d.findElements(By.id(id)).isEmpty()||!d.findElements(By.linkText("Проверить сведения")).isEmpty());var checks=driver.findElements(By.linkText("Проверить сведения"));if(!checks.isEmpty()){checks.getFirst().click();ready();}}return wait.until(d->{try{var found=d.findElement(By.id(id));((JavascriptExecutor)d).executeScript("for(let p=arguments[0].parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true",found);var visible=d.findElement(By.id(id));return visible.isDisplayed()?visible:null;}catch(StaleElementReferenceException retryOnDomReplacement){return null;}});}
     void type(String id,String value){if(id.equals("applicationId")){driver.executeScript("const f=document.getElementById('applicationId');for(let p=f?.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true");}openFact(id);var input=find(id);input.clear();input.sendKeys(value);}
     void choose(String id,String value){openFact(id);new Select(find(id)).selectByValue(value);}
     void openFact(String id){String name=id.split("-")[0];var buttons=driver.findElements(By.cssSelector("[data-edit-fact=\""+name+"\"]"));if(!buttons.isEmpty()&&!driver.findElement(By.id(id)).isDisplayed())buttons.getFirst().click();}
@@ -257,8 +257,8 @@ class UiBrowserE2ETest {
         namedButton("Быстрый пример: пекарня").click();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM application_drafts",Integer.class)).isZero();
         namedAction("Продолжить с помощником");
-        bodyContains("Укажите источник погашения");
-        assertThat(driver.findElements(By.xpath("//*[normalize-space(text())='Укажите источник погашения (DEMO).']")).stream().filter(WebElement::isDisplayed).count()).isEqualTo(1);
+        bodyContains("Из какого источника вы планируете погашать новый кредит?");
+        assertThat(driver.findElements(By.xpath("//*[normalize-space(text())='Из какого источника вы планируете погашать новый кредит?']")).stream().filter(WebElement::isDisplayed).count()).isEqualTo(1);
         assertThat(driver.findElements(By.xpath("//h2[normalize-space()='Предварительный результат']"))).isEmpty();
         namedButton("Подставить учебный ответ").click();
         assertThat(driver.findElement(By.cssSelector("textarea[name='answer']")).getAttribute("value")).isEqualTo("Источник: бизнес.");
@@ -344,23 +344,23 @@ class UiBrowserE2ETest {
     }
 
     @Test @Order(4) void fifthAnswerFailureCannotConfirmOrPublishSixthQuestion()throws Exception {
-        String id=createByHttp(DemoFactDialogueAdapter.FIVE);go("#/entrepreneur/"+id);start();
-        for(int round=1;round<=5;round++){
-            if(round==5)doThrow(new IllegalStateException("Explicit test provider failure")).when(dialogue).process(any());
-            if(round<5){
+        String id=createByHttp(DemoFactDialogueAdapter.CONFLICT_SOURCE);go("#/entrepreneur/"+id);start();
+        for(int round=1;round<=4;round++){
+            if(round==4)doThrow(new IllegalStateException("Explicit test provider failure")).when(dialogue).process(any());
+            if(round<3){
                 namedButton("Не знаю").click();
                 assertThat(driver.findElement(By.cssSelector("textarea[name='answer']")).getAttribute("value")).isEqualTo("Не знаю.");
                 assertThat(get("/api/applications/"+id+"/fact-attempts/"+attemptId()).path("completedRounds").asInt()).isEqualTo(round-1);
                 namedAction("Отправить ответ");ready();
-            }else answer(DemoFactDialogueAdapter.FIFTH);
-            if(round==5){bodyContains("Техническая ошибка");assertThat(driver.findElements(By.id("confirm-facts"))).isEmpty();
+            }else answer(round==3?DemoFactDialogueAdapter.THIRD_CONFLICT:"Не знаю.");
+            if(round==4){bodyContains("Техническая ошибка");assertThat(driver.findElements(By.id("confirm-facts"))).isEmpty();
                 doAnswer(a->new DemoFactDialogueAdapter().process(a.getArgument(0))).when(dialogue).process(any());changes("advance-attempt");
             }else assertThat(driver.findElements(By.id("confirm-facts"))).isEmpty();
-        }        find("confirm-facts");choose("monthlyRevenue-state","CONFLICT");type("monthlyRevenue-conflict","Сохраняю противоречие исходного текста и пятого ответа.");changes("confirm-facts");
+        }        find("confirm-facts");choose("monthlyRevenue-state","CONFLICT");type("monthlyRevenue-conflict","Сохраняю противоречие исходного текста и третьего ответа.");changes("confirm-facts");
         var a=get("/api/applications/"+id+"/fact-attempts/"+attemptId());
-        assertThat(a.path("dialogue")).hasSize(5);assertThat(a.path("processedRounds").asInt()).isEqualTo(5);
-        assertThat(a.path("completedRounds").asInt()).isEqualTo(5);assertThat(driver.findElements(By.id("save-answer"))).isEmpty();
-        for(int i=0;i<4;i++)assertThat(a.path("dialogue").get(i).path("answer").path("text").asText()).isEqualTo("Не знаю.");
+        assertThat(a.path("dialogue")).hasSize(4);assertThat(a.path("processedRounds").asInt()).isEqualTo(4);
+        assertThat(a.path("completedRounds").asInt()).isEqualTo(4);assertThat(driver.findElements(By.id("save-answer"))).isEmpty();
+        for(int i=0;i<4;i++)assertThat(a.path("dialogue").get(i).path("answer").path("text").asText()).isEqualTo(i==2?DemoFactDialogueAdapter.THIRD_CONFLICT:"Не знаю.");
     }
 
     @Test @Order(5) void failedAnalysisIsTechnicalAndAllVerdictsAreVisible()throws Exception {
@@ -765,7 +765,7 @@ class UiBrowserE2ETest {
     void workshopToFirstResult()throws Exception {
         driver.get(origin+"/#/entrepreneur");settled();
         fillExample("Полный пример: мастерская");
-        namedAction("Продолжить с помощником");bodyContains("платежа по действующему кредиту");
+        namedAction("Продолжить с помощником");bodyContains("действующие кредиты или другие регулярные платежи по обязательствам");
         assertThat(driver.findElement(By.id("workshop-help")).isDisplayed()).isTrue();
         namedButton("Не знаю").click();assertThat(driver.findElement(By.cssSelector("textarea[name='answer']")).getAttribute("value")).isEqualTo("Не знаю.");
         namedAction("Отправить ответ");
@@ -786,7 +786,7 @@ class UiBrowserE2ETest {
         assertThat(fieldValue("loanPurpose")).isEqualTo("Закупка запчастей и расходных материалов");assertThat(fieldValue("businessDescription")).contains("Есть действующий кредит.");
         assertThat(rowCount("application_drafts")).isEqualTo(drafts);assertThat(commandJournal()).isEmpty(); // filling creates nothing and sends nothing
         narrowCapture("task023-workshop-form");
-        namedAction("Продолжить с помощником");bodyContains("платежа по действующему кредиту");
+        namedAction("Продолжить с помощником");bodyContains("действующие кредиты или другие регулярные платежи по обязательствам");
         String id=currentApp();
         assertThat(rowCount("application_drafts")).isEqualTo(drafts+1);assertThat(rowCount("fact_attempts")).isEqualTo(attempts+1);
         narrowCapture("task023-workshop-question");
@@ -948,7 +948,7 @@ class UiBrowserE2ETest {
         // the quick bakery example still selects the older dialogue (source question) and the bakery analysis
         driver.get(origin+"/#/entrepreneur");settled();
         fillExample("Быстрый пример: пекарня");
-        namedAction("Продолжить с помощником");bodyContains("Укажите источник погашения");
+        namedAction("Продолжить с помощником");bodyContains("Из какого источника вы планируете погашать новый кредит?");
         assertThat(driver.findElements(By.id("workshop-help"))).isEmpty();
         namedButton("Подставить учебный ответ").click();namedAction("Отправить ответ");
         namedLink("Проверить сведения");
@@ -958,7 +958,7 @@ class UiBrowserE2ETest {
         assertThat(driver.findElement(By.cssSelector("[data-verdict]")).getAttribute("data-verdict")).isEqualTo("RECOMMEND_FOR_REVIEW");
     }
     @Test @Order(38) void workshopUnsupportedAnswerExplainsDemoLimitAndExplicitNewConversationSucceeds()throws Exception {
-        go("#/entrepreneur");fillExample("Полный пример: мастерская");namedAction("Продолжить с помощником");bodyContains("платежа по действующему кредиту");
+        go("#/entrepreneur");fillExample("Полный пример: мастерская");namedAction("Продолжить с помощником");bodyContains("действующие кредиты или другие регулярные платежи по обязательствам");
         String id=currentApp(),aid=attemptId();
         String bad="Около тридцати тысяч";type("answer",bad);
         int analyses=rowCount("ai_extractions");

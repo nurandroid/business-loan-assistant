@@ -53,14 +53,14 @@ class FactConfirmationHttpIntegrationTest extends FactDialogueHttpIntegrationTes
     }
     @Test void fifthCorrectionAndUnresolvedConflict()throws Exception {
         for(boolean resolve:List.of(false,true)) {
-            String p=attempt(DemoFactDialogueAdapter.FIVE);var r=advance(p,key());
-            for(int i=1;i<=5;i++){success(send("POST",p+"/answers",answer(body(r),i==5?DemoFactDialogueAdapter.FIFTH:"Не знаю."),key()));if(i==5)code(send("POST",p+"/confirmations",request(body(r)).toString(),key()),409,"DIALOG_STATE_CONFLICT");r=advance(p,key());success(r);}
+            String p=attempt(DemoFactDialogueAdapter.CONFLICT_SOURCE);var r=advance(p,key());
+            for(int i=1;i<=4;i++){success(send("POST",p+"/answers",answer(body(r),i==3?DemoFactDialogueAdapter.THIRD_CONFLICT:"Не знаю."),key()));if(i==4)code(send("POST",p+"/confirmations",request(body(r)).toString(),key()),409,"DIALOG_STATE_CONFLICT");r=advance(p,key());success(r);}
             var q=request(body(r));ObjectNode revenue=(ObjectNode)q.path("facts").path("monthlyRevenue");
             if(resolve)revenue.put("state","KNOWN").put("value",700000).put("period","MONTH").putNull("conflictDescription");
             var saved=send("POST",p+"/confirmations",q.toString(),key());success(saved);
             JsonNode confirmed=body(saved).path("facts").path("monthlyRevenue");assertThat(confirmed.path("candidates")).hasSize(2);
-            assertThat(confirmed.path("state").asText()).isEqualTo(resolve?"KNOWN":"CONFLICT");assertThat(body(saved).path("processedRounds").asInt()).isEqualTo(5);
-            JsonNode history=body(send("GET",p,null,null));assertThat(history.path("facts").path("monthlyRevenue").path("candidates")).hasSize(2);assertThat(history.path("dialogue")).hasSize(5);
+            assertThat(confirmed.path("state").asText()).isEqualTo(resolve?"KNOWN":"CONFLICT");assertThat(body(saved).path("processedRounds").asInt()).isEqualTo(4);
+            JsonNode history=body(send("GET",p,null,null));assertThat(history.path("facts").path("monthlyRevenue").path("candidates")).hasSize(2);assertThat(history.path("dialogue")).hasSize(4);
         }
     }
     @Test void strictRequestsReadinessNoOpPutAndVersionOrder()throws Exception {

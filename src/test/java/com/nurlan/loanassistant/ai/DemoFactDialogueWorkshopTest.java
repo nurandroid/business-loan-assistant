@@ -57,12 +57,13 @@ class DemoFactDialogueWorkshopTest {
         assertThat(a.result().sufficient()).isTrue();assertThat(facts(a).path("repaymentSource").path("value").asText()).isEqualTo("бизнес");
         var complete=adapter.process(input(DemoFactDialogueAdapter.COMPLETE,0));assertThat(complete.result().sufficient()).isTrue();
         assertThat(facts(complete).path("existingObligationPayments").path("state").asText()).isEqualTo("KNOWN");
-        // FIVE: four «Не знаю.» then the fifth answer; the workshop rules do not leak into it.
-        var five=new ArrayList<String>();for(int i=1;i<=4;i++) five.add("Не знаю.");
-        var fourth=input(DemoFactDialogueAdapter.FIVE,4,five.toArray(String[]::new));assertThat(adapter.process(fourth).result().sufficient()).isFalse();
-        unsupported(input(DemoFactDialogueAdapter.FIVE,1,"Не знаю"));
-        var fifth=input(DemoFactDialogueAdapter.FIVE,5,"Не знаю.","Не знаю.","Не знаю.","Не знаю.",DemoFactDialogueAdapter.FIFTH);
-        var last=adapter.process(fifth);assertThat(last.result().question()).isNull();assertThat(facts(last).path("monthlyRevenue").path("state").asText()).isEqualTo("CONFLICT");
+        // CONFLICT_SOURCE: «Не знаю.» twice, then the revenue-correcting third answer; workshop rules do not leak into it.
+        var third=input(DemoFactDialogueAdapter.CONFLICT_SOURCE,2,"Не знаю.","Не знаю.");assertThat(adapter.process(third).result().sufficient()).isFalse();
+        unsupported(input(DemoFactDialogueAdapter.CONFLICT_SOURCE,1,"Не знаю"));
+        var fourth=input(DemoFactDialogueAdapter.CONFLICT_SOURCE,4,"Не знаю.","Не знаю.",DemoFactDialogueAdapter.THIRD_CONFLICT,"Не знаю.");
+        var last=adapter.process(fourth);assertThat(last.result().sufficient()).isFalse();assertThat(facts(last).path("monthlyRevenue").path("state").asText()).isEqualTo("CONFLICT");
+        assertThat(facts(last).path("repaymentSource").path("state").asText()).isEqualTo("KNOWN");assertThat(facts(last).path("repaymentSource").path("value").asText()).isEqualTo("бизнес");
+        assertThat(facts(adapter.process(third)).path("repaymentSource").path("state").asText()).isEqualTo("UNKNOWN");
         // the workshop description with the bakery answer, and the bakery description with the workshop question flow, do not mix
         unsupported(input("Другое описание",0));
     }

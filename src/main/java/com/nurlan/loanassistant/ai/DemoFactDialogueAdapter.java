@@ -9,9 +9,10 @@ import java.util.List;
 public final class DemoFactDialogueAdapter implements FactDialogueAdapter {
     public static final String COMPLETE="Выручка 900000 рублей в месяц. Расходы 600000 рублей в месяц. Платежи 50000 рублей в месяц. Источник: бизнес.";
     public static final String INCOMPLETE="Выручка 900000 рублей в месяц. Расходы 600000 рублей в месяц. Платежи 50000 рублей в месяц.";
-    public static final String FIVE="Выручка 900000 рублей в месяц. DEMO: пять уточнений.";
+    public static final String CONFLICT_SOURCE="Выручка 900000 рублей в месяц. DEMO: проверка конфликтующей выручки.";
     public static final String ANSWER="Источник: бизнес.";
-    public static final String FIFTH="Выручка 700000 рублей в месяц.";
+    /** Third answer (asked: repayment source) answers it and also states a conflicting revenue. */
+    public static final String THIRD_CONFLICT="Источник: бизнес. Выручка 700000 рублей в месяц.";
     /** Isolated TASK-023 scenario: an existing loan whose payment the entrepreneur does not know. */
     public static final String WORKSHOP="Мастерская ремонтирует бытовую технику. Ежемесячная выручка 900000 RUB, операционные расходы 600000 RUB в месяц. Есть действующий кредит. Источник погашения нового кредита — выручка мастерской.";
     public static final String WORKSHOP_QUESTION="Каков размер ежемесячного платежа по действующему кредиту? Если вы его не знаете, так и ответьте (DEMO).";
@@ -20,26 +21,36 @@ public final class DemoFactDialogueAdapter implements FactDialogueAdapter {
         var metadata=new ExtractionMetadata(null,"v1","v1",Duration.ZERO,0,null,null);
         String source=input.businessDescription();
         if(WORKSHOP.equals(source)) return workshop(input,metadata);
-        boolean five=FIVE.equals(source), complete=COMPLETE.equals(source), incomplete=INCOMPLETE.equals(source);
+        boolean five=CONFLICT_SOURCE.equals(source), complete=COMPLETE.equals(source), incomplete=INCOMPLETE.equals(source);
         if(!five && !complete && !incomplete) throw unsupported(metadata);
         for(var round:input.history()) {
-            String expected=five?(round.number()==5?FIFTH:"Не знаю."):ANSWER;
+            String expected=five?(round.number()==3?THIRD_CONFLICT:"Не знаю."):ANSWER;
             if(!expected.equals(round.answer().strip()) || (!five && round.number()!=1)) throw unsupported(metadata);
         }
         ObjectNode root=JSON.createObjectNode().put("capacityExceeded",false);
         ObjectNode result=root.putObject("result"), facts=result.putObject("facts");
         boolean sufficient=!five && (complete || input.expectedRound()==1);
         result.put("sufficient",sufficient);
+        // V11 compatibility can still reach the five-answer boundary before V12 topic planning.
         if(sufficient || input.expectedRound()==5) result.putNull("question");
         else result.putObject("question").put("text",five?"Уточните сведения о бизнесе (DEMO).":"Укажите источник погашения (DEMO).");
         var revenue=facts.putObject("monthlyRevenue");
         money(revenue,900000,"Выручка 900000 рублей в месяц.","SOURCE_TEXT",null);
-        if(five && input.expectedRound()==5) {
-            revenue.put("state","CONFLICT").putNull("value").putNull("period").put("conflictDescription","В исходном тексте и пятом ответе указана разная выручка.");
-            candidate(revenue,700000,FIFTH,"USER_ANSWER",5);
+        // The planner asks expenses, obligations and source; the third answer conflicts, so revenue is asked once as the fourth topic.
+        if(five && input.expectedRound()>=3) {
+            revenue.put("state","CONFLICT").putNull("value").putNull("period").put("conflictDescription","В исходном тексте и третьем ответе указана разная выручка.");
+            candidate(revenue,700000,"Выручка 700000 рублей в месяц.","USER_ANSWER",3);
         }
         ObjectNode expenses=facts.putObject("operatingExpenses"), obligations=facts.putObject("existingObligationPayments"), repayment=facts.putObject("repaymentSource");
-        if(five) {unknown(expenses,true);unknown(obligations,true);unknown(repayment,false);}
+        if(five) {
+            unknown(expenses,true);unknown(obligations,true);
+            // Answers 1 and 2 («Не знаю.») respond to expenses and obligations and stay UNKNOWN; answer 3 responds to
+            // the asked repayment source (KNOWN) and additionally states a conflicting revenue, asked once as topic 4.
+            if(input.expectedRound()>=3) {
+                repayment.put("state","KNOWN").put("value","бизнес").putNull("conflictDescription");
+                repayment.putArray("candidates").addObject().put("origin","USER_ANSWER").put("round",3).put("quote",ANSWER).put("submittedValue","бизнес").putNull("period");
+            } else unknown(repayment,false);
+        }
         else {
             money(expenses,600000,"Расходы 600000 рублей в месяц.","SOURCE_TEXT",null);
             money(obligations,50000,"Платежи 50000 рублей в месяц.","SOURCE_TEXT",null);

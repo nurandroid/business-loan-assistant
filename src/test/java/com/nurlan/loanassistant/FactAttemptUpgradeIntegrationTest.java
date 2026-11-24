@@ -85,7 +85,7 @@ class FactAttemptUpgradeIntegrationTest {
         }
         try (var ctx = start()) {
             var jdbc = ctx.getBean(JdbcTemplate.class);
-            assertThat(jdbc.queryForObject("SELECT max(version::int) FROM flyway_schema_history", Integer.class)).isEqualTo(11);
+            assertThat(jdbc.queryForObject("SELECT max(version::int) FROM flyway_schema_history", Integer.class)).isEqualTo(12);
             assertThat(jdbc.queryForList("SELECT * FROM application_versions ORDER BY data_version")).isEqualTo(oldVersions);
             assertThat(jdbc.queryForList("SELECT * FROM ai_extractions").stream().map(row -> { var oldColumns = new java.util.HashMap<String,Object>(); for(var column : oldMonthly.getFirst().keySet()) oldColumns.put(column,row.get(column)); return oldColumns; }).toList()).isEqualTo(oldMonthly);
             assertThat(jdbc.queryForList("SELECT * FROM application_creation_keys")).isEqualTo(oldCreateKeys);
@@ -147,6 +147,69 @@ class FactAttemptUpgradeIntegrationTest {
             assertThat(send("POST",attemptPath+"/confirmations",request.toString(),UUID.randomUUID().toString()).statusCode()).isEqualTo(201);
         }
     }
+    @Test void populatedV11DialogueSurvivesV12AsLegacyUnclassifiedAndPublishesSummaryNext() throws Exception {
+        String schema="upgrade_027",attemptKey=UUID.randomUUID().toString(),advanceKey=UUID.randomUUID().toString(),answerKey=UUID.randomUUID().toString();
+        String[] properties={"--spring.flyway.default-schema="+schema,"--spring.datasource.hikari.schema="+schema};
+        var json=FactAttemptHttpIntegrationTest.JSON;
+        String path,attemptPath;HttpResponse<String> advanced,answered;
+        List<Map<String,Object>> questions,answers,operations,results;
+        try(var ctx=start(properties[0],properties[1],"--spring.flyway.target=11")) {
+            path=location(send("POST","/api/applications",FactAttemptHttpIntegrationTest.draft()
+                .put("businessDescription",com.nurlan.loanassistant.ai.DemoFactDialogueAdapter.INCOMPLETE).toString(),UUID.randomUUID().toString()));
+            attemptPath=location(send("POST",path+"/fact-attempts","{\"dataVersion\":1}",attemptKey));
+            // The current code cannot publish a question on V11 (no topic column), so write the V11 row shape directly.
+            var jdbc=ctx.getBean(JdbcTemplate.class);
+            UUID app=UUID.fromString(path.substring(path.lastIndexOf('/')+1)),attempt=UUID.fromString(attemptPath.substring(attemptPath.lastIndexOf('/')+1)),op=UUID.randomUUID(),questionId=UUID.randomUUID();
+            var fact=new com.nurlan.loanassistant.ai.BusinessFacts.Candidate(com.nurlan.loanassistant.ai.BusinessFacts.Origin.SOURCE_TEXT,1,attempt,null,"Выручка 900000 рублей в месяц.",new java.math.BigDecimal("900000"),com.nurlan.loanassistant.ai.BusinessFacts.Period.MONTH);
+            var known=new com.nurlan.loanassistant.ai.BusinessFacts.MonetaryFact(com.nurlan.loanassistant.ai.BusinessFacts.State.KNOWN,new java.math.BigDecimal("900000"),com.nurlan.loanassistant.ai.BusinessFacts.Period.MONTH,List.of(fact),null);
+            var unknown=new com.nurlan.loanassistant.ai.BusinessFacts.MonetaryFact(com.nurlan.loanassistant.ai.BusinessFacts.State.UNKNOWN,null,null,List.of(),null);
+            var facts=new com.nurlan.loanassistant.ai.BusinessFacts(known,known,unknown,new com.nurlan.loanassistant.ai.BusinessFacts.TextFact(com.nurlan.loanassistant.ai.BusinessFacts.State.UNKNOWN,null,List.of(),null));
+            var mapper=ctx.getBean(com.fasterxml.jackson.databind.ObjectMapper.class);
+            String result=mapper.writeValueAsString(new com.nurlan.loanassistant.ai.FactModelResult(facts,new com.nurlan.loanassistant.ai.FactModelResult.Question("Укажите источник погашения (DEMO)."),false));
+            jdbc.update("INSERT INTO ai_extractions(operation_id,application_id,data_version,idempotency_key,purpose,attempt_id,expected_round,mode,status,accounting_status,instruction_version,schema_version,sends) VALUES(?,?,1,?,'BUSINESS_FACTS_EXTRACTION',?,0,'DEMO','RUNNING','NOT_APPLICABLE','v1','v1',0)",op,app,UUID.fromString(advanceKey),attempt);
+            jdbc.update("INSERT INTO fact_advance_keys VALUES(?,?,?,?,?)",app,attempt,UUID.fromString(advanceKey),"1",op);
+            jdbc.update("UPDATE ai_extractions SET status='SUCCEEDED',completed_at=clock_timestamp(),fact_result=?::jsonb WHERE operation_id=?",result,op);
+            jdbc.update("UPDATE fact_attempts SET facts=?::jsonb,processed_rounds=0,state='AWAITING_ANSWER' WHERE attempt_id=?",mapper.writeValueAsString(facts),attempt);
+            jdbc.update("INSERT INTO fact_questions(application_id,attempt_id,round,question_id,question,operation_id) VALUES(?,?,1,?,?,?)",app,attempt,questionId,"Укажите источник погашения (DEMO).",op);
+            advanced=send("GET",attemptPath,null,null);assertThat(advanced.statusCode()).isEqualTo(200);
+            var question=json.readTree(advanced.body()).path("dialogue").get(0).path("question");
+            answered=send("POST",attemptPath+"/answers",json.createObjectNode().put("round",1).put("questionId",question.path("questionId").asText())
+                .put("answer",com.nurlan.loanassistant.ai.DemoFactDialogueAdapter.ANSWER).toString(),answerKey);
+            assertThat(answered.statusCode()).isEqualTo(201);
+            questions=jdbc.queryForList("SELECT * FROM fact_questions");answers=jdbc.queryForList("SELECT * FROM fact_answers");
+            operations=jdbc.queryForList("SELECT * FROM ai_extractions");results=jdbc.queryForList("SELECT * FROM fact_advance_results");
+            assertThat(questions).hasSize(1);
+        }
+        try(var ctx=start(properties)) {
+            var jdbc=ctx.getBean(JdbcTemplate.class);
+            assertThat(jdbc.queryForList("SELECT topic FROM fact_questions",String.class)).containsExactly("LEGACY_UNCLASSIFIED");
+            // Every pre-existing column is byte-for-byte unchanged; only the new topic column is added.
+            assertThat(withoutNewColumns(jdbc.queryForList("SELECT * FROM fact_questions"),questions)).isEqualTo(questions);
+            assertThat(jdbc.queryForList("SELECT * FROM fact_answers")).isEqualTo(answers);
+            assertThat(withoutNewColumns(jdbc.queryForList("SELECT * FROM ai_extractions"),operations)).isEqualTo(operations);
+            assertThat(jdbc.queryForList("SELECT * FROM fact_advance_results")).isEqualTo(results);
+            assertThat(send("GET",attemptPath,null,null).statusCode()).isEqualTo(200);
+            // The next accepted answer is processed: refreshed summary, no guessed topic and no new question.
+            var next=send("POST",attemptPath+"/advance","{\"expectedDataVersion\":1}",UUID.randomUUID().toString());
+            assertThat(next.statusCode()).isEqualTo(201);
+            var body=json.readTree(next.body());
+            assertThat(body.path("state").asText()).isEqualTo("SUMMARY_READY");assertThat(body.path("processedRounds").asInt()).isEqualTo(1);
+            assertThat(body.path("dialogue")).hasSize(1);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM fact_questions",Integer.class)).isEqualTo(1);
+            // V12 canonical-topic uniqueness exists in PostgreSQL: unique, partial (legacy rows excluded) and on exactly application/attempt/topic.
+            var index=jdbc.queryForMap("SELECT i.indisunique AS uniq,pg_get_expr(i.indpred,i.indrelid) AS pred,pg_get_indexdef(i.indexrelid) AS def FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE c.relname='fact_questions_topic_once' AND i.indrelid='fact_questions'::regclass");
+            assertThat(index.get("uniq")).isEqualTo(true);
+            assertThat((String)index.get("def")).contains("(application_id, attempt_id, topic)");
+            assertThat((String)index.get("pred")).contains("LEGACY_UNCLASSIFIED").contains("<>");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM pg_constraint WHERE conname='fact_questions_topic_check' AND conrelid='fact_questions'::regclass",Integer.class)).isEqualTo(1);
+            // Append-only history still rejects mutation, including of the migrated topic.
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update("UPDATE fact_questions SET topic='MONTHLY_REVENUE'"))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+        }
+    }
+    private static List<Map<String,Object>> withoutNewColumns(List<Map<String,Object>> rows,List<Map<String,Object>> original) {
+        return rows.stream().map(row -> {var kept=new HashMap<String,Object>();for(var col:original.getFirst().keySet())kept.put(col,row.get(col));return (Map<String,Object>)kept;}).toList();
+    }
     @Test void populatedV5AttemptAndCreationReplaySurviveV6() throws Exception {
         String schema="upgrade_015";
         org.flywaydb.core.Flyway.configure().dataSource(DB.getJdbcUrl(),DB.getUsername(),DB.getPassword())
@@ -169,7 +232,7 @@ class FactAttemptUpgradeIntegrationTest {
             });
         }
         try(var ctx=start(properties)) {
-            assertThat(ctx.getBean(JdbcTemplate.class).queryForObject("SELECT max(version::int) FROM flyway_schema_history",Integer.class)).isEqualTo(11);
+            assertThat(ctx.getBean(JdbcTemplate.class).queryForObject("SELECT max(version::int) FROM flyway_schema_history",Integer.class)).isEqualTo(12);
             assertThat(send("GET",location,null,null).body()).isEqualTo(saved);
             var replay=send("POST",path+"/fact-attempts","{\"dataVersion\":1}",k.toString());
             assertThat(replay.statusCode()).isEqualTo(201);assertThat(replay.body()).isEqualTo(saved);

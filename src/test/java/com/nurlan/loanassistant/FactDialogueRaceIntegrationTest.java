@@ -69,36 +69,75 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
         }
     }
     @Test void fifthFailureExpiryAndRetryPreserveAnswerAndEvidence()throws Exception {
-        var path=attempt(DemoFactDialogueAdapter.FIVE);var r=advance(path,key());success(r);
-        for(int i=1;i<=5;i++) {
-            success(send("POST",path+"/answers",answer(body(r),i==5?DemoFactDialogueAdapter.FIFTH:"Не знаю."),key()));
-            if(i<5) {r=advance(path,key());success(r);}
+        var path=attempt(DemoFactDialogueAdapter.CONFLICT_SOURCE);var r=advance(path,key());success(r);
+        for(int i=1;i<=4;i++) {
+            success(send("POST",path+"/answers",answer(body(r),i==3?DemoFactDialogueAdapter.THIRD_CONFLICT:"Не знаю."),key()));
+            if(i<4) {r=advance(path,key());success(r);}
         }
         reset(adapter); when(adapter.process(any())).thenThrow(new ExtractionException(ExtractionException.Kind.PROVIDER,new ExtractionMetadata(null,"v1","v1",Duration.ZERO,2,null,null)));
-        var failed=advance(path,key());success(failed);assertThat(body(failed).path("completedRounds").asInt()).isEqualTo(5);
-        assertThat(body(failed).path("processedRounds").asInt()).isEqualTo(4);assertThat(body(failed).path("state").asText()).isEqualTo("COLLECTING");
+        var failed=advance(path,key());success(failed);assertThat(body(failed).path("completedRounds").asInt()).isEqualTo(4);
+        assertThat(body(failed).path("processedRounds").asInt()).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM fact_questions WHERE attempt_id=?",Integer.class,UUID.fromString(path.substring(path.lastIndexOf('/')+1)))).isEqualTo(4);assertThat(body(failed).path("state").asText()).isEqualTo("COLLECTING");
         var confirmationRequest=JSON.createObjectNode().put("expectedDataVersion",1).set("facts",body(failed).path("facts"));
         assertThat(send("POST",path+"/confirmations",confirmationRequest.toString(),key()).statusCode()).isEqualTo(409);        reset(adapter); when(adapter.process(any())).thenAnswer(call -> {
             UUID op=jdbc.queryForObject("SELECT operation_id FROM ai_extractions WHERE attempt_id=? AND status='RUNNING'",UUID.class,UUID.fromString(path.substring(path.lastIndexOf('/')+1)));
             expire(op);return new DemoFactDialogueAdapter().process(call.getArgument(0));
         });
-        var expired=advance(path,key());success(expired);assertThat(body(expired).path("processedRounds").asInt()).isEqualTo(4);
-        assertThat(body(expired).path("completedRounds").asInt()).isEqualTo(5);
+        var expired=advance(path,key());success(expired);assertThat(body(expired).path("processedRounds").asInt()).isEqualTo(3);
+        assertThat(body(expired).path("completedRounds").asInt()).isEqualTo(4);
         assertThat(send("POST",path+"/confirmations",confirmationRequest.toString(),key()).statusCode()).isEqualTo(409);
         reset(adapter); when(adapter.process(any())).thenAnswer(call -> {
             var d=new DemoFactDialogueAdapter().process(call.getArgument(0));
-            return new FactDialogueResult(new FactModelResult(d.result().facts(),new FactModelResult.Question("Sixth?"),false),d.metadata());
+            return new FactDialogueResult(new FactModelResult(d.result().facts(),new FactModelResult.Question("Inconsistent?"),true),d.metadata());
         });
         var invalid=advance(path,key());success(invalid);
         var history=body(invalid).path("operations");assertThat(history.get(history.size()-1).path("error").path("code").asText()).isEqualTo("INVALID_RESPONSE");
-        assertThat(body(invalid).path("processedRounds").asInt()).isEqualTo(4);
+        assertThat(body(invalid).path("processedRounds").asInt()).isEqualTo(3);
         reset(adapter); when(adapter.process(any())).thenAnswer(call -> new DemoFactDialogueAdapter().process(call.getArgument(0)));
-        var retry=advance(path,key());success(retry);assertThat(body(retry).path("processedRounds").asInt()).isEqualTo(5);
-        assertThat(body(retry).path("dialogue")).hasSize(5);assertThat(body(retry).path("facts").path("monthlyRevenue").path("candidates")).hasSize(2);
+        var retry=advance(path,key());success(retry);assertThat(body(retry).path("processedRounds").asInt()).isEqualTo(4);
+        assertThat(body(retry).path("dialogue")).hasSize(4);assertThat(body(retry).path("state").asText()).isEqualTo("SUMMARY_READY");assertThat(body(retry).path("facts").path("monthlyRevenue").path("candidates")).hasSize(2);
+        assertThat(body(retry).path("facts").path("repaymentSource").path("state").asText()).isEqualTo("KNOWN");
+        assertThat(body(retry).path("facts").path("existingObligationPayments").path("state").asText()).isEqualTo("UNKNOWN");
         confirmationRequest=JSON.createObjectNode().put("expectedDataVersion",1).set("facts",body(retry).path("facts").deepCopy());
         ((com.fasterxml.jackson.databind.node.ObjectNode)confirmationRequest.path("facts").path("monthlyRevenue")).put("state","KNOWN").put("value",700000).put("period","MONTH").putNull("conflictDescription");
         clearInvocations(adapter);var confirmed=send("POST",path+"/confirmations",confirmationRequest.toString(),key());success(confirmed);verifyNoInteractions(adapter);
         assertThat(body(confirmed).path("facts").path("monthlyRevenue").path("value").asInt()).isEqualTo(700000);
+    }
+    /** TASK-027 criterion 5: concurrent advances of one accepted answer are serialized; no duplicate question or topic. */
+    @Test void concurrentAdvancesSerializeAndNeverPublishDuplicateQuestionOrTopic()throws Exception {
+        var path=attempt(DemoFactDialogueAdapter.CONFLICT_SOURCE);var first=advance(path,key());success(first);
+        success(send("POST",path+"/answers",answer(body(first),"Не знаю."),key()));
+        UUID attemptId=UUID.fromString(path.substring(path.lastIndexOf('/')+1));
+        var calls=new java.util.concurrent.atomic.AtomicInteger();
+        var entered=new CountDownLatch(1);var release=new CountDownLatch(1);
+        reset(adapter); when(adapter.process(any())).thenAnswer(call -> {
+            calls.incrementAndGet();entered.countDown();
+            // The winning call is held until every other request has returned, so the overlap is deterministic.
+            if(!release.await(20,TimeUnit.SECONDS))throw new IllegalStateException("release not signalled");
+            return new DemoFactDialogueAdapter().process(call.getArgument(0));});
+        int n=6;var start=new CountDownLatch(1);var codes=new ArrayList<Integer>();
+        try(var pool=Executors.newFixedThreadPool(n)) {
+            var futures=new ArrayList<Future<HttpResponse<String>>>();
+            try {
+                for(int i=0;i<n;i++) {String k=key();futures.add(pool.submit(()->{start.await();return advance(path,k);}));}
+                start.countDown();
+                assertThat(entered.await(10,TimeUnit.SECONDS)).isTrue();
+                long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(15);
+                while(futures.stream().filter(Future::isDone).count()<n-1&&System.nanoTime()<deadline)Thread.sleep(10);
+                assertThat(futures.stream().filter(Future::isDone).count()).isEqualTo(n-1);
+            } finally {release.countDown();}
+            for(var f:futures) codes.add(f.get(30,TimeUnit.SECONDS).statusCode());
+        }
+        // Losers are rejected or told the operation is active; none fails with a server error.
+        assertThat(codes).allMatch(c->c==200||c==201||c==202||c==409).anyMatch(c->c==200||c==201);
+        // The accepted answer was processed by exactly one operation, which published exactly one new question.
+        assertThat(calls.get()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ai_extractions WHERE attempt_id=? AND status='SUCCEEDED'",Integer.class,attemptId)).isEqualTo(2);
+        assertThat(jdbc.queryForList("SELECT topic FROM fact_questions WHERE attempt_id=? ORDER BY round",String.class,attemptId))
+            .containsExactly("OPERATING_EXPENSES","EXISTING_OBLIGATION_PAYMENTS");
+        var after=body(send("GET",path,null,null));
+        assertThat(after.path("processedRounds").asInt()).isEqualTo(1);assertThat(after.path("completedRounds").asInt()).isEqualTo(1);
+        assertThat(after.path("state").asText()).isEqualTo("AWAITING_ANSWER");
     }
     @Test void sharedBudgetUnknownAndRejectedKeyReusable()throws Exception {
         var path=attempt(DemoFactDialogueAdapter.COMPLETE);String k=key();

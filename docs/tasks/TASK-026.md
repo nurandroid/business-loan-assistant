@@ -2,8 +2,11 @@
 
 Status: owner accepted the completed controlled pilot with open defect
 TASK-026-KNOWN1 on 2026-11-19 ("go" after the explicit acceptance proposal).
-Publication and CI are pending. This is acceptance of evaluation evidence, not
-an S12 semantic PASS. No further paid run is authorized. UNKNOWN reserve retained.
+Closed on 2026-11-19 after publication and green CI. GitHub Actions screenshot
+provided by the owner shows Verify #56 green on `main` for merge
+`5abc853ee9d5645a84f171f54ad75b277a35fe4f`; read-only `git ls-remote` independently
+verified `origin/main` at the same SHA. This is acceptance of evaluation evidence,
+not an S12 semantic PASS. No further paid run is authorized. UNKNOWN reserve retained.
 Earlier sections below are chronological records.
 Base: `b624dfe8377f33d7c8d5e7a5512c6315f314a32a` (accepted/published TASK-025).
 

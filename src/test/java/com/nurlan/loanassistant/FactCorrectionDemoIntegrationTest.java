@@ -88,7 +88,7 @@ class FactCorrectionDemoIntegrationTest {
         String attempt=h.send("POST",app+"/fact-attempts","{\"dataVersion\":1}",key()).headers().firstValue("location").orElseThrow();
         var question=h.body(h.advance(attempt,key()));
         assertThat(question.path("state").asText()).isEqualTo("AWAITING_ANSWER");
-        assertThat(question.path("dialogue").get(0).path("question").path("text").asText()).contains("платежа по действующему кредиту");
+        assertThat(question.path("dialogue").get(0).path("question").path("text").asText()).contains("действующие кредиты или другие регулярные платежи по обязательствам");
         h.success(h.send("POST",attempt+"/answers",h.answer(question,firstAnswer),key()));
         var afterAnswer=h.body(h.send("GET",attempt,null,null));assertThat(afterAnswer.path("completedRounds").asInt()).isEqualTo(1);assertThat(afterAnswer.path("processedRounds").asInt()).isZero();
         var summary=h.body(h.advance(attempt,key()));
@@ -156,7 +156,7 @@ class FactCorrectionDemoIntegrationTest {
         var h=harness();
         String app=h.send("POST","/api/applications",FactAttemptHttpIntegrationTest.draft().put("requestedAmount",600000).put("termMonths",12).put("businessDescription",DemoFactDialogueAdapter.INCOMPLETE).toString(),key()).headers().firstValue("location").orElseThrow();
         String attempt=h.send("POST",app+"/fact-attempts","{\"dataVersion\":1}",key()).headers().firstValue("location").orElseThrow();
-        var q=h.body(h.advance(attempt,key()));assertThat(q.path("dialogue").get(0).path("question").path("text").asText()).isEqualTo("Укажите источник погашения (DEMO).");
+        var q=h.body(h.advance(attempt,key()));assertThat(q.path("dialogue").get(0).path("question").path("text").asText()).isEqualTo("Из какого источника вы планируете погашать новый кредит?");
         h.success(h.send("POST",attempt+"/answers",h.answer(q,"Не знаю."),key()));
         var failed=h.body(h.advance(attempt,key()));assertThat(failed.path("processedRounds").asInt()).isZero();assertThat(failed.path("operations").get(failed.path("operations").size()-1).path("status").asText()).isEqualTo("FAILED");
     }

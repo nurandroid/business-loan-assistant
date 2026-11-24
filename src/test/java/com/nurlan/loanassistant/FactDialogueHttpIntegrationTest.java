@@ -76,16 +76,33 @@ class FactDialogueHttpIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT instruction_version FROM ai_extractions WHERE operation_id=?::uuid",String.class,operation.path("operationId").asText())).isEqualTo(expectedInstructionVersion());
         assertThat(body(send("GET",p,null,null)).path("operations").get(0).path("metadata").path("instructionVersion").asText()).isEqualTo(expectedInstructionVersion());
     }
-    @Test void fifthAnswerConflictAndNoSixthQuestion()throws Exception {
-        var p=attempt(DemoFactDialogueAdapter.FIVE);var r=advance(p,key());success(r);
-        for(int i=1;i<=5;i++) {
-            var accepted=send("POST",p+"/answers",answer(body(r),i==5?DemoFactDialogueAdapter.FIFTH:"Не знаю."),key());success(accepted);
+    @Test void conflictTopicAskedOnceThenSummary()throws Exception {
+        var p=attempt(DemoFactDialogueAdapter.CONFLICT_SOURCE);var r=advance(p,key());success(r);
+        for(int i=1;i<=4;i++) {
+            var accepted=send("POST",p+"/answers",answer(body(r),i==3?DemoFactDialogueAdapter.THIRD_CONFLICT:"Не знаю."),key());success(accepted);
             assertThat(body(accepted).path("completedRounds").asInt()).isEqualTo(i);
             assertThat(body(accepted).path("processedRounds").asInt()).isEqualTo(i-1);
             r=advance(p,key());success(r);
+            var attempt=body(r);var operationResult=attempt.path("operations").get(attempt.path("operations").size()-1).path("result");
+            if(i<4) {
+                assertThat(operationResult.path("question").path("text").asText())
+                    .isEqualTo(attempt.path("dialogue").get(attempt.path("dialogue").size()-1).path("question").path("text").asText());
+                assertThat(operationResult.path("sufficient").asBoolean()).isFalse();
+            } else {
+                assertThat(operationResult.path("question").isNull()).isTrue();
+                assertThat(operationResult.path("sufficient").asBoolean()).isFalse();
+            }
         }
-        var a=body(r);assertThat(a.path("state").asText()).isEqualTo("SUMMARY_READY");assertThat(a.path("processedRounds").asInt()).isEqualTo(5);
-        assertThat(a.path("dialogue")).hasSize(5);assertThat(a.path("operations")).hasSize(6);
+        var a=body(r);assertThat(a.path("state").asText()).isEqualTo("SUMMARY_READY");assertThat(a.path("processedRounds").asInt()).isEqualTo(4);
+        assertThat(a.path("dialogue")).hasSize(4);assertThat(a.path("operations")).hasSize(5);
+        // Fixed priority, each canonical topic once; the exhausted UNKNOWN facts are retained, never turned into NONE.
+        assertThat(jdbc.queryForList("SELECT topic FROM fact_questions WHERE attempt_id=?::uuid ORDER BY round",String.class,p.substring(p.lastIndexOf('/')+1)))
+            .containsExactly("OPERATING_EXPENSES","EXISTING_OBLIGATION_PAYMENTS","REPAYMENT_SOURCE","MONTHLY_REVENUE");
+        // Each answer responds to the topic asked: 1-2 «Не знаю.» (expenses, obligations), 3 the repayment source, 4 «Не знаю.» to the revenue conflict.
+        assertThat(a.path("facts").path("operatingExpenses").path("state").asText()).isEqualTo("UNKNOWN");
+        assertThat(a.path("facts").path("repaymentSource").path("state").asText()).isEqualTo("KNOWN");
+        assertThat(a.path("facts").path("repaymentSource").path("value").asText()).isEqualTo("бизнес");
+        assertThat(a.path("facts").path("existingObligationPayments").path("state").asText()).isEqualTo("UNKNOWN");
         assertThat(a.path("facts").path("monthlyRevenue").path("state").asText()).isEqualTo("CONFLICT");
         assertThat(a.path("facts").path("monthlyRevenue").path("candidates")).hasSize(2);
     }

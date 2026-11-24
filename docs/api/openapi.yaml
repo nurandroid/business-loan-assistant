@@ -1617,11 +1617,15 @@ components:
             - type: 'null'
         sufficient: {type: boolean}
       description: >-
-        Model proposal only. A question is rejected when five rounds have
-        completed. Server checks citations, amounts and current attempt guard.
-        sufficient=true means readiness to end the clarification and hand the
-        collected facts to the person for review; it may coexist with UNKNOWN
-        facts but not CONFLICT and does not mean the data suffice for a positive analysis.
+        The adapter proposal is validated before backend topic planning. A model
+        question is rejected when five answers have been accepted. On V12, the
+        saved operation result is normalized by the planner: question is the
+        server-selected next topic or null at SUMMARY_READY; sufficient is false
+        while a question is published or a CONFLICT remains, and true only for a
+        terminal plan without conflicts (UNKNOWN may remain). A terminal summary
+        may therefore have question=null and sufficient=false when every conflict
+        topic has already been asked. This is dialogue readiness, not a positive
+        credit verdict.
     FactConfirmation:
       type: object
       additionalProperties: false
