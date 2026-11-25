@@ -61,8 +61,14 @@ The owner names your role at the start of each session. If no role is named, ask
   Credentials are not permission to spend. Never expose `.env` or credentials to
   chats, executors, reviewers, Git or reports. Preserve UNKNOWN cost reservations.
 - Use English technical assignments/review outputs and Russian owner summaries,
-  including a few plain-language sentences. Keep detailed reports outside code;
+  including a few plain-language sentences. TASK proposals presented to the owner
+  for approval are written in Russian. Keep detailed reports outside code;
   retain concise decisions/status and evidence references in the repository.
+- The executor may create local commits on the task branch within an approved
+  task without separate owner approval. This does not authorize a push, PR or
+  merge: the owner still approves the exact publication HEAD.
+- A handoff is one package: the exact SHA, the results or log references, and the
+  path of the report. Do not split these across several messages.
 - Review and verification must identify the final changes, not only a base SHA.
   Tests, static review, live model observations, acceptance and publication are
   different states. Never report unexecuted checks or model behavior as PASS.

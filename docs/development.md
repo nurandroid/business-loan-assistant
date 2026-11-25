@@ -24,6 +24,12 @@ static review and live model semantics: one does not prove the others. Independe
 reviewers report which checks they actually reproduced. Acceptance, publication,
 CI success and task closure remain distinct; targeted checks are not full verification.
 
+Approved 2026-11-25 (TASK-029): executors may create local commits on the task
+branch within an approved task without separate owner approval; push, PR and
+merge still require owner approval of the exact publication HEAD. A handoff is one
+package (exact SHA, results or log references, report path). TASK proposals to the
+owner are written in Russian.
+
 This process does not waive the full verification/OpenAPI/browser/CI requirements
 below. A narrower check is intermediate evidence unless an explicit project decision
 changes a gate. Paid calls always need separately authorized scope and budget.
@@ -127,6 +133,21 @@ review export commands below remain available for other tasks.
 
 - Maven Wrapper is committed as `mvnw`, `mvnw.cmd` and `.mvn/wrapper/maven-wrapper.jar`. `.mvn/wrapper/maven-wrapper.properties` pins Maven 3.9.16. The first wrapper run may need network access to download Maven and dependencies. The dependency cache is under `$env:USERPROFILE\.m2\repository`.
 - Docker Desktop with a reachable Docker Engine and Compose v2. Integration tests use Testcontainers; the OpenAPI validator runs in Docker and does not require host Python.
+
+## Run both mandatory gates with one command
+
+```powershell
+pwsh -NoProfile -File .\tools\verify-all.ps1
+```
+
+It runs `tools/verify.ps1`, then `mvnw.cmd -B -Pui-e2e verify` only if the first
+stage exited 0. Each invocation writes to its own directory
+(`<temp>\bla-verify-all\<timestamp>-<id>`, override the parent with `-OutputRoot`;
+never under `target/`, which `clean verify` deletes). It holds one log per executed
+stage and `summary.json` with HEAD, working-tree state and each stage's status and
+actual exit code. A stage that did not run is `NOT_RUN`. The command exits 0 only
+when both stages pass; otherwise it returns the failing stage's exit code (1 if none).
+Check that browser tests report zero skipped.
 
 ## Run the full local verification
 
