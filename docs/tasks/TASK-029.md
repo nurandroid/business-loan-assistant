@@ -45,9 +45,54 @@ Application code, product contracts, DEMO, and the pilot are outside the scope.
 
 ## Executor report
 
-Pending implementation and checks. Record the changed files, commands and actual
-results, evidence identifying the final tree, and the method used for each
-simulated failure. Include deviations and remaining gaps.
+Executor: Claude (2026-11-25). Base `eecddb5` (TASK-029 definition on `0bb22f8`).
+Implementation commit `03d1df7c88347675486740b15a81081db12ec562`; the report commit
+that follows changes only this TASK file, so `git diff 03d1df7..HEAD` shows only it.
+
+**Changed files** (4, in `03d1df7`): `.github/workflows/verify.yml`,
+`tools/verify-all.ps1` (new), `AGENTS.md`, `docs/development.md`. No application code.
+
+- **Actions.** `checkout@v4`→`v7`, `setup-java@v4`→`v6`, `upload-artifact@v4`→`v7`.
+  Each version's `action.yml` was read from the action repository and declares
+  `using: node24`. Jobs `verify` and `ui-e2e`, Java 21, all steps and the browser
+  artifact upload are unchanged. The warnings' disappearance and the artifact can only
+  be confirmed in CI on the PR; **not yet verified**.
+- **`tools/verify-all.ps1`.** Runs `verify.ps1` (child process of the same pwsh), then
+  `mvnw.cmd -B -Pui-e2e verify` only if it exited 0. Per invocation it creates
+  `<OutputRoot>\<timestamp>-<id>` (default `%TEMP%\bla-verify-all`; refuses a path under
+  `target/`, which `clean verify` deletes) with `verify.log`, `ui-e2e.log` and
+  `summary.json` (HEAD, working-tree state, each stage's status, actual exit code,
+  UTC times). A skipped stage is `NOT_RUN` with exit code null. Exit code is the failing
+  stage's code, or 1 on a script error. No simulation flags were added.
+- **Docs.** AGENTS.md and development.md state: local executor commits within an
+  approved task need no separate owner approval (push/PR/merge still need owner approval
+  of the exact HEAD), one-package handoff (SHA, results/log references, report path),
+  TASK proposals to the owner in Russian; development.md also documents the command.
+
+**Results, final tree `03d1df7` (working tree CLEAN, JDK 21.0.13, pwsh 7.6.8):**
+`git diff --check` clean; `verify-all.ps1` exit 0; summary PASSED. Stage `verify`
+exit 0: secret-filter 99, packaging 31, Maven 318 tests 0 failures/errors/skipped,
+OpenAPI 22 self-tests / 165 schemas / 2186 responses VALID. Stage `ui-e2e` exit 0:
+40 tests, 0 failures/errors/skipped. Both stage logs and `summary.json` existed. Logs
+are in the session scratchpad, outside Git:
+`C:\Users\Gulfira\AppData\Local\Temp\claude\2b3e4efee977c4c7\83de5a20-bad4-4052-9ae0-c69bfa591d11\scratchpad\runs-final\20261125-202015-400d606a`.
+The same command also passed on the dirty pre-commit tree (run `runs\20261125-195402-9ee2b2df`, same counts).
+
+**Simulated failures (nothing committed; final diff checked).**
+1. *Stage `verify` fails:* `JAVA_HOME` set to a nonexistent path for that one process
+   only. `verify.ps1` stopped with "Java was not found"; `verify-all` exit 1; `verify`
+   FAILED exit 1, `ui-e2e` NOT_RUN, `verify.log` and `summary.json` present (`runs-fail1`).
+   An earlier unplanned instance (Docker Desktop stopped) behaved identically.
+2. *Stage `ui-e2e` fails:* an untracked temporary `TempInjectedFailE2ETest.java`
+   (`@Test` calling `fail(...)`; the `*E2ETest` name puts it in the ui-e2e profile) was
+   added, then deleted before the commit. `verify` PASSED exit 0, `ui-e2e` FAILED exit 1
+   (41 tests, 1 failure), `verify-all` exit 1, both logs and `summary.json` kept
+   (`runs-fail2`). `git ls-files` contains no such file and the tree is clean.
+
+**Deviations and gaps.** `pwsh` 7.6.8 from the existing local runtime (not the
+system PATH). Docker Desktop had to be started manually once. Not yet verified: the CI
+run on a PR, absence of the Node.js 20 / `setup-java@v4` warnings, and the browser
+artifact. Independent review, architect acceptance and publication are pending.
 
 ## Review and architect decision
 
