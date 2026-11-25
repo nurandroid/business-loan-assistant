@@ -1,20 +1,19 @@
 # Project Status
 
-## Active task — TASK-028
+## Active task — TASK-029
 
-- The owner approved [TASK-028](tasks/TASK-028.md) on 2026-11-24 on
-  `task/028-s12-offline-regression`, based on the verified `origin/main` at
-  `f1efb97b0fab623895f551b31115eced0caf61ca`.
-- Scope is one offline S12 regression through the public HTTP API and REAL
-  dialogue adapter with a loopback provider stub. Complexity S, low risk.
-- The test is committed. Review of `45a3947` requested changes (terminal operation
-  facts vs public summary, status wording); the executor correction is committed
-  and local checks passed (see the TASK executor report). Next action: repeat
-  independent review of the corrected commit, then architect acceptance. Not
-  accepted, not published.
+- The owner approved [TASK-029](tasks/TASK-029.md) on 2026-11-25. It is ready for
+  implementation on `task/029-ci-verification`, based on verified `origin/main`
+  at `0bb22f874908300d674e3a024533f50520e04cda`. Complexity S, medium risk.
+- Scope: upgrade the GitHub Actions runtime, add one sequential local verification
+  command, and document the three approved handoff and approval changes.
+- [TASK-028](tasks/TASK-028.md) is closed. Approved HEAD
+  `a016f48791e93057b36eed4f089628f0e29c6622` merged via
+  [PR #6](https://github.com/nurandroid/business-loan-assistant/pull/6) at
+  `0bb22f874908300d674e3a024533f50520e04cda`. Both jobs passed on the PR and
+  [on the merge SHA](https://github.com/nurandroid/business-loan-assistant/actions/runs/45460789734).
 - The TASK-026 pilot on port 8093 remains UNVERIFIED (last confirmed 2026-11-20).
   Preserve its data and UNKNOWN reservation, and the DEMO environment on 8092.
-- The GitHub Actions runtime upgrade remains a separate technical debt item.
 
 ## TASK-026 and TASK-027 status
 
