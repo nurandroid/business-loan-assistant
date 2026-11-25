@@ -1,6 +1,7 @@
 # TASK-029 — GitHub Actions runtime and sequential local verification
 
-**Status: owner-approved and ready for execution.** Approved on 2026-11-25.
+**Status: architect accepted. Owner approval of publication HEAD is pending.**
+Scope approved on 2026-11-25.
 Complexity S, medium risk because the task changes both required CI jobs and
 local exit-code handling. Branch `task/029-ci-verification` starts at verified
 `origin/main` SHA `0bb22f874908300d674e3a024533f50520e04cda`.
@@ -161,8 +162,17 @@ both logs and `summary.json` present in the scratchpad (same base path as above)
 **Deviations and gaps.** `pwsh` 7.6.8 from the existing local runtime (not the
 system PATH). Docker Desktop had to be started manually once. Not yet verified: the CI
 run on a PR, absence of the Node.js 20 / `setup-java@v4` warnings, and the browser
-artifact. Independent review, architect acceptance and publication are pending.
+artifact. Publication is pending.
 
 ## Review and architect decision
 
-Pending independent review and architect acceptance.
+Independent review passed on 2026-11-25 at
+`ab01e2af56ace0a0021d34b6c54aed0eacfa40dd`. Report:
+`.reviews/TASK-029-review.md`. The reviewer reproduced the log-path collision,
+confirmed `ERROR` with `ui-e2e` skipped, and verified silent exit codes 37 and 43
+and successful stage ordering with temporary child commands. The full local run
+passed on the clean implementation, as documented in the executor report.
+
+Architect decision: accepted for the approved scope. The wrapper preserves stage
+evidence and detects a missing log before starting the stage. The CI runtime
+migration, browser artifact and warning removal require confirmation on the PR.
