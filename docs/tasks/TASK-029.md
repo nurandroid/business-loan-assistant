@@ -126,6 +126,38 @@ responses VALID. `ui-e2e` exit 0: 40 tests, 0 failures/errors/skipped. Both logs
 earlier "final tree `03d1df7`" results above are retained as history of the first
 review round. The rework report commit changes only this file.
 
+**Second rework (review of `fe51c6d`: log creation could fail silently).** Cause
+reproduced first on the unfixed code: with a directory named `ui-e2e.log` in the run
+directory, `New-Item` failed non-terminatingly, `ui-e2e` still ran and was recorded
+`FAILED` with a "log" that was a directory (`runs-coll`). Fix in
+`c83e26bc93dc5a1bcad15b1edef05886b3bfcf6d` (`tools/verify-all.ps1` only): the log is
+created with `-ErrorAction Stop`, so the existing `catch` writes an `ERROR` summary and
+the wrapper exits 1 before the stage starts; the catch now adds `NOT_RUN` for every stage
+that has no record (finished stages are kept). Native stage exit handling is unchanged.
+
+*Collision harness (temporary, not committed, reverted with `git checkout`):* a first line
+after `param()` in `tools/verify.ps1` that finds the newest run directory under the
+chosen `-OutputRoot`, creates a directory named `ui-e2e.log` in it and `exit 0`; plus a
+first line in `mvnw.cmd` returning 43 for `-Pui-e2e`, so no real browser suite starts if the
+fix were missing. Fixed code, preference `$PSNativeCommandUseErrorActionPreference = $true`
+(`runs-coll3`): wrapper exit 1, `overall` ERROR, `verify` PASSED/0 retained, `ui-e2e`
+NOT_RUN (reason "script error"), `verify.log` present. (An intermediate attempt,
+`runs-coll2`, pointed the harness at a different directory and tested nothing; disregarded.)
+
+*Rechecked with the preference enabled, on `c83e26b` plus the temporary edits:* stage
+`verify` forced to `exit 37` (`runs-r37`): wrapper exit 37, `verify` FAILED/37, `ui-e2e`
+NOT_RUN, `verify.log` and `summary.json` present. Stage `ui-e2e` forced to 43 (`runs-r43`,
+the real `verify` stage ran and passed with 318 tests): wrapper exit 43, `verify`
+PASSED/0, `ui-e2e` FAILED/43, both logs and `summary.json` present. All temporary edits
+reverted; no harness or injection is in any commit.
+
+*Results on the corrected tree `c83e26b` (clean, default preferences):* `git diff --check`
+clean; `verify-all.ps1` exit 0, summary PASSED; `verify` exit 0 (secret-filter 99,
+packaging 31, Maven 318 tests 0 failures/errors/skipped, OpenAPI 22 self-tests / 165
+schemas / 2186 responses VALID); `ui-e2e` exit 0 (40 tests, 0 failures/errors/skipped);
+both logs and `summary.json` present in the scratchpad (same base path as above) at
+`runs-final3\20261125-214747-81eaff6b`. The report commit changes only this file.
+
 **Deviations and gaps.** `pwsh` 7.6.8 from the existing local runtime (not the
 system PATH). Docker Desktop had to be started manually once. Not yet verified: the CI
 run on a PR, absence of the Node.js 20 / `setup-java@v4` warnings, and the browser
