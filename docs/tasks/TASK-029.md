@@ -89,6 +89,43 @@ The same command also passed on the dirty pre-commit tree (run `runs\20261125-19
    (41 tests, 1 failure), `verify-all` exit 1, both logs and `summary.json` kept
    (`runs-fail2`). `git ls-files` contains no such file and the tree is clean.
 
+**Rework after review of `2b37048` (finding P2: native-command preference).**
+Cause confirmed: with `$PSNativeCommandUseErrorActionPreference = $true` in the caller,
+a nonzero stage exit threw before it was recorded, and `Write-Error` in `catch` ended the
+script before `summary.json`. Fix in `fe51c6d877c68dd332d2d5d5926e4b8968d7e9d6`
+(`tools/verify-all.ps1` only): `Invoke-Stage` sets function-local
+`$ErrorActionPreference = 'Continue'` and `$PSNativeCommandUseErrorActionPreference =
+$false`, records `$LASTEXITCODE`, and creates the stage log up front; `catch` writes
+through `[Console]::Error` and still writes `summary.json`. A second defect was found
+while simulating: a stage that prints nothing got no log file (`Tee-Object` creates none);
+the up-front log creation fixes it.
+
+**Simulations with the preference enabled** (each run launched as
+`pwsh -NoProfile -Command '$PSNativeCommandUseErrorActionPreference = $true; & .\tools\verify-all.ps1 ...; exit $LASTEXITCODE'`;
+temporary edits were reverted with `git checkout -- <file>`, never committed; final
+`git status` clean and `git diff --check` clean):
+1. *Stage `verify` exits 37:* a temporary `exit 37` line after `param()` in
+   `tools/verify.ps1`. Wrapper exit 37; summary `verify` FAILED/37, `ui-e2e` NOT_RUN/null;
+   `verify.log` and `summary.json` present (`runs-pref1c`). (Run `runs-pref1b`, before the
+   log fix, had 37 and `summary.json` but no `verify.log`; `runs-pref1`, with the line
+   placed before `param()`, was an invalid injection and is disregarded.)
+2. *Stage `ui-e2e` exits 43:* a temporary first line in `mvnw.cmd`,
+   `@echo %* | findstr /C:"-Pui-e2e" >nul && exit /b 43`, so only the `-Pui-e2e` call
+   fails; the real `verify` stage ran and passed in full. Wrapper exit 43; `verify`
+   PASSED/0 (318 tests), `ui-e2e` FAILED/43; both logs and `summary.json` present
+   (`runs-pref2c`). Two earlier attempts: `runs-pref2` failed in `verify` because Docker
+   Desktop had stopped (not a simulation result); `runs-pref2b` gave 43 but lacked the
+   empty `ui-e2e.log`, which led to the log fix.
+
+**Results on the corrected tree `fe51c6d` (clean working tree, default preferences):**
+`verify-all.ps1` exit 0, summary PASSED. `verify` exit 0: secret-filter 99, packaging 31,
+Maven 318 tests 0 failures/errors/skipped, OpenAPI 22 self-tests / 165 schemas / 2186
+responses VALID. `ui-e2e` exit 0: 40 tests, 0 failures/errors/skipped. Both logs and
+`summary.json` exist: scratchpad
+`...\scratchpad\runs-final2\20261125-211646-9a60195a` (same base path as above). The
+earlier "final tree `03d1df7`" results above are retained as history of the first
+review round. The rework report commit changes only this file.
+
 **Deviations and gaps.** `pwsh` 7.6.8 from the existing local runtime (not the
 system PATH). Docker Desktop had to be started manually once. Not yet verified: the CI
 run on a PR, absence of the Node.js 20 / `setup-java@v4` warnings, and the browser
