@@ -38,7 +38,8 @@ function Invoke-Stage([string]$Name, [string]$Executable, [string[]]$Arguments) 
     $ErrorActionPreference = 'Continue'
     $PSNativeCommandUseErrorActionPreference = $false
     # Tee-Object creates no file for a stage that prints nothing; every executed stage must have its log.
-    New-Item -ItemType File -Path $log -Force | Out-Null
+    # Fail before the stage starts (terminating, caught by the main catch) if the log cannot be created.
+    New-Item -ItemType File -Path $log -Force -ErrorAction Stop | Out-Null
     & $Executable @Arguments 2>&1 | Tee-Object -FilePath $log | Out-Host
     $code = $LASTEXITCODE
     $stages.Add([ordered]@{
@@ -86,8 +87,12 @@ try {
     # Non-terminating diagnostics: Write-Error would terminate under 'Stop' before the summary is written.
     [Console]::Error.WriteLine("verify-all error: $($_.Exception.Message)")
     try {
-        if ($runDir -and -not ($stages | Where-Object name -eq 'ui-e2e')) {
-            $stages.Add([ordered]@{ name = 'ui-e2e'; status = 'NOT_RUN'; exitCode = $null; log = $null; reason = 'script error' })
+        if ($runDir) {
+            foreach ($name in 'verify', 'ui-e2e') {
+                if (-not ($stages | Where-Object name -eq $name)) {
+                    $stages.Add([ordered]@{ name = $name; status = 'NOT_RUN'; exitCode = $null; log = $null; reason = 'script error' })
+                }
+            }
         }
         Write-Summary 'ERROR'
     } catch { [Console]::Error.WriteLine("verify-all could not write the summary: $($_.Exception.Message)") }
