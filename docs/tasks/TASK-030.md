@@ -1,6 +1,7 @@
 # TASK-030 — One live S12 clarification run
 
-**Owner-approved and ready on 2026-11-26.** Complexity S, medium risk.
+**Architect accepted. Owner approval of the publication HEAD is pending.**
+Scope approved on 2026-11-26. Complexity S, medium risk.
 Branch `task/030-live-s12`, runtime base `731f0c086bb86811f7c3786e3a38e960e07f8eca`.
 
 Use the published REAL dialogue path and pinned OpenAI `gpt-5.4-mini-2026-03-17`
@@ -49,8 +50,16 @@ HTTP responses, secret filter 99 and packaging 31), then `ui-e2e` exit 0
 (40 tests with zero failures, errors or skips). The first local verification
 attempt was interrupted without a final summary. The completed rerun is at
 `%TEMP%/bla-task030-gates-8120022309984801a3436deda2c53580/20261126-150742-29fe5951`.
-Independent review is pending.
 
 ## Review and architect decision
 
-Pending independent review and acceptance.
+Independent review passed for documentation and evidence on 2026-11-26 at
+`c7ac825192dc9ddd26d9187029d4230812961a7c`; report:
+`.reviews/TASK-030-review.md`. The reviewer checked the USD 1.00 cap,
+four sends, USD 0.011364 settled estimate, non-repeating question order,
+and both local gates using the saved records. The reviewer made no provider call.
+
+Architect decision: the approved single-run evaluation and its records are
+accepted. The live semantic criterion for repayment source remains unmet:
+the last operation saved NONE after S12-A3 where the corpus expects UNKNOWN.
+Publication remains pending owner approval of the exact HEAD.
