@@ -1,5 +1,13 @@
 # Confirmed technical debt
 
+## TASK-030-S12 — undetermined repayment source saved as NONE
+
+In the live S12 dialogue, the final operation saved `repaymentSource=NONE` based
+on S12-A3, “Источник погашения пока не определён.” The canonical scenario expects
+`UNKNOWN`: the source has yet to be determined. The attempt reached `SUMMARY_READY`
+with no repeated topic. See [TASK-030](tasks/TASK-030.md) for evidence and review.
+The defect remains open. No repeat paid run has been authorized.
+
 ## Incomplete provider usage accounting — CLOSED by TASK-024
 
 Historical statement (TASK-007 to TASK-023): the adapter exposed token usage only for

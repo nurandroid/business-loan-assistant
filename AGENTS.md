@@ -1,3 +1,6 @@
+Инженерный стандарт: docs/AI-Assisted-Engineering-Standard.md (v1.2). Другие версии не использовать.
+Временные worktree для ревью удалять после закрытия TASK (git worktree remove).
+
 # Project entry point
 
 Read [current status](docs/project-status.md) and the active TASK before acting.
