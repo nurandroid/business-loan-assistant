@@ -1,6 +1,15 @@
 # Project Status
 
-## Active task — TASK-029
+## Active task — TASK-030
+
+- The owner approved [TASK-030](tasks/TASK-030.md) on 2026-11-26 for one isolated
+  live S12 dialogue with a USD 1.00 application budget. The run reached its summary
+  with no repeated question (four sends, USD 0.011364 settled estimate). Repayment
+  source was NONE after S12-A3 instead of the expected UNKNOWN. Review is pending.
+- TASK-029 closed via [PR #7](https://github.com/nurandroid/business-loan-assistant/pull/7).
+  Both jobs passed on [merge SHA 731f0c0](https://github.com/nurandroid/business-loan-assistant/actions/runs/45674182577).
+
+## TASK-029 planning record
 
 - The owner approved [TASK-029](tasks/TASK-029.md) on 2026-11-25. It is ready for
   implementation on `task/029-ci-verification`, based on verified `origin/main`
