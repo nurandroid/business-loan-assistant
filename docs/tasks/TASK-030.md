@@ -42,7 +42,14 @@ No confirmation, analysis, manual retry, or second paid run occurred.
 Evidence outside Git: `%TEMP%/bla-task030-e977d81ce4814623a682b1c153882c1c`
 (`preflight.json`, `advance-1.json` through `advance-4.json`, answer snapshots,
 and `send-ledger.txt`). The isolated application process was stopped after the run.
-No application code was changed. Independent review and full local gates are pending.
+No application code was changed. On clean evidence commit
+`5398234b099d8e7c423d4e47ea5b10a1962dce49`, `tools/verify-all.ps1` passed:
+`verify` exit 0 (318 tests with zero failures, errors or skips, 2186 validated
+HTTP responses, secret filter 99 and packaging 31), then `ui-e2e` exit 0
+(40 tests with zero failures, errors or skips). The first local verification
+attempt was interrupted without a final summary. The completed rerun is at
+`%TEMP%/bla-task030-gates-8120022309984801a3436deda2c53580/20261126-150742-29fe5951`.
+Independent review is pending.
 
 ## Review and architect decision
 
