@@ -1,11 +1,23 @@
 # Project Status
 
-## Active task — TASK-030
+## Active task — TASK-031
+
+- The owner approved the offline scope of [TASK-031](tasks/TASK-031.md).
+  Ready for implementation on `task/031-repayment-source-unknown`, based on
+  `3d9e4ba65a0a1d7659411769c536ce34f51c34b1`. A paid S12 run requires separate approval.
+- The [engineering standard v1.2](AI-Assisted-Engineering-Standard.md) and the
+  [TASK-030-S12 defect](technical-debt.md) were published through PR #9.
+
+## TASK-030 closeout
+
+- TASK-030 closed through [PR #8](https://github.com/nurandroid/business-loan-assistant/pull/8).
+  Both jobs passed on [merge SHA b84791d](https://github.com/nurandroid/business-loan-assistant/actions/runs/45821990380).
 
 - The owner approved [TASK-030](tasks/TASK-030.md) on 2026-11-26 for one isolated
   live S12 dialogue with a USD 1.00 application budget. The run reached its summary
   with no repeated question (four sends, USD 0.011364 settled estimate). Repayment
-  source was NONE after S12-A3 instead of the expected UNKNOWN. Review is pending.
+  source was NONE after S12-A3 instead of the expected UNKNOWN. The evidence was
+  independently reviewed and accepted. The semantic discrepancy remains open.
 - TASK-029 closed via [PR #7](https://github.com/nurandroid/business-loan-assistant/pull/7).
   Both jobs passed on [merge SHA 731f0c0](https://github.com/nurandroid/business-loan-assistant/actions/runs/45674182577).
 
