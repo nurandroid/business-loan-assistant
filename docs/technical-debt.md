@@ -1,5 +1,17 @@
 # Confirmed technical debt
 
+## Intermittent stale element in browser command replay
+
+On main merge `3d9e4ba65a0a1d7659411769c536ce34f51c34b1`, `ui-e2e` failed in
+`UiBrowserE2ETest.lostIntermediateCommandsCommitOnceAndRequireExplicitContinuation`.
+After clicking `[data-replay]` and finding `advance-attempt`, the test read the
+selected attempt ID from `attempt-select` (`attemptId()`, lines 535 and 110).
+Selenium threw `StaleElementReferenceException` during that read. See the
+[failed job](https://github.com/nurandroid/business-loan-assistant/actions/runs/45948808249/job/140339606808).
+The [rerun](https://github.com/nurandroid/business-loan-assistant/actions/runs/45948808249/attempts/2)
+passed on the same SHA. A follow-up should make the entire selected-ID read
+resilient to DOM replacement and preserve the replay and persistence assertions.
+
 ## TASK-030-S12 — undetermined repayment source saved as NONE
 
 In the live S12 dialogue, the final operation saved `repaymentSource=NONE` based

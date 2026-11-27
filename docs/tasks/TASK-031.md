@@ -8,9 +8,11 @@ Branch `task/031-repayment-source-unknown`, based on verified `origin/main` at
 
 Address [TASK-030-S12](../technical-debt.md). Publish a new version of the REAL
 dialogue instruction that explicitly maps an undetermined repayment source to
-`UNKNOWN` (including “Источник погашения пока не определён.”) and an explicit
-statement that no source exists to `NONE`. Preserve the previous instruction
-and record the new version in metadata for new REAL dialogue operations.
+`UNKNOWN` and an explicit statement that no source exists to `NONE`. Use distinct
+examples in the instruction. The examples must avoid the S12-A3 wording
+“пока не определён”; keep the canonical S12-A3 answer in the evaluation case.
+Preserve the previous instruction and record the new version in metadata for new
+REAL dialogue operations.
 
 Use a local provider stub to verify that the production REAL adapter sends the
 new instruction and records its version. Exercise separate scripted `UNKNOWN`
