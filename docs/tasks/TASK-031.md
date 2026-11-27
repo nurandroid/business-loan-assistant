@@ -1,6 +1,7 @@
 # TASK-031 — Distinguish an undetermined repayment source from explicit absence
 
-**Owner-approved and ready for execution.** Complexity S, medium risk.
+**Architect accepted for offline scope.** Publication awaits owner approval.
+Complexity S, medium risk.
 Branch `task/031-repayment-source-unknown`, based on verified `origin/main` at
 `3d9e4ba65a0a1d7659411769c536ce34f51c34b1`.
 
@@ -94,9 +95,17 @@ instruction delivery and state handling only.
 
 **Gaps.** Live model effectiveness is NOT verified: no paid request was made or authorized,
 and TASK-030-S12 stays open until a separately approved paid run. The browser replay
-flake recorded in the project status did not occur in this run. Independent review,
-architect acceptance and publication are pending.
+flake recorded in the project status did not occur in this run.
 
 ## Review and architect decision
 
-Pending independent review and architect acceptance.
+Independent review passed for offline scope on 2026-11-27 at
+`7b2cee0ab19b0238a604f386a6f65de357c4e923`. See `.reviews/TASK-031-review.md`.
+The reviewer reproduced 40 tests with zero skips, corroborated the full local
+gates from executor logs, and reviewed both `AGENTS.md` changes separately.
+
+Architect decision: accepted for offline scope. The review confirmed v4
+transmission and metadata and distinct persisted `UNKNOWN` and `NONE` outcomes.
+The non-blocking version wording in `docs/ai/integration.md` and `docs/demo-web.md`
+is deferred for a documentation follow-up. The active REAL pair is v4/v1.
+No paid call was made. Live effectiveness and TASK-030-S12 remain open.
