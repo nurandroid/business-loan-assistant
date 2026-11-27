@@ -107,7 +107,9 @@ class UiBrowserE2ETest {
     void createDemo(){fillDemo();changes("create-application");}
     void start(){if(!driver.findElements(By.id("start-attempt")).isEmpty())changes("start-attempt");}
     void answer(String value){type("answer",value);changes("save-answer");}
-    String attemptId(){return new Select(find("attempt-select")).getFirstSelectedOption().getAttribute("value");}
+    /** Test-only one-shot fault injection, run once between the select lookup and its read in {@link #attemptId()}. */
+    Runnable afterAttemptSelectLookup;
+    String attemptId(){find("attempt-select");return wait.until(d->{try{var select=d.findElement(By.id("attempt-select"));var inject=afterAttemptSelectLookup;afterAttemptSelectLookup=null;if(inject!=null)inject.run();return new Select(select).getFirstSelectedOption().getAttribute("value");}catch(StaleElementReferenceException retryOnDomReplacement){return null;}});}
     String reportId(){return new Select(find("report-select")).getFirstSelectedOption().getAttribute("value");}
     void editDetails(){driver.executeScript("document.querySelectorAll('details').forEach(d=>{if(d.querySelector('#save-application'))d.open=true;})");}
     void confirmPreparedSummary(){
@@ -539,6 +541,19 @@ class UiBrowserE2ETest {
         driver.navigate().refresh();ready();assertThat(get(base+"/fact-attempts/"+aid).path("processedRounds").asInt()).isZero();
         driver.findElement(By.cssSelector("[data-replay]")).click();find("advance-attempt");changes("advance-attempt");find("confirm-facts");
         assertThat(get(base+"/fact-attempts/"+aid).path("completedRounds").asInt()).isEqualTo(1);
+    }
+
+    /** TASK-034 fault injection: the select is replaced between lookup and read (test environment only). */
+    @Test @Order(100) void attemptIdReadSurvivesSelectReplacementBetweenLookupAndRead()throws Exception {
+        createDemo();start();
+        var replace=(Runnable)()->driver.executeScript("const s=document.getElementById('attempt-select');const c=s.cloneNode(true);c.value=s.value;s.replaceWith(c)");
+        var previousPath=find("attempt-select");String expected=new Select(previousPath).getFirstSelectedOption().getAttribute("value");
+        assertThat(expected).isNotBlank();
+        replace.run();
+        assertThatThrownBy(()->new Select(previousPath).getFirstSelectedOption().getAttribute("value")).isInstanceOf(StaleElementReferenceException.class);
+        afterAttemptSelectLookup=replace;
+        assertThat(attemptId()).isEqualTo(expected);
+        assertThat(afterAttemptSelectLookup).isNull();
     }
 
     @Test @Order(14) void localDraftsSurviveClosingTheirTabAndNoPostOnReturn()throws Exception {
