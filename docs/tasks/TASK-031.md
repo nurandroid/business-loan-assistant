@@ -35,8 +35,61 @@ owner approval, PR checks, ordinary merge, and merge-SHA CI verification.
 
 ## Executor report
 
-Pending implementation and verification. Hand off the exact SHA, results or log
-references, and report path together.
+Executor: Claude (2026-11-27). Base `cc1c740` (TASK-031 definition on `3d9e4ba`).
+Implementation commit `fd6c9636f2470aebe3969da907fa0680729ba3b2`; the report commit that
+follows changes only this file (`git diff fd6c963..HEAD`).
+
+**Changed files** (8 in `fd6c963`):
+- `src/main/resources/ai/fact-dialogue-instruction-v4.txt` (new): the whole v3 text plus
+  one paragraph. An undetermined or not-yet-chosen repayment source maps to `UNKNOWN`
+  (null value, never `NONE`); only an explicit statement that no source exists maps to
+  `NONE`. Examples: "Ещё не решил, из чего платить.", "Затрудняюсь назвать источник
+  погашения." (UNKNOWN) and "Источника для погашения нет.", "Погашать кредит нечем."
+  (NONE). The S12-A3 wording "пока не определён" is not used, and a test asserts it is absent
+  from the added text; the canonical S12-A3 answer stays in the evaluation case.
+- `OpenAiFactDialogueAdapter.java`: `INSTRUCTION_VERSION` v3 → v4 and the resource name.
+  v1–v3 files untouched; v3 is now pinned by SHA-256 `3009EF5B…199F31` in the historical-content test.
+- `OpenAiFactDialogueAdapterTest`: v3 wiring test became the v4 test (v4 starts with v3,
+  request carries exactly the v4 bytes, version in metadata); version assertions v3 → v4.
+- `S12OfflineDialogueRegressionTest`: new test through the public HTTP API, PostgreSQL V12,
+  production REAL adapter and the loopback stub. Two scripted runs of the S12 dialogue end
+  in `SUMMARY_READY`: the canonical S12-A3 with the provider proposing `UNKNOWN`, and an
+  explicit "Источника погашения нет." with `NONE`. Checked in each: all four stub requests
+  carry the v4 instruction bytes; the public summary state is `UNKNOWN` / `NONE` with a
+  null value; the last operation's `result.facts` equals the summary `facts`; the saved
+  `fact_result` state matches; all operations record `v4` (metadata and
+  `ai_extractions.instruction_version`). The test raises the isolated test database's
+  `ai_budget` limit (the stub reports no usage, so each send keeps its reservation).
+- `FactDialogueRaceIntegrationTest`: mock metadata strings v3 → v4.
+- Docs: `docs/ai/integration.md`, `docs/demo-web.md` (current version), `docs/decisions.md`
+  (new TASK-031 decision with verified and not-verified statements).
+
+No Java semantic classification, planning, contract, migration, model or DEMO change.
+
+**Commands and actual results** (repository root, system JDK 21.0.13.1 and PowerShell 7.7.0,
+`JAVA_HOME`/`PATH` as configured):
+- Focused: `OpenAiFactDialogueAdapterTest` 22, `S12OfflineDialogueRegressionTest` 2,
+  `FactDialogueRaceIntegrationTest` 16 — 40 tests, 0 failures/errors/skipped. (An earlier
+  focused run failed with `AI_BUDGET_EXCEEDED` in the new test; fixed by the limit raise above.)
+- `git diff --check` clean on the implementation diff.
+- `.\tools\verify-all.ps1` on the clean tree `fd6c963`: exit 0, summary PASSED. Stage
+  `verify` exit 0: secret-filter 99, packaging 31, Maven 319 tests, 0 failures/errors/skipped,
+  OpenAPI 22 self-tests / 165 schemas / 2186 responses VALID. Stage `ui-e2e` exit 0:
+  40 tests, 0 failures/errors/skipped. Logs and `summary.json`:
+  `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261127-112115-4a846ba0`, copied to
+  `target\verify-all-fd6c963` (Git-ignored).
+- An earlier `verify-all` run on the same commit was interrupted by an app restart and is
+  not counted.
+
+**Acceptance.** Instruction v4 is published with distinct examples and preserved
+predecessors; new REAL dialogue operations send and record `v4`; scripted `UNKNOWN` and
+`NONE` stay distinct in the saved operation and the public summary. These checks prove
+instruction delivery and state handling only.
+
+**Gaps.** Live model effectiveness is NOT verified: no paid request was made or authorized,
+and TASK-030-S12 stays open until a separately approved paid run. The browser replay
+flake recorded in the project status did not occur in this run. Independent review,
+architect acceptance and publication are pending.
 
 ## Review and architect decision
 
