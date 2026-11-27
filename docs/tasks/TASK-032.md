@@ -42,7 +42,58 @@ A future rejection by any of the four checks should identify the exact condition
 
 ## Executor report
 
-Pending implementation and verification.
+Executor: Claude (2026-11-27). Base `bb182a9` (TASK-032 start). Implementation commit
+`25675c8451b4816f6543811df414a9f21dc20f54`; the report commit that follows changes only
+this file (`git diff 25675c8..HEAD`).
+
+**Changed files** (in `25675c8`):
+- `DialogueValidationReason`: `DIALOGUE_RULE` removed; added `SUFFICIENT_WITH_QUESTION`,
+  `INSUFFICIENT_WITHOUT_QUESTION`, `QUESTION_AT_ROUND_LIMIT`, `SUFFICIENT_WITH_CONFLICT`.
+- `FactDialogueResponseValidator`: the two former `DIALOGUE_RULE` sites route to the new
+  codes at the same positions. At round 5: question must be null (`QUESTION_AT_ROUND_LIMIT`).
+  Before round 5: `sufficient && question` → `SUFFICIENT_WITH_QUESTION`, then
+  `!sufficient && no question` → `INSUFFICIENT_WITHOUT_QUESTION` (mutually exclusive, so
+  the original single condition `sufficient==(question==null)` is accepted/rejected identically);
+  `sufficient=true` with any CONFLICT → `SUFFICIENT_WITH_CONFLICT`. Order, acceptance rules,
+  public `INVALID_RESPONSE`, operation history and accounting unchanged; the server event
+  still carries only the operation UUID and the reason.
+- `OpenAiFactDialogueAdapterTest` (production adapter and validator on the loopback stub):
+  all four conditions assert their exact reason, including rounds 4 and 5 (e.g.
+  `sufficient=true` with a question at round 5 is `QUESTION_AT_ROUND_LIMIT`). The existing
+  privacy assertions in that test are untouched.
+- `FactDialogueRaceIntegrationTest`: the existing diagnostic test now expects
+  `reason=SUFFICIENT_WITH_QUESTION` (privacy, single-event and replay assertions kept); a new
+  test covers `SUFFICIENT_WITH_QUESTION`, `INSUFFICIENT_WITHOUT_QUESTION` and
+  `SUFFICIENT_WITH_CONFLICT` over HTTP with a controlled adapter: exact log line
+  `fact_dialogue_invalid_response operation=<id> reason=<code>` (two arguments), operation
+  `FAILED`/`INVALID_RESPONSE`, public body without the reason name or the private marker.
+- Docs: `docs/ai/integration.md` (reason vocabulary), `docs/technical-debt.md`
+  (S12-DIALOGUE-RULE note; entry stays open). Historical TASK-026-FIX-3 text unchanged.
+
+**Limit.** `QUESTION_AT_ROUND_LIMIT` is not exercised over HTTP: the four-topic planner
+never reaches an adapter call at round 5, so that condition is covered only at the adapter
+and validator level. The new codes explain no past failure; the 2026-11-27 cause is still unknown.
+
+**Commands and actual results** (repository root, system JDK 21.0.13.1 and PowerShell 7,
+configured `JAVA_HOME`/`PATH`, each command alone):
+- Focused: `OpenAiFactDialogueAdapterTest` 22 and `FactDialogueRaceIntegrationTest` 17 —
+  39 tests, 0 failures/errors/skipped. (Two earlier runs of the new HTTP test failed on my
+  test setup: the conflict facts appear only after the third DEMO answer, and a mock from
+  the previous case was still active; both fixed in the test only.)
+- `git diff --check`: clean.
+- `.\tools\verify-all.ps1` on the clean tree `25675c8`: exit 0, summary PASSED. Stage
+  `verify` exit 0: secret-filter 99, packaging 31, Maven 320 tests, 0 failures/errors/skipped,
+  OpenAPI 22 self-tests / 165 schemas / 2201 responses VALID (more than before because the
+  new HTTP test adds captured responses). Stage `ui-e2e` exit 0: 40 tests, 0 failures/errors/skipped.
+  Logs and `summary.json`: `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261127-154659-bbbc1002`,
+  copied to `target\verify-all-25675c8` (Git-ignored).
+
+**Acceptance.** Each of the four conditions has its own fixed reason; `DIALOGUE_RULE` is
+retired; behavior, public error and accounting are unchanged; privacy and no-duplicate-log
+assertions are kept. No paid request was made.
+
+**Gaps.** Independent review, architect acceptance and publication are pending. The two
+canonical S12 runs remain a separate, unapproved paid step.
 
 ## Review and architect decision
 
