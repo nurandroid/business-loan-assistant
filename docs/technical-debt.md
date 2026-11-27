@@ -22,7 +22,7 @@ The [rerun](https://github.com/nurandroid/business-loan-assistant/actions/runs/4
 passed on the same SHA. A follow-up should make the entire selected-ID read
 resilient to DOM replacement and preserve the replay and persistence assertions.
 
-## TASK-030-S12 — undetermined repayment source saved as NONE
+## TASK-030-S12 — undetermined repayment source saved as NONE — CLOSED
 
 In the live S12 dialogue, the final operation saved `repaymentSource=NONE` based
 on S12-A3, “Источник погашения пока не определён.” The canonical scenario expects
@@ -31,10 +31,12 @@ with no repeated topic. See [TASK-030](tasks/TASK-030.md) for evidence and revie
 The later v4 series matched the expected state in 6 of 6 completed dialogues:
 two explicit absence cases stayed `NONE`, three other uncertainty formulations
 and one canonical S12 run stayed `UNKNOWN`. The seventh dialogue stopped with
-the separate defect below, and the eighth was not started. Keep this semantic
-defect open. After the diagnostic change, complete the two outstanding canonical
-S12 runs on v4, subject to separate owner approval of paid calls. Close only when
-both reach the summary with `UNKNOWN` in the saved operation and public summary.
+the separate defect below, and the eighth was not started. After TASK-032 was
+published, two separately approved canonical v4 runs on main
+`4b44ee20b2f5bd68c578f901ee125321ca4db0ba` each reached `SUMMARY_READY`
+with `UNKNOWN` in both the saved operation and public summary. Their settled
+estimates were USD 0.011434 and USD 0.011642 (USD 0.023076 total, eight sends,
+no new UNKNOWN reserve). The agreed semantic closure criterion is met.
 
 ## S12-DIALOGUE-RULE — rejected response interrupts final clarification
 
@@ -45,8 +47,10 @@ with three accepted answers and two processed rounds. The existing log emitted
 `DIALOGUE_RULE`, which does not identify the exact failed check. No raw provider
 response was retained. TASK-026 saw `INVALID_RESPONSE` at the same stage on v3,
 with no recorded reason. The connection between the two failures is unknown.
-The first follow-up is finer offline-tested diagnostics. The evaluation stopped
-without a retry. No further paid calls are authorized.
+The evaluation stopped without a retry. TASK-032 published finer offline-tested
+diagnostics through [PR #11](https://github.com/nurandroid/business-loan-assistant/pull/11).
+Neither of the two later approved canonical runs reproduced the rejection. Its
+original cause remains unknown and this technical defect stays open.
 
 TASK-032 (offline) split `DIALOGUE_RULE` into `SUFFICIENT_WITH_QUESTION`,
 `INSUFFICIENT_WITHOUT_QUESTION`, `QUESTION_AT_ROUND_LIMIT` and

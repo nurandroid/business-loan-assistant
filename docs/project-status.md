@@ -1,16 +1,17 @@
 # Project Status
 
-## Active task — TASK-032
+## Current status
 
-- The owner approved [TASK-032](tasks/TASK-032.md) for offline diagnostics.
-  Ready for implementation on `task/032-dialogue-rejection-diagnostics`, based on
-  `bb182a9a822c7587113218101edf632e7d722086`.
+- [TASK-032](tasks/TASK-032.md) closed through
+  [PR #11](https://github.com/nurandroid/business-loan-assistant/pull/11).
+  Both jobs passed [on merge SHA 4b44ee2](https://github.com/nurandroid/business-loan-assistant/actions/runs/46004325311).
 - TASK-031's offline scope is published through
   [PR #10](https://github.com/nurandroid/business-loan-assistant/pull/10), with both
   gates green [on the merge SHA](https://github.com/nurandroid/business-loan-assistant/actions/runs/45971260176).
-- TASK-030-S12 remains open: six completed v4 series dialogues matched the expected
-  semantics, one stopped with `INVALID_RESPONSE`, and one did not run. The two
-  outstanding canonical runs require separate approval after TASK-032.
+- [TASK-030-S12](technical-debt.md#task-030-s12--undetermined-repayment-source-saved-as-none--closed)
+  is closed. Both separately approved canonical v4 follow-up runs reached the
+  summary with `UNKNOWN` in the saved operation and the public summary.
+  The separate `S12-DIALOGUE-RULE` technical defect stays open.
 - The [engineering standard v1.2](AI-Assisted-Engineering-Standard.md) and the
   [TASK-030-S12 defect](technical-debt.md) were published through PR #9.
 
