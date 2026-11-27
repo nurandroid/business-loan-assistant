@@ -50,7 +50,11 @@ final class FactDialogueResponseValidator {
                 require(TEXT_BOUNDS, !q.get("text").textValue().strip().isEmpty());
                 question=new FactModelResult.Question(q.get("text").textValue());
             }
-            require(DIALOGUE_RULE, input.expectedRound()==5 ? question==null : sufficient==(question==null));
+            if(input.expectedRound()==5) require(QUESTION_AT_ROUND_LIMIT, question==null);
+            else {
+                require(SUFFICIENT_WITH_QUESTION, !(sufficient && question!=null));
+                require(INSUFFICIENT_WITHOUT_QUESTION, sufficient || question!=null);
+            }
             JsonNode root=proposal.get("facts");
             // Structural checks mirror business-facts-schema-v1.json, independently of provider enforcement.
             fields(root, "monthlyRevenue", "operatingExpenses", "existingObligationPayments", "repaymentSource");
@@ -63,7 +67,7 @@ final class FactDialogueResponseValidator {
             // validation, the V12 planner may publish a terminal summary with an exhausted CONFLICT;
             // that server-normalized result keeps sufficient=false and has no next question.
             if(sufficient) for(State state:List.of(revenue.state(),expenses.state(),obligations.state(),source.state()))
-                require(DIALOGUE_RULE, state!=State.CONFLICT);
+                require(SUFFICIENT_WITH_CONFLICT, state!=State.CONFLICT);
             return new FactDialogueResult(new FactModelResult(new BusinessFacts(revenue,expenses,obligations,source),question,sufficient),metadata);
         } catch (ExtractionException safe) { throw safe;
         } catch (Rejected rejected) {

@@ -6,6 +6,15 @@ package com.nurlan.loanassistant.ai;
  * or persisted. Failures raised outside the instrumented validator/trusted-link path are UNCLASSIFIED.
  */
 public enum DialogueValidationReason {
-    JSON_SYNTAX, SHAPE, DIALOGUE_RULE, FACT_STATE, VALUE_OR_PERIOD, PROVENANCE,
+    JSON_SYNTAX, SHAPE,
+    /** Before the round limit: sufficient=true together with a question. */
+    SUFFICIENT_WITH_QUESTION,
+    /** Before the round limit: sufficient=false without a question. */
+    INSUFFICIENT_WITHOUT_QUESTION,
+    /** A question proposed at the round limit. */
+    QUESTION_AT_ROUND_LIMIT,
+    /** sufficient=true while any fact is in CONFLICT. */
+    SUFFICIENT_WITH_CONFLICT,
+    FACT_STATE, VALUE_OR_PERIOD, PROVENANCE,
     CITATION_MEMBERSHIP, DUPLICATE_CANDIDATE, TEXT_BOUNDS, CAPACITY, TRUSTED_LINK, UNCLASSIFIED
 }

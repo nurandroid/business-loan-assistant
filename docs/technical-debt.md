@@ -48,6 +48,12 @@ with no recorded reason. The connection between the two failures is unknown.
 The first follow-up is finer offline-tested diagnostics. The evaluation stopped
 without a retry. No further paid calls are authorized.
 
+TASK-032 (offline) split `DIALOGUE_RULE` into `SUFFICIENT_WITH_QUESTION`,
+`INSUFFICIENT_WITHOUT_QUESTION`, `QUESTION_AT_ROUND_LIMIT` and
+`SUFFICIENT_WITH_CONFLICT`, so a future rejection names its exact condition. It does
+not explain the 2026-11-27 failure and changes no acceptance rule. This entry stays
+open until the outstanding canonical runs, which need separate approval.
+
 ## Incomplete provider usage accounting — CLOSED by TASK-024
 
 Historical statement (TASK-007 to TASK-023): the adapter exposed token usage only for
