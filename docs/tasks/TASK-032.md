@@ -1,6 +1,7 @@
 # TASK-032 — Identify each dialogue-rule rejection in server diagnostics
 
-**Owner-approved and ready for execution.** Complexity S, low risk.
+**Architect accepted for offline scope.** Publication awaits owner approval.
+Complexity S, low risk.
 Branch `task/032-dialogue-rejection-diagnostics` starts at verified `origin/main`
 `bb182a9a822c7587113218101edf632e7d722086`.
 
@@ -122,9 +123,18 @@ configured `JAVA_HOME`/`PATH`, each command alone):
 retired; behavior, public error and accounting are unchanged; privacy and no-duplicate-log
 assertions are kept. No paid request was made.
 
-**Gaps.** Independent review, architect acceptance and publication are pending. The two
-canonical S12 runs remain a separate, unapproved paid step.
+**Gaps.** The two canonical S12 runs remain a separate, unapproved paid step.
 
 ## Review and architect decision
 
-Pending independent review and architect acceptance.
+Independent repeat review passed on 2026-11-27 at
+`d4c3a58ccf8cef09dece3d76f63bc708596845e7`. Report: `.reviews/TASK-032-review.md`.
+The reviewer reproduced three tests without skips and verified both full local
+gates from executor logs. The fifth-round case confirms one exact server event,
+the safe public `FAILED / INVALID_RESPONSE` result, and no sixth question.
+The fixture models existing history in an isolated database. Migration of a
+five-answer history was outside this check.
+
+Architect decision: accepted for the approved offline scope. Each former
+`DIALOGUE_RULE` condition has a dedicated diagnostic with stub and HTTP coverage.
+The cause of the prior live rejection and TASK-030-S12 remain open.
