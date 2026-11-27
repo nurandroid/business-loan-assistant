@@ -204,8 +204,9 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
     }
     /**
      * TASK-032: the other reachable dialogue-rule rejections each log their own fixed reason, and the public error stays the
-     * safe INVALID_RESPONSE. QUESTION_AT_ROUND_LIMIT needs five asked topics, which the four-topic planner cannot reach over
-     * HTTP; it is covered with the production adapter and validator in OpenAiFactDialogueAdapterTest.
+     * safe INVALID_RESPONSE. QUESTION_AT_ROUND_LIMIT needs five accepted answers, which a fresh V12 attempt cannot reach (four
+     * canonical topics) but a pre-V12 or migrated attempt can; its HTTP case is S12OfflineDialogueRegressionTest
+     * (questionAtRoundLimitLogsItsReasonAndStaysSafePublicly), and the validator case is in OpenAiFactDialogueAdapterTest.
      */
     @Test void eachDialogueRuleRejectionLogsItsOwnReasonAndStaysSafePublicly()throws Exception {
         // answers: accepted answers (through the default DEMO delegate) before the rejected advance; the DEMO conflict source
