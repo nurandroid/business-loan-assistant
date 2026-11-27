@@ -1,6 +1,6 @@
 # TASK-033 — Deduplicate CI triggers and correct dialogue version references
 
-**Owner-approved and ready for execution.** Complexity S, low risk. The approved
+**Architect accepted.** Publication awaits owner approval. Complexity S, low risk. The approved
 guide corrections add no runtime behavior. Branch `task/033-ci-trigger-deduplication`
 starts at verified `origin/main` `b1d6a1b026738984175319fc70a931bab6f18143`.
 
@@ -70,4 +70,12 @@ evidence at publication). Nothing pushed.
 
 ## Review and architect decision
 
-Pending independent review and architect acceptance.
+Independent review passed on 2026-11-27 at
+`8b704391c4d8a7a9914e370c0596465c87e2ce53`. Report: `.reviews/TASK-033-review.md`.
+The reviewer confirmed the push filter, preserved jobs and settings, and the
+owner-approved completion plan. Two targeted tests passed, and both full local
+gates were corroborated from logs at `0ed9cbf9d427b56de27fd7b42ba58a90386a12d9`.
+
+Architect decision: accepted for the approved scope. The guide versions match
+the current behavior. GitHub-hosted trigger behavior remains a publication check:
+no standalone branch push run, both jobs on the PR, and both jobs on the merge SHA.
