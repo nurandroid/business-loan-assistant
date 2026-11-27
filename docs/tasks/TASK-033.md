@@ -34,7 +34,39 @@ browser test remediation, and provider calls are outside scope.
 
 ## Executor report
 
-Pending implementation and verification.
+Executor: Claude (2026-11-27). Base `b9e4c09` (TASK definition on `b1d6a1b`).
+Implementation commit `0ed9cbf9d427b56de27fd7b42ba58a90386a12d9`; the report commit that
+follows changes only this file.
+
+**Changed files** (in `0ed9cbf`):
+- `.github/workflows/verify.yml`: `push.branches` changed from `["**"]` to `[main]`. Nothing
+  else touched: `pull_request`, `workflow_dispatch`, jobs `verify` and `ui-e2e`, Java 21,
+  Maven caches and the browser artifact upload are unchanged.
+- `docs/ai/integration.md`: v3 section headed "(historical)" with a note that TASK-031
+  superseded it; current-state paragraph attributed to TASK-031 (v4, schema v1, v3 kept as
+  history, v1/v2/v3 rows keep recorded versions); the TASK-027 envelope sentence names the
+  current v4/v1; the TASK-023 historical note says "now `v4`". Other historical text unchanged.
+- `docs/demo-web.md`: current pair `v4`/`v1`; DEMO `v1`; historical `v1`/`v2`/`v3`; v3
+  attributed to TASK-026 FIX-2 as superseded by v4.
+- `docs/technical-debt.md`: the stale-version entry is marked CLOSED by TASK-033.
+- `docs/decisions.md` and earlier task records are historical and were left unchanged.
+
+**Commands and actual results** (repository root, system JDK 21 and PowerShell 7, each
+command alone):
+- `git diff --check`: clean. Diff: 4 files, 25 insertions, 21 deletions.
+- `.\tools\verify-all.ps1` on the clean tree at `0ed9cbf`: exit 0, summary PASSED. Stage
+  `verify` exit 0: secret-filter 99, packaging 31, Maven 321 tests, 0 failures/errors/skipped,
+  OpenAPI 165 schemas / 2201 responses VALID. Stage `ui-e2e` exit 0: 40 tests, 0
+  failures/errors/skipped. Logs and `summary.json`:
+  `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261127-190149-98994753`, copied to
+  `target\verify-all-0ed9cbf` (Git-ignored).
+
+**Acceptance.** Criterion 1 and 2 implemented as scoped. No application code changed, no
+paid request made.
+
+**Gaps.** The trigger change cannot be exercised locally: that a task-branch push starts no
+standalone run, and that a PR starts both jobs, is verified only after the PR is opened (GitHub CLI
+evidence at publication). Nothing pushed.
 
 ## Review and architect decision
 
