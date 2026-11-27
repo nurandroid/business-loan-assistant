@@ -109,7 +109,8 @@ class UiBrowserE2ETest {
     void answer(String value){type("answer",value);changes("save-answer");}
     /** Test-only one-shot fault injection, run once between the select lookup and its read in {@link #attemptId()}. */
     Runnable afterAttemptSelectLookup;
-    String attemptId(){find("attempt-select");return wait.until(d->{try{var select=d.findElement(By.id("attempt-select"));var inject=afterAttemptSelectLookup;afterAttemptSelectLookup=null;if(inject!=null)inject.run();return new Select(select).getFirstSelectedOption().getAttribute("value");}catch(StaleElementReferenceException retryOnDomReplacement){return null;}});}
+    /** One bounded wait covers lookup, details opening, visibility and the selected-value read; DOM replacement repeats only this read. */
+    String attemptId(){return wait.until(d->{try{var select=d.findElement(By.id("attempt-select"));((JavascriptExecutor)d).executeScript("for(let p=arguments[0].parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true",select);if(!select.isDisplayed())return null;var inject=afterAttemptSelectLookup;afterAttemptSelectLookup=null;if(inject!=null)inject.run();return new Select(select).getFirstSelectedOption().getAttribute("value");}catch(StaleElementReferenceException retryOnDomReplacement){return null;}});}
     String reportId(){return new Select(find("report-select")).getFirstSelectedOption().getAttribute("value");}
     void editDetails(){driver.executeScript("document.querySelectorAll('details').forEach(d=>{if(d.querySelector('#save-application'))d.open=true;})");}
     void confirmPreparedSummary(){
