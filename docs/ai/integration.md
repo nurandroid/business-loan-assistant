@@ -537,7 +537,7 @@ financial-sufficiency claim. A provider may return true with UNKNOWN facts, but
 not with CONFLICT. Before round five, the raw proposal pairs true with a null
 question and false with a question; at five its question is always null.
 **Current state (TASK-026 FIX-2): new REAL operations use
-`fact-dialogue-instruction-v3.txt`, record instructionVersion `v3` with schema `v1`;
+`fact-dialogue-instruction-v4.txt` (TASK-031; v3 kept), record instructionVersion `v4` with schema `v1`;
 new DEMO operations keep `v1`; historical v1/v2 rows keep their recorded versions.**
 **TASK-027 orchestration.** The provider still returns its validated facts plus
 question/sufficient suggestions under the existing v3/v1 envelope. `FactAdvanceService`

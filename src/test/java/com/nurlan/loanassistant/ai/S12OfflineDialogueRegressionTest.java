@@ -87,7 +87,13 @@ class S12OfflineDialogueRegressionTest {
 
     /** Provider proposal: only operating expenses are known (quoted from the source); everything else UNKNOWN. */
     static String wire(String source, boolean sufficient, String question) {
+        return wire(source, sufficient, question, null);
+    }
+
+    /** As above, optionally with the repayment-source fact the provider proposes (default: UNKNOWN). */
+    static String wire(String source, boolean sufficient, String question, ObjectNode repaymentSource) {
         var facts = OpenAiBusinessFactsExtractorTest.empty();
+        if (repaymentSource != null) facts.set("repaymentSource", repaymentSource);
         var expenses = OpenAiBusinessFactsExtractorTest.known(new BigDecimal("250000"), "MONTH",
                 "Расходы 250000 рублей в месяц", true);
         ((ObjectNode) expenses.withArray("candidates").get(0)).put("origin", "SOURCE_TEXT").putNull("round");
@@ -114,6 +120,67 @@ class S12OfflineDialogueRegressionTest {
 
     JsonNode answer(String attempt, JsonNode current, String text) throws Exception {
         return created(send("POST", attempt + "/answers", answerBody(current, text)));
+    }
+
+    /** Scripted run to the summary; only the last response (after the third answer) carries {@code finalRepayment}. */
+    JsonNode runToSummary(JsonNode s12, String thirdAnswer, ObjectNode finalRepayment) throws Exception {
+        String source = s12.path("application").path("businessDescription").asText();
+        STUB.ok(wire(source, false, Topic.MONTHLY_REVENUE.text()));
+        STUB.ok(wire(source, false, Topic.EXISTING_OBLIGATION_PAYMENTS.text()));
+        STUB.ok(wire(source, false, Topic.REPAYMENT_SOURCE.text()));
+        STUB.ok(wire(source, true, null, finalRepayment));
+        var application = created(send("POST", "/api/applications", s12.path("application").toString()));
+        var location = send("POST", "/api/applications/" + application.path("id").asText() + "/fact-attempts", "{\"dataVersion\":1}");
+        assertThat(location.statusCode()).as(location.body()).isEqualTo(201);
+        String attempt = location.headers().firstValue("location").orElseThrow();
+        var a = advance(attempt);
+        a = answer(attempt, a, s12.path("factBank").get(0).path("answer").asText());
+        a = advance(attempt);
+        a = answer(attempt, a, s12.path("factBank").get(1).path("answer").asText());
+        a = advance(attempt);
+        a = answer(attempt, a, thirdAnswer);
+        return advance(attempt);
+    }
+
+    /** TASK-031: instruction v4 is what the production adapter sends and records; UNKNOWN and NONE stay distinct. */
+    @Test void undeterminedRepaymentSourceStaysUnknownAndExplicitAbsenceStaysNone() throws Exception {
+        JsonNode s12 = JSON.readTree(Files.readString(Path.of("evaluation/corpus-v1/S12.json")));
+        String v4 = new String(OpenAiFactDialogueAdapterTest.class.getResourceAsStream("/ai/fact-dialogue-instruction-v4.txt")
+                .readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        // The stub reports no usage, so each send keeps its UNKNOWN reservation; the isolated test database gets room for eight.
+        jdbc.update("UPDATE ai_budget SET limit_usd = 50 WHERE id = 1");
+        String canonicalThird = s12.path("factBank").get(2).path("answer").asText();
+        var none = OpenAiBusinessFactsExtractorTest.unknown(false).put("state", "NONE");
+        none.withArray("candidates").add(OpenAiBusinessFactsExtractorTest.candidate(null, null, "Источника погашения нет")
+                .put("origin", "USER_ANSWER").put("round", 3));
+        var cases = List.of(
+                new Object[] {"UNKNOWN", canonicalThird, OpenAiBusinessFactsExtractorTest.unknown(false)},
+                new Object[] {"NONE", "Источника погашения нет.", none});
+        for (Object[] c : cases) {
+            String expected = (String) c[0];
+            int sentBefore = STUB.requests.size();
+            var a = runToSummary(s12, (String) c[1], (ObjectNode) c[2]);
+            assertThat(STUB.requests.size() - sentBefore).as(expected).isEqualTo(4);
+            for (var request : STUB.requests.subList(sentBefore, STUB.requests.size()))
+                assertThat(request.path("instructions").asText()).isEqualTo(v4);
+
+            assertThat(a.path("state").asText()).isEqualTo("SUMMARY_READY");
+            var repayment = a.path("facts").path("repaymentSource");
+            assertThat(repayment.path("state").asText()).as(expected).isEqualTo(expected);
+            assertThat(repayment.path("value").isNull()).isTrue();
+            var operations = a.path("operations");
+            assertThat(operations).hasSize(4);
+            for (var operation : operations)
+                assertThat(operation.path("metadata").path("instructionVersion").asText()).isEqualTo("v4");
+            assertThat(operations.get(3).path("result").path("facts")).isEqualTo(a.path("facts"));
+            UUID attemptId = UUID.fromString(a.path("attemptId").asText());
+            assertThat(jdbc.queryForList("SELECT DISTINCT instruction_version FROM ai_extractions WHERE attempt_id = ?",
+                    String.class, attemptId)).containsExactly("v4");
+            assertThat(jdbc.queryForObject("""
+                    SELECT fact_result->'facts'->'repaymentSource'->>'state' FROM ai_extractions
+                    WHERE attempt_id = ? ORDER BY created_at DESC LIMIT 1
+                    """, String.class, attemptId)).isEqualTo(expected);
+        }
     }
 
     @Test void repeatedObligationQuestionIsReplacedByRepaymentSourceAndEndsInSummary() throws Exception {
