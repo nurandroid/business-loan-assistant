@@ -1,5 +1,13 @@
 # Project Status
 
+## Active task — TASK-033
+
+- The owner approved [TASK-033](tasks/TASK-033.md) to remove duplicate CI runs
+  and correct stale REAL dialogue version references in the guides. Ready for
+  implementation on `task/033-ci-trigger-deduplication`, based on verified
+  `origin/main` at `b1d6a1b026738984175319fc70a931bab6f18143`.
+  Complexity S, low risk.
+
 ## Current status
 
 - [TASK-032](tasks/TASK-032.md) closed through
