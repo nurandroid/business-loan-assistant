@@ -1,5 +1,15 @@
 # Confirmed technical debt
 
+## Stale REAL dialogue instruction versions in guides
+
+TASK-031 switched new REAL fact-dialogue operations to instruction `v4` with
+schema `v1`. `docs/ai/integration.md` still describes the current provider
+envelope as `v3/v1` and uses present tense in its historical v3 section.
+`docs/demo-web.md` likewise attributes the current instruction to TASK-026 FIX-2
+and omits v3 from the historical versions. Update the current references to
+v4/v1 and label v3 as historical. See [TASK-031](tasks/TASK-031.md) for the
+non-blocking review finding.
+
 ## Intermittent stale element in browser command replay
 
 On main merge `3d9e4ba65a0a1d7659411769c536ce34f51c34b1`, `ui-e2e` failed in
@@ -18,7 +28,25 @@ In the live S12 dialogue, the final operation saved `repaymentSource=NONE` based
 on S12-A3, “Источник погашения пока не определён.” The canonical scenario expects
 `UNKNOWN`: the source has yet to be determined. The attempt reached `SUMMARY_READY`
 with no repeated topic. See [TASK-030](tasks/TASK-030.md) for evidence and review.
-The defect remains open. No repeat paid run has been authorized.
+The later v4 series matched the expected state in 6 of 6 completed dialogues:
+two explicit absence cases stayed `NONE`, three other uncertainty formulations
+and one canonical S12 run stayed `UNKNOWN`. The seventh dialogue stopped with
+the separate defect below, and the eighth was not started. Keep this semantic
+defect open. After the diagnostic change, complete the two outstanding canonical
+S12 runs on v4, subject to separate owner approval of paid calls. Close only when
+both reach the summary with `UNKNOWN` in the saved operation and public summary.
+
+## S12-DIALOGUE-RULE — rejected response interrupts final clarification
+
+On 2026-11-27, the second canonical S12 run in the v4 series failed on the fourth
+operation, after accepting S12-A3. Operation `7da05f57-b6ef-4f35-8912-dfe6f2a2af8b`
+saved `FAILED / INVALID_RESPONSE`, with no result. The attempt stayed `COLLECTING`
+with three accepted answers and two processed rounds. The existing log emitted
+`DIALOGUE_RULE`, which does not identify the exact failed check. No raw provider
+response was retained. TASK-026 saw `INVALID_RESPONSE` at the same stage on v3,
+with no recorded reason. The connection between the two failures is unknown.
+The first follow-up is finer offline-tested diagnostics. The evaluation stopped
+without a retry. No further paid calls are authorized.
 
 ## Incomplete provider usage accounting — CLOSED by TASK-024
 

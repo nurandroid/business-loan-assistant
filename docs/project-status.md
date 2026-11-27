@@ -1,10 +1,16 @@
 # Project Status
 
-## Active task — TASK-031
+## Active task — TASK-032
 
-- The owner approved the offline scope of [TASK-031](tasks/TASK-031.md).
-  Ready for implementation on `task/031-repayment-source-unknown`, based on
-  `3d9e4ba65a0a1d7659411769c536ce34f51c34b1`. A paid S12 run requires separate approval.
+- The owner approved [TASK-032](tasks/TASK-032.md) for offline diagnostics.
+  Ready for implementation on `task/032-dialogue-rejection-diagnostics`, based on
+  `bb182a9a822c7587113218101edf632e7d722086`.
+- TASK-031's offline scope is published through
+  [PR #10](https://github.com/nurandroid/business-loan-assistant/pull/10), with both
+  gates green [on the merge SHA](https://github.com/nurandroid/business-loan-assistant/actions/runs/45971260176).
+- TASK-030-S12 remains open: six completed v4 series dialogues matched the expected
+  semantics, one stopped with `INVALID_RESPONSE`, and one did not run. The two
+  outstanding canonical runs require separate approval after TASK-032.
 - The [engineering standard v1.2](AI-Assisted-Engineering-Standard.md) and the
   [TASK-030-S12 defect](technical-debt.md) were published through PR #9.
 
