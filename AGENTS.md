@@ -83,6 +83,8 @@ The owner names your role at the start of each session. If no role is named, ask
   Write executor-managed logs under `target\`. Let `verify-all.ps1` write its
   stage logs to its default location, since `clean verify` deletes `target\`.
   Copy those logs into `target\` after the run when needed.
+- Edit files only with Edit/Write tools. Do not use shell commands or
+  redirection such as `cat`, `echo`, `>>`, or `sed -i` to change file contents.
 
 ## TASK file sections filled after the plan
 

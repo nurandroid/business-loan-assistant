@@ -27,6 +27,12 @@ paid provider request.
 
 ## Verification and publication
 
+Review the `AGENTS.md` process changes as a separate item in the full branch
+diff. Commit `c5438697baaf39364c7eb290f738dc0f15e10f7e` adds the executor's
+verification command rules on this task branch. The follow-up adds the
+Edit/Write-only file-editing rule. Explicitly list both process changes in the
+PR description alongside the REAL dialogue instruction change.
+
 Run focused offline checks, `git diff --check`, and the full `verify-all.ps1`
 command. Obtain independent exact-SHA review in a separate Codex GPT-6.2 Sol
 session at High reasoning. Save the report to `.reviews/TASK-031-review.md`.
