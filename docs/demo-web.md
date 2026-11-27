@@ -141,6 +141,6 @@ positive analysis. A dialogue may therefore end early with `UNKNOWN`; an unresol
 `CONFLICT` may still not end it early. The analysis rules are unchanged: an `UNKNOWN`
 required fact never allows `RECOMMEND_FOR_REVIEW`. The REAL dialogue instruction is
 versioned. Current: new REAL operations use `fact-dialogue-instruction-v4.txt` (TASK-031) and
-record instruction version `v4` (schema `v1`; TASK-026 FIX-2); DEMO operations keep
-`v1`; historical rows keep their recorded `v1`/`v2`. History: TASK-023 introduced v2
-(replacing v1, which is kept). See [integration](ai/integration.md).
+record instruction version `v4` (schema `v1`); DEMO operations keep `v1`; historical
+rows keep their recorded `v1`/`v2`/`v3`. History: TASK-023 introduced v2 (replacing v1,
+which is kept); TASK-026 FIX-2 introduced v3, now historical and superseded by v4. See [integration](ai/integration.md).

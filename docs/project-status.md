@@ -1,5 +1,36 @@
 # Project Status
 
+## Active task — TASK-033
+
+- The owner approved [TASK-033](tasks/TASK-033.md) to remove duplicate CI runs
+  and correct stale REAL dialogue version references in the guides. Ready for
+  implementation on `task/033-ci-trigger-deduplication`, based on verified
+  `origin/main` at `b1d6a1b026738984175319fc70a931bab6f18143`.
+  Complexity S, low risk.
+
+## Owner-approved plan to complete the application
+
+Complete these stages in order:
+
+1. **TASK-033.** Finish local verification, independent review, acceptance,
+   and publication. Confirm both required CI jobs on the merge SHA in `main`.
+2. **Stabilize browser E2E.** Address the intermittent stale-element failure in
+   the command replay test recorded in [technical debt](technical-debt.md).
+3. **Map requirements to evidence.** Review every requirement in
+   [requirements.md](requirements.md). For each requirement, record the
+   supporting task, test, live run, or review, with references and any limits.
+   Assign one status: `confirmed` (подтверждено), `partial` (частично), or
+   `unconfirmed` (не подтверждено). The resulting table is the basis for final
+   acceptance and determines which verification gaps remain.
+4. **Run the missing live checks.** Use the table to select scenarios that still
+   need live evidence. Obtain separate owner approval for the scope, model,
+   budget, and stop conditions before any paid provider call.
+5. **Backup and recovery.** Document the backup, restore, and upgrade procedure.
+   Verify recovery on an isolated database with fictional data.
+6. **Final demonstration.** Run the entrepreneur and manager workflow from a
+   clean start. Update README, prepare screenshots and a short video, distinguish
+   DEMO from REAL in the presentation, and check the result against the table.
+
 ## Current status
 
 - [TASK-032](tasks/TASK-032.md) closed through
