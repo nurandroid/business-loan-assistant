@@ -43,8 +43,9 @@ A future rejection by any of the four checks should identify the exact condition
 ## Executor report
 
 Executor: Claude (2026-11-27). Base `bb182a9` (TASK-032 start). Implementation commit
-`25675c8451b4816f6543811df414a9f21dc20f54`; the report commit that follows changes only
-this file (`git diff 25675c8..HEAD`).
+`25675c8451b4816f6543811df414a9f21dc20f54`; fifth-round test commit
+`aa5e9793c160a9cfbeef89308f3ff48a631d719a` (tests only, after the first review). The report
+commit that follows changes only this file (`git diff aa5e979..HEAD`).
 
 **Changed files** (in `25675c8`):
 - `DialogueValidationReason`: `DIALOGUE_RULE` removed; added `SUFFICIENT_WITH_QUESTION`,
@@ -70,9 +71,31 @@ this file (`git diff 25675c8..HEAD`).
 - Docs: `docs/ai/integration.md` (reason vocabulary), `docs/technical-debt.md`
   (S12-DIALOGUE-RULE note; entry stays open). Historical TASK-026-FIX-3 text unchanged.
 
-**Limit.** `QUESTION_AT_ROUND_LIMIT` is not exercised over HTTP: the four-topic planner
-never reaches an adapter call at round 5, so that condition is covered only at the adapter
-and validator level. The new codes explain no past failure; the 2026-11-27 cause is still unknown.
+**Reachability (corrected after review of `1a3db67`).** My first report said
+`QUESTION_AT_ROUND_LIMIT` could not be reached over HTTP. That holds only for fresh V12
+attempts (four canonical topics, each asked once); a pre-V12 or migrated attempt can hand
+five accepted answers to the adapter. It is now covered over HTTP in `aa5e979` (below).
+The new codes explain no past failure; the 2026-11-27 cause is still unknown.
+
+**Fifth-round HTTP case (commit `aa5e9793c160a9cfbeef89308f3ff48a631d719a`, tests only).**
+`S12OfflineDialogueRegressionTest.questionAtRoundLimitLogsItsReasonAndStaysSafePublicly`:
+production REAL adapter on the loopback stub, S12 application, public HTTP API, V12
+database. Four normal rounds (stub proposals with all facts UNKNOWN, canonical topics)
+and four answers; then a **compatibility fixture** adds a legacy fifth round: operation
+five is a copy of operation four (expected round 4), a `LEGACY_UNCLASSIFIED` question and
+answer five are inserted and the attempt counters are set to completed 5 / processed 4.
+This is done on one connection with `session_replication_role=replica` (triggers and
+foreign keys off), the same test-only seam the race tests use for operation expiry; it is
+not a production path. The test checks the fixture through GET (`COLLECTING`, 5 completed,
+4 processed, five dialogue entries), then scripts a valid provider response that contains a
+question (text is a private marker) and advances. Asserted: exactly one stub request whose
+`history` has five rounds; one server event
+`fact_dialogue_invalid_response operation=<id> reason=QUESTION_AT_ROUND_LIMIT` with two log
+arguments and no throwable; the public operation is `FAILED` / `INVALID_RESPONSE`; the
+response body contains neither the reason name, the word `reason` nor the private marker;
+no sixth question is published and the attempt stays `COLLECTING`. The comment in
+`FactDialogueRaceIntegrationTest` was corrected to point to this test. Only tests and
+documentation changed; the fixture rows are not a real migrated database.
 
 **Commands and actual results** (repository root, system JDK 21.0.13.1 and PowerShell 7,
 configured `JAVA_HOME`/`PATH`, each command alone):
@@ -80,8 +103,15 @@ configured `JAVA_HOME`/`PATH`, each command alone):
   39 tests, 0 failures/errors/skipped. (Two earlier runs of the new HTTP test failed on my
   test setup: the conflict facts appear only after the third DEMO answer, and a mock from
   the previous case was still active; both fixed in the test only.)
+- Fifth-round case: `S12OfflineDialogueRegressionTest` 3 tests, 0 failures/errors/skipped.
 - `git diff --check`: clean.
-- `.\tools\verify-all.ps1` on the clean tree `25675c8`: exit 0, summary PASSED. Stage
+- **Repeat gate, final tree `aa5e979`:** `.\tools\verify-all.ps1` on the clean tree: exit 0,
+  summary PASSED. Stage `verify` exit 0: secret-filter 99, packaging 31, Maven 321 tests,
+  0 failures/errors/skipped, OpenAPI 22 self-tests / 165 schemas / 2201 responses VALID.
+  Stage `ui-e2e` exit 0: 40 tests, 0 failures/errors/skipped. Logs and `summary.json`:
+  `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261127-162306-5f05e025`, copied to
+  `target\verify-all-aa5e979` (Git-ignored). Differences from `25675c8`: tests and TASK only.
+- Earlier gate on `25675c8` (kept as history): `.\tools\verify-all.ps1` on the clean tree: exit 0, summary PASSED. Stage
   `verify` exit 0: secret-filter 99, packaging 31, Maven 320 tests, 0 failures/errors/skipped,
   OpenAPI 22 self-tests / 165 schemas / 2201 responses VALID (more than before because the
   new HTTP test adds captured responses). Stage `ui-e2e` exit 0: 40 tests, 0 failures/errors/skipped.
