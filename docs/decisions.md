@@ -259,3 +259,10 @@ implementation awaits independent review.
 - **Why.** The pilot showed UNKNOWN revenue not asked about (S02), a repeated question and a later UNKNOWN→NONE change after unavailable-data answers (S12; cause uncertain, not proven to be injection), and an irrelevant citation. Prompt wording is a hypothesis to test, not a guarantee.
 - **S04.** Instruction v3 permits ending without a question when the source already declares the payment unknown. The corpus-v1 expectation differs; see the [S04 addendum](evaluation/S04-addendum-FIX-2.md). The evaluator, corpus-v1, history and grades are not changed, and no waiver mechanism was added.
 - **Not verified.** Remote semantic effectiveness; no real pilot rerun. Offline tests check the serialized request, metadata and a hand-written fixture only.
+
+## TASK-031 — fact-dialogue instruction v4
+
+- **Decision.** New REAL fact-dialogue operations use `fact-dialogue-instruction-v4.txt` (the v3 text plus a paragraph mapping an undetermined repayment source to `UNKNOWN` and an explicit statement that no source exists to `NONE`) and record instructionVersion `v4`, schema `v1`. v1-v3 files, DEMO (`v1`), historical rows, planning, contracts, migrations, model and reservations are unchanged. The new examples avoid the S12-A3 wording; the canonical S12-A3 answer stays in the evaluation case.
+- **Why.** TASK-030 saved `NONE` for S12-A3 where `UNKNOWN` was expected ([technical debt](technical-debt.md)).
+- **Verified offline.** Loopback stub: the production adapter sends exactly the v4 bytes and records `v4`; scripted `UNKNOWN` and `NONE` stay distinct in the saved operation and public summary. This proves delivery and state handling only.
+- **Not verified.** Live model effectiveness; no paid request was authorized. The TASK-030-S12 defect stays open until a separately approved paid run.

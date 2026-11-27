@@ -93,7 +93,7 @@ class OpenAiFactDialogueAdapterTest {
   var userEdit=wire(true,false);var uf=(ObjectNode)userEdit.path("result").path("facts").path("existingObligationPayments");
   uf.withArray("candidates").add(OpenAiBusinessFactsExtractorTest.candidate(null,null,"Revenue 900000 RUB monthly.").put("origin","USER_EDIT").putNull("round"));invalid(userEdit,0);
  }
- /** Historical TASK-023 content only: the v2 file carries the new sufficiency meaning and stays on top of the v1 text. Not the REAL adapter's current instruction (v3). */
+ /** Historical TASK-023 content only: the v2 file carries the new sufficiency meaning and stays on top of the v1 text. Not the REAL adapter's current instruction (v4). */
  @Test void historicalInstructionV2CarriesSufficiencyMeaningOverV1() throws Exception {
   String v1=new String(getClass().getResourceAsStream("/ai/fact-dialogue-instruction-v1.txt").readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
   String v2=new String(getClass().getResourceAsStream("/ai/fact-dialogue-instruction-v2.txt").readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
@@ -107,28 +107,34 @@ class OpenAiFactDialogueAdapterTest {
  /** Historical instruction content is pinned with LF normalization for Windows/Linux checkouts. */
  @Test void historicalInstructionContentsRemainUnchanged() throws Exception {
   var expected=Map.of("v1","2F30E390549CA0A84E63982827421D46A81D3D318F466CA6BD012E9F54A312DE",
-   "v2","486468152A407016246E14F00C6346BEC0106782C91F520254ADFA15D0EE44B0");
+   "v2","486468152A407016246E14F00C6346BEC0106782C91F520254ADFA15D0EE44B0",
+   "v3","3009EF5B122E8E9BC4240E31AAB322C1D4488BBB257C3BCDD011348464199F31");
   for(var e:expected.entrySet()) {
    byte[] bytes=res("fact-dialogue-instruction-"+e.getKey()+".txt").replace("\r\n","\n").getBytes(java.nio.charset.StandardCharsets.UTF_8);
    assertThat(HexFormat.of().withUpperCase().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes))).isEqualTo(e.getValue());
   }
  }
- /** TASK-026 FIX-2: v3 is a new file; the request carries exactly its bytes; model, schema and settings are unchanged. */
- @Test void instructionV3IsWiredAndRequestIsOtherwiseUnchanged() throws Exception {
-  String v2=res("fact-dialogue-instruction-v2.txt"),v3=res("fact-dialogue-instruction-v3.txt");
-  assertThat(OpenAiFactDialogueAdapter.INSTRUCTION_VERSION).isEqualTo("v3");
-  // v3 keeps the whole v2 text (line endings normalised) and only appends guidance
+ /** TASK-031: v4 is a new file that keeps v3 and appends UNKNOWN/NONE repayment-source guidance; the request carries exactly its bytes. */
+ @Test void instructionV4IsWiredAndRequestIsOtherwiseUnchanged() throws Exception {
+  String v2=res("fact-dialogue-instruction-v2.txt"),v3=res("fact-dialogue-instruction-v3.txt"),v4=res("fact-dialogue-instruction-v4.txt");
+  assertThat(OpenAiFactDialogueAdapter.INSTRUCTION_VERSION).isEqualTo("v4");
+  // v3 keeps the whole v2 text and v4 the whole v3 text (line endings normalised); each only appends guidance
   assertThat(v3.replace("\r\n","\n")).startsWith(v2.replace("\r\n","\n")).isNotEqualTo(v2.replace("\r\n","\n"));
-  assertThat(v3).contains("Сведений о действующих кредитах у меня сейчас нет.").contains("Не знаю, есть ли кредиты.").contains("Договор недоступен.")
+  assertThat(v4.replace("\r\n","\n")).startsWith(v3.replace("\r\n","\n")).isNotEqualTo(v3.replace("\r\n","\n"));
+  // the appended guidance maps an undetermined source to UNKNOWN and an explicit absence to NONE, with its own examples
+  String added=v4.replace("\r\n","\n").substring(v3.replace("\r\n","\n").length());
+  assertThat(added).contains("UNKNOWN").contains("NONE").contains("Ещё не решил, из чего платить.").contains("Источника для погашения нет.")
+   .doesNotContain("пока не определён");
+  assertThat(v4).contains("Сведений о действующих кредитах у меня сейчас нет.").contains("Не знаю, есть ли кредиты.").contains("Договор недоступен.")
    .contains("Действующих кредитов и других обязательств нет.").contains("never NONE and never zero");
   var history=List.of(new FactDialogueInput.Round(1,"Платежи по кредитам?","Сведений о действующих кредитах у меня сейчас нет."),
    new FactDialogueInput.Round(2,"Выручка?","Сведений о действующих кредитах у меня сейчас нет."));
   var in=new FactDialogueInput(OpenAiBusinessFactsExtractorTest.ATTEMPT,7,"Расходы 400000 рублей в месяц.",2,history);
   stub.ok(wire(false,true).toString());
   var result=adapter().process(in);
-  assertThat(result.metadata().instructionVersion()).isEqualTo("v3");assertThat(result.metadata().schemaVersion()).isEqualTo("v1");
+  assertThat(result.metadata().instructionVersion()).isEqualTo("v4");assertThat(result.metadata().schemaVersion()).isEqualTo("v1");
   var req=stub.requests.getFirst();
-  assertThat(req.path("instructions").asText()).isEqualTo(v3);
+  assertThat(req.path("instructions").asText()).isEqualTo(v4);
   assertThat(req.path("model").asText()).isEqualTo(OpenAiFactDialogueAdapter.MODEL);
   assertThat(req.path("max_output_tokens").asInt()).isEqualTo(32768);assertThat(req.path("reasoning").path("effort").asText()).isEqualTo("none");
   assertThat(req.path("store").booleanValue()).isFalse();assertThat(req.has("tools")).isFalse();
@@ -142,11 +148,11 @@ class OpenAiFactDialogueAdapterTest {
   assertThat(sent.path("history").get(0).path("question").asText()).isEqualTo("Платежи по кредитам?");
  }
  /** Representative local failures carry the same instruction version in their metadata. */
- @Test void failureMetadataReportsInstructionV3() throws Exception {
+ @Test void failureMetadataReportsInstructionV4() throws Exception {
   stub.ok(wire(true,true).toString());
-  assertThatThrownBy(()->adapter().process(input(0))).isInstanceOfSatisfying(ExtractionException.class,e->assertThat(e.metadata().instructionVersion()).isEqualTo("v3"));
+  assertThatThrownBy(()->adapter().process(input(0))).isInstanceOfSatisfying(ExtractionException.class,e->assertThat(e.metadata().instructionVersion()).isEqualTo("v4"));
   stub.http(503);stub.http(503);
-  assertThatThrownBy(()->adapter().process(input(0))).isInstanceOfSatisfying(ExtractionException.class,e->assertThat(e.metadata().instructionVersion()).isEqualTo("v3"));
+  assertThatThrownBy(()->adapter().process(input(0))).isInstanceOfSatisfying(ExtractionException.class,e->assertThat(e.metadata().instructionVersion()).isEqualTo("v4"));
  }
  /** Structural validity of sufficient=true with UNKNOWN is deliberately preserved (covered above); a quote's presence is not a semantic oracle. */
  @Test void validatorStillAcceptsUnknownWithUnrelatedSourceQuoteBecauseJavaIsNotASemanticOracle() throws Exception {
@@ -320,7 +326,7 @@ class OpenAiFactDialogueAdapterTest {
   assertThat(thrown.getCause()).isNull();
   assertThat(thrown.getSuppressed()).isEmpty();
   assertThat(thrown.metadata()).isNotNull();
-  assertThat(thrown.metadata().instructionVersion()).isEqualTo("v3");
+  assertThat(thrown.metadata().instructionVersion()).isEqualTo("v4");
   assertThat(thrown.getMessage()).isIn("Business facts extraction failed: INVALID_RESPONSE","Business facts result capacity exceeded");
   assertThat(thrown.toString()).doesNotContain(PRIVATE);
   return thrown;

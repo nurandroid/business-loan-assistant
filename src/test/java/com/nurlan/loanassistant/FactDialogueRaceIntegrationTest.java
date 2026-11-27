@@ -166,7 +166,7 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
     }
     @AfterEach void releaseDiagnostics() {diagnostics.detachAppender(events);events.stop();}
     private List<String> diagnosticLines() {return events.list.stream().map(e->e.getFormattedMessage()+(e.getThrowableProxy()==null?"":" THROWABLE")).toList();}
-    private static ExtractionMetadata settledMetadata() {return new ExtractionMetadata(OpenAiFactDialogueAdapter.MODEL,"v3","v1",Duration.ofMillis(5),1,2270L,263L);}
+    private static ExtractionMetadata settledMetadata() {return new ExtractionMetadata(OpenAiFactDialogueAdapter.MODEL,"v4","v1",Duration.ofMillis(5),1,2270L,263L);}
     private JsonNode lastOperation(HttpResponse<String> r)throws Exception {var ops=body(r).path("operations");return ops.get(ops.size()-1);}
 
     @Test void invalidDialogueResponseLogsOnlyTrustedOperationAndReasonSettlesAndReplaysSilently()throws Exception {
@@ -211,7 +211,7 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
             var revenue=new BusinessFacts.MonetaryFact(BusinessFacts.State.KNOWN,new BigDecimal("900000"),BusinessFacts.Period.MONTH,List.of(wrong),null);
             var f=d.result().facts();
             return new FactDialogueResult(new FactModelResult(new BusinessFacts(revenue,f.operatingExpenses(),f.existingObligationPayments(),f.repaymentSource()),null,true),
-                new ExtractionMetadata(OpenAiFactDialogueAdapter.MODEL,"v3","v1",Duration.ofMillis(1),1,10L,10L));
+                new ExtractionMetadata(OpenAiFactDialogueAdapter.MODEL,"v4","v1",Duration.ofMillis(1),1,10L,10L));
         });
         var link=advance(path,key());success(link);var id=UUID.fromString(lastOperation(link).path("operationId").asText());
         assertThat(lastOperation(link).path("error").path("code").asText()).isEqualTo("INVALID_RESPONSE");
@@ -220,7 +220,7 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
         assertThat(link.body()).doesNotContain(PRIVATE);assertThat(body(link).path("processedRounds").asInt()).isZero();
         // Uninstrumented failure raised by the adapter keeps INVALID_RESPONSE, is UNCLASSIFIED, and the reserve stays UNKNOWN (no ledger row).
         events.list.clear();var second=attempt(DemoFactDialogueAdapter.COMPLETE);
-        reset(adapter);when(adapter.process(any())).thenThrow(new ExtractionException(ExtractionException.Kind.INVALID_RESPONSE,new ExtractionMetadata(null,"v3","v1",Duration.ZERO,1,null,null)));
+        reset(adapter);when(adapter.process(any())).thenThrow(new ExtractionException(ExtractionException.Kind.INVALID_RESPONSE,new ExtractionMetadata(null,"v4","v1",Duration.ZERO,1,null,null)));
         var unclassified=advance(second,key());success(unclassified);var op=lastOperation(unclassified);
         assertThat(op.path("error").path("code").asText()).isEqualTo("INVALID_RESPONSE");
         assertThat(op.path("cost").path("accountingStatus").asText()).isEqualTo("UNKNOWN");assertThat(op.path("cost").path("reservedUsd").decimalValue()).isEqualByComparingTo("0.894912");
@@ -228,7 +228,7 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
     }
     @Test void nonInvalidResponseFailuresEmitNoDiagnosticAndNeverLogPrivateText()throws Exception {
         var path=attempt(DemoFactDialogueAdapter.COMPLETE);events.list.clear();
-        reset(adapter);when(adapter.process(any())).thenThrow(new ExtractionException(ExtractionException.Kind.PROVIDER,new ExtractionMetadata(null,"v3","v1",Duration.ZERO,2,null,null)));
+        reset(adapter);when(adapter.process(any())).thenThrow(new ExtractionException(ExtractionException.Kind.PROVIDER,new ExtractionMetadata(null,"v4","v1",Duration.ZERO,2,null,null)));
         var provider=advance(path,key());success(provider);assertThat(lastOperation(provider).path("error").path("code").asText()).isEqualTo("PROVIDER");
         reset(adapter);when(adapter.process(any())).thenThrow(new IllegalStateException(PRIVATE));
         var other=advance(path,key());success(other);assertThat(lastOperation(other).path("error").path("code").asText()).isEqualTo("CONFIGURATION");
