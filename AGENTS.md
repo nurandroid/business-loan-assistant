@@ -77,6 +77,12 @@ The owner names your role at the start of each session. If no role is named, ask
   different states. Never report unexecuted checks or model behavior as PASS.
 - Existing mandatory checks in the development guide remain required. The adopted
   adaptive process does not waive them. Test depth follows both complexity and risk.
+- Executors run verification from the repository root using only
+  `.\tools\verify-all.ps1` or `.\mvnw.cmd -B ...`. Use the configured `JAVA_HOME`
+  and `PATH` as-is. Run each command on its own, with no `;` or `|` chaining.
+  Write executor-managed logs under `target\`. Let `verify-all.ps1` write its
+  stage logs to its default location, since `clean verify` deletes `target\`.
+  Copy those logs into `target\` after the run when needed.
 
 ## TASK file sections filled after the plan
 
