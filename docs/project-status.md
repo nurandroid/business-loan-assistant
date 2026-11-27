@@ -1,21 +1,21 @@
 # Project Status
 
-## Active task — TASK-033
+## Active task — TASK-034
 
-- The owner approved [TASK-033](tasks/TASK-033.md) to remove duplicate CI runs
-  and correct stale REAL dialogue version references in the guides. Ready for
-  implementation on `task/033-ci-trigger-deduplication`, based on verified
-  `origin/main` at `b1d6a1b026738984175319fc70a931bab6f18143`.
-  Complexity S, low risk.
+- The owner approved [TASK-034](tasks/TASK-034.md) to stabilize the selected
+  attempt ID read in browser E2E. Ready for implementation on
+  `task/034-stabilize-attempt-selection`, based on verified `origin/main` at
+  `33f982e56cbafb2a77103d98f38fdb8a086c4892`. Complexity S, low risk.
 
 ## Owner-approved plan to complete the application
 
 Complete these stages in order:
 
-1. **TASK-033.** Finish local verification, independent review, acceptance,
-   and publication. Confirm both required CI jobs on the merge SHA in `main`.
-2. **Stabilize browser E2E.** Address the intermittent stale-element failure in
-   the command replay test recorded in [technical debt](technical-debt.md).
+1. **TASK-033 — complete.** Published through
+   [PR #13](https://github.com/nurandroid/business-loan-assistant/pull/13).
+   Both required jobs passed [on the merge SHA](https://github.com/nurandroid/business-loan-assistant/actions/runs/46027613777).
+2. **TASK-034 — stabilize browser E2E.** Address the intermittent stale-element
+   failure in the command replay test recorded in [technical debt](technical-debt.md).
 3. **Map requirements to evidence.** Review every requirement in
    [requirements.md](requirements.md). For each requirement, record the
    supporting task, test, live run, or review, with references and any limits.
