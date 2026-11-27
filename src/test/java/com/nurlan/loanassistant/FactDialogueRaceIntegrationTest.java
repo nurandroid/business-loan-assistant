@@ -189,10 +189,10 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
         // accepted answer preserved, rejected result not published, public JSON has no internal reason
         var attempt=body(failed);assertThat(attempt.path("completedRounds").asInt()).isEqualTo(1);assertThat(attempt.path("processedRounds").asInt()).isEqualTo(0);
         assertThat(attempt.path("state").asText()).isEqualTo("COLLECTING");assertThat(attempt.path("dialogue").get(0).path("answer").path("text").asText()).isEqualTo(DemoFactDialogueAdapter.ANSWER);
-        assertThat(failed.body()).doesNotContain("DIALOGUE_RULE").doesNotContain("reason").doesNotContain(PRIVATE);
+        assertThat(failed.body()).doesNotContain("SUFFICIENT_WITH_QUESTION").doesNotContain("reason").doesNotContain(PRIVATE);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM fact_questions WHERE operation_id=?",Integer.class,id)).isZero();
         // exactly one fixed event: constant name, server-generated operation id, allowlisted reason; no throwable
-        assertThat(diagnosticLines()).containsExactly("fact_dialogue_invalid_response operation="+id+" reason=DIALOGUE_RULE");
+        assertThat(diagnosticLines()).containsExactly("fact_dialogue_invalid_response operation="+id+" reason=SUFFICIENT_WITH_QUESTION");
         assertThat(events.list.get(0).getArgumentArray()).hasSize(2);
         // same-key replay: no adapter call, no second validation, no second event, identical body
         clearInvocations(adapter);var replay=advance(path,k);
@@ -201,6 +201,44 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
         // the rejected key leaves the attempt retryable and a valid retry still succeeds
         reset(adapter);when(adapter.process(any())).thenAnswer(call -> new DemoFactDialogueAdapter().process(call.getArgument(0)));
         var retry=advance(path,key());success(retry);assertThat(body(retry).path("processedRounds").asInt()).isEqualTo(1);assertThat(diagnosticLines()).hasSize(1);
+    }
+    /**
+     * TASK-032: the other reachable dialogue-rule rejections each log their own fixed reason, and the public error stays the
+     * safe INVALID_RESPONSE. QUESTION_AT_ROUND_LIMIT needs five accepted answers, which a fresh V12 attempt cannot reach (four
+     * canonical topics) but a pre-V12 or migrated attempt can; its HTTP case is S12OfflineDialogueRegressionTest
+     * (questionAtRoundLimitLogsItsReasonAndStaysSafePublicly), and the validator case is in OpenAiFactDialogueAdapterTest.
+     */
+    @Test void eachDialogueRuleRejectionLogsItsOwnReasonAndStaysSafePublicly()throws Exception {
+        // answers: accepted answers (through the default DEMO delegate) before the rejected advance; the DEMO conflict source
+        // yields a CONFLICT fact only after its third answer.
+        record Case(String source,int answers,boolean sufficient,boolean question,String reason) {}
+        for(var c:List.of(
+            new Case(DemoFactDialogueAdapter.INCOMPLETE,0,true,true,"SUFFICIENT_WITH_QUESTION"),
+            new Case(DemoFactDialogueAdapter.INCOMPLETE,0,false,false,"INSUFFICIENT_WITHOUT_QUESTION"),
+            new Case(DemoFactDialogueAdapter.CONFLICT_SOURCE,3,true,false,"SUFFICIENT_WITH_CONFLICT"))) {
+            var path=attempt(c.source());
+            reset(adapter);when(adapter.process(any())).thenAnswer(call -> new DemoFactDialogueAdapter().process(call.getArgument(0)));
+            if(c.answers()>0) {
+                var r=advance(path,key());success(r);
+                for(int i=1;i<=c.answers();i++) {
+                    success(send("POST",path+"/answers",answer(body(r),i==3?DemoFactDialogueAdapter.THIRD_CONFLICT:"Не знаю."),key()));
+                    if(i<c.answers()) {r=advance(path,key());success(r);}
+                }
+            }
+            events.list.clear();
+            reset(adapter);when(adapter.process(any())).thenAnswer(call -> {
+                StubSends.send(1,2270L,263L);
+                var d=new DemoFactDialogueAdapter().process(call.getArgument(0));
+                return new FactDialogueResult(new FactModelResult(d.result().facts(),c.question()?new FactModelResult.Question(PRIVATE):null,c.sufficient()),settledMetadata());
+            });
+            var failed=advance(path,key());success(failed);
+            var operation=lastOperation(failed);UUID id=UUID.fromString(operation.path("operationId").asText());
+            assertThat(operation.path("status").asText()).as(c.reason()).isEqualTo("FAILED");
+            assertThat(operation.path("error").path("code").asText()).isEqualTo("INVALID_RESPONSE");
+            assertThat(failed.body()).doesNotContain(c.reason()).doesNotContain("reason").doesNotContain(PRIVATE);
+            assertThat(diagnosticLines()).containsExactly("fact_dialogue_invalid_response operation="+id+" reason="+c.reason());
+            assertThat(events.list.get(0).getArgumentArray()).hasSize(2);
+        }
     }
     @Test void trustedLinkFailureAndUnclassifiedInvalidResponseAreDistinguishedWithoutUnknownLeak()throws Exception {
         var path=attempt(DemoFactDialogueAdapter.COMPLETE);

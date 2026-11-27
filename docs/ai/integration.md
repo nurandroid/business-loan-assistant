@@ -8,9 +8,15 @@ PROCESSING_INTERRUPTED instead; correlate the operation UUID with saved status.
 No one-to-one event-to-persisted-error guarantee is claimed.
 
 `ExtractionException` carries an internal `DialogueValidationReason` (closed enum:
-JSON_SYNTAX, SHAPE, DIALOGUE_RULE, FACT_STATE, VALUE_OR_PERIOD, PROVENANCE,
-CITATION_MEMBERSHIP, DUPLICATE_CANDIDATE, TEXT_BOUNDS, CAPACITY, TRUSTED_LINK,
-UNCLASSIFIED). Constructors, messages, kind, metadata and the absent cause are
+JSON_SYNTAX, SHAPE, SUFFICIENT_WITH_QUESTION, INSUFFICIENT_WITHOUT_QUESTION,
+QUESTION_AT_ROUND_LIMIT, SUFFICIENT_WITH_CONFLICT, FACT_STATE, VALUE_OR_PERIOD,
+PROVENANCE, CITATION_MEMBERSHIP, DUPLICATE_CANDIDATE, TEXT_BOUNDS, CAPACITY,
+TRUSTED_LINK, UNCLASSIFIED). TASK-032 replaced the generic `DIALOGUE_RULE` with the
+four dedicated dialogue-rule codes (before the round limit: sufficient=true with a
+question, sufficient=false without one; a question at the round limit; sufficient=true
+with a CONFLICT fact); validation order and acceptance rules are unchanged, and the
+event still carries only the operation UUID and the reason. Historical logs and
+reports may still show `DIALOGUE_RULE`. Constructors, messages, kind, metadata and the absent cause are
 unchanged. `FactDialogueResponseValidator` and the trusted-link recheck in
 `FactDialogueResult.validated` set the reason; no acceptance rule, bound or numeric
 rule changed. For a NEW dialogue INVALID_RESPONSE `FactAdvanceService` logs one fixed

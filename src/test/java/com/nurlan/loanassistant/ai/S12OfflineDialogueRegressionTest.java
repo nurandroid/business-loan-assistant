@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.UUID;
 import okhttp3.EventListener;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -72,6 +74,17 @@ class S12OfflineDialogueRegressionTest {
     @Autowired JdbcTemplate jdbc;
     final HttpClient http = HttpClient.newHttpClient();
 
+    // Server diagnostic events of FactAdvanceService (TASK-032 fifth-round case).
+    ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> events;
+    ch.qos.logback.classic.Logger diagnostics;
+    @BeforeEach void captureDiagnostics() {
+        diagnostics = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(com.nurlan.loanassistant.facts.FactAdvanceService.class);
+        events = new ch.qos.logback.core.read.ListAppender<>();
+        events.start();
+        diagnostics.addAppender(events);
+    }
+    @AfterEach void releaseDiagnostics() { diagnostics.detachAppender(events); events.stop(); }
+
     HttpResponse<String> send(String method, String path, String body) throws Exception {
         var builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).timeout(Duration.ofSeconds(15));
         if (body != null) builder.header("Content-Type", "application/json");
@@ -120,6 +133,97 @@ class S12OfflineDialogueRegressionTest {
 
     JsonNode answer(String attempt, JsonNode current, String text) throws Exception {
         return created(send("POST", attempt + "/answers", answerBody(current, text)));
+    }
+
+    static final String PRIVATE = "PRIVATE-MARKER-9c1d";
+
+    /** A valid provider proposal with all four facts UNKNOWN and the given sufficiency/question. */
+    static String emptyWire(boolean sufficient, String question) {
+        var root = JSON.createObjectNode().put("capacityExceeded", false);
+        var result = root.putObject("result");
+        result.set("facts", OpenAiBusinessFactsExtractorTest.empty());
+        result.put("sufficient", sufficient);
+        if (question == null) result.putNull("question"); else result.putObject("question").put("text", question);
+        return root.toString();
+    }
+
+    /**
+     * Compatibility fixture: a fifth accepted round on top of four normal ones. A fresh V12 attempt never gets there (four canonical
+     * topics), but a pre-V12 or migrated attempt can. The rows are added on one connection with triggers and foreign keys disabled
+     * (test-only seam, as for operation expiry): operation five is a copy of operation four, its question and answer are legacy rows.
+     */
+    void addLegacyFifthRound(UUID application, UUID attempt) {
+        UUID operation = UUID.randomUUID(), question = UUID.randomUUID();
+        String key = "application_id='" + application + "' AND attempt_id='" + attempt + "'";
+        jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) c -> {
+            boolean auto = c.getAutoCommit();
+            c.setAutoCommit(false);
+            try (var s = c.createStatement()) {
+                s.execute("SET LOCAL session_replication_role=replica");
+                s.execute("CREATE TEMP TABLE legacy_op ON COMMIT DROP AS SELECT * FROM ai_extractions WHERE " + key
+                        + " AND expected_round=3 AND status='SUCCEEDED'");
+                s.execute("UPDATE legacy_op SET operation_id='" + operation + "', idempotency_key='" + UUID.randomUUID()
+                        + "', expected_round=4");
+                s.execute("INSERT INTO ai_extractions SELECT * FROM legacy_op");
+                s.execute("INSERT INTO fact_questions(application_id,attempt_id,round,question_id,question,operation_id,topic) VALUES ('"
+                        + application + "','" + attempt + "',5,'" + question + "','Legacy question five?','" + operation + "','LEGACY_UNCLASSIFIED')");
+                s.execute("INSERT INTO fact_answers(application_id,attempt_id,round,question_id,question,operation_id,original_answer,"
+                        + "normalized_answer,idempotency_key,request_fingerprint) VALUES ('" + application + "','" + attempt + "',5,'"
+                        + question + "','Legacy question five?','" + operation + "','Answer five.','Answer five.','" + UUID.randomUUID()
+                        + "','legacy-fixture')");
+                s.execute("UPDATE fact_attempts SET processed_rounds=4, completed_rounds=5 WHERE " + key);
+                c.commit();
+            } catch (java.sql.SQLException ex) { c.rollback(); throw ex; } finally { c.setAutoCommit(auto); }
+            return null;
+        });
+    }
+
+    /** TASK-032: a question at the round limit, from the production adapter on a five-answer compatibility history. */
+    @Test void questionAtRoundLimitLogsItsReasonAndStaysSafePublicly() throws Exception {
+        jdbc.update("UPDATE ai_budget SET limit_usd = 50 WHERE id = 1");
+        JsonNode s12 = JSON.readTree(Files.readString(Path.of("evaluation/corpus-v1/S12.json")));
+        for (int i = 0; i < 4; i++) STUB.ok(emptyWire(false, "Next question?"));
+        var application = created(send("POST", "/api/applications", s12.path("application").toString()));
+        UUID applicationId = UUID.fromString(application.path("id").asText());
+        var location = send("POST", "/api/applications/" + applicationId + "/fact-attempts", "{\"dataVersion\":1}");
+        assertThat(location.statusCode()).as(location.body()).isEqualTo(201);
+        String attempt = location.headers().firstValue("location").orElseThrow();
+        UUID attemptId = UUID.fromString(attempt.substring(attempt.lastIndexOf('/') + 1));
+        var a = advance(attempt);
+        for (int i = 1; i <= 4; i++) {
+            a = answer(attempt, a, "Answer " + i + ".");
+            if (i < 4) a = advance(attempt);
+        }
+        assertThat(a.path("completedRounds").asInt()).isEqualTo(4);
+        addLegacyFifthRound(applicationId, attemptId);
+        var state = JSON.readTree(send("GET", attempt, null).body());
+        assertThat(state.path("state").asText()).isEqualTo("COLLECTING");
+        assertThat(state.path("completedRounds").asInt()).isEqualTo(5);
+        assertThat(state.path("processedRounds").asInt()).isEqualTo(4);
+        assertThat(state.path("dialogue")).hasSize(5);
+
+        events.list.clear();
+        STUB.ok(emptyWire(false, PRIVATE));
+        int sentBefore = STUB.requests.size();
+        var failed = send("POST", attempt + "/advance", "{\"expectedDataVersion\":1}");
+        assertThat(failed.statusCode()).as(failed.body()).isEqualTo(201);
+        assertThat(STUB.requests.size() - sentBefore).isEqualTo(1);
+        var sent = JSON.readTree(STUB.requests.getLast().path("input").asText());
+        assertThat(sent.path("history")).hasSize(5);
+
+        var operations = JSON.readTree(failed.body()).path("operations");
+        var operation = operations.get(operations.size() - 1);
+        assertThat(operation.path("status").asText()).isEqualTo("FAILED");
+        assertThat(operation.path("error").path("code").asText()).isEqualTo("INVALID_RESPONSE");
+        assertThat(failed.body()).doesNotContain("QUESTION_AT_ROUND_LIMIT").doesNotContain("reason").doesNotContain(PRIVATE);
+        UUID operationId = UUID.fromString(operation.path("operationId").asText());
+        var lines = events.list.stream().map(e -> e.getFormattedMessage()).toList();
+        assertThat(lines).containsExactly("fact_dialogue_invalid_response operation=" + operationId + " reason=QUESTION_AT_ROUND_LIMIT");
+        assertThat(events.list.get(0).getArgumentArray()).hasSize(2);
+        assertThat(events.list.get(0).getThrowableProxy()).isNull();
+        // the rejected result is not published: no sixth question, the attempt stays collecting
+        assertThat(JSON.readTree(failed.body()).path("dialogue")).hasSize(5);
+        assertThat(JSON.readTree(failed.body()).path("state").asText()).isEqualTo("COLLECTING");
     }
 
     /** Scripted run to the summary; only the last response (after the third answer) carries {@code finalRepayment}. */

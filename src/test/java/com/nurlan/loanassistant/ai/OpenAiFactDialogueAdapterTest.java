@@ -356,13 +356,17 @@ class OpenAiFactDialogueAdapterTest {
   var longQuote=withCandidate(OpenAiBusinessFactsExtractorTest.candidate("uncertain",null,"x".repeat(257)).put("origin","SOURCE_TEXT").putNull("round"));
   assertThat(reason(longQuote,0)).isEqualTo(DialogueValidationReason.TEXT_BOUNDS);
   // dialogue rules: question/sufficient consistency, fifth round, early end with an open conflict
-  assertThat(reason(wire(true,true),0)).isEqualTo(DialogueValidationReason.DIALOGUE_RULE);
-  assertThat(reason(wire(false,false),0)).isEqualTo(DialogueValidationReason.DIALOGUE_RULE);
-  assertThat(reason(wire(false,true),5)).isEqualTo(DialogueValidationReason.DIALOGUE_RULE);
+  assertThat(reason(wire(true,true),0)).isEqualTo(DialogueValidationReason.SUFFICIENT_WITH_QUESTION);
+  assertThat(reason(wire(false,false),0)).isEqualTo(DialogueValidationReason.INSUFFICIENT_WITHOUT_QUESTION);
+  assertThat(reason(wire(false,true),5)).isEqualTo(DialogueValidationReason.QUESTION_AT_ROUND_LIMIT);
+  assertThat(reason(wire(true,true),5)).isEqualTo(DialogueValidationReason.QUESTION_AT_ROUND_LIMIT);
+  // the same two consistency checks apply on every round before the limit
+  assertThat(reason(wire(true,true),4)).isEqualTo(DialogueValidationReason.SUFFICIENT_WITH_QUESTION);
+  assertThat(reason(wire(false,false),4)).isEqualTo(DialogueValidationReason.INSUFFICIENT_WITHOUT_QUESTION);
   var early=wire(true,false); var rev=(ObjectNode)early.path("result").path("facts").path("monthlyRevenue");
   rev.put("state","CONFLICT").put("conflictDescription","Different revenue claims");
   for(int amount:List.of(900000,700000)) rev.withArray("candidates").add(OpenAiBusinessFactsExtractorTest.candidate(new java.math.BigDecimal(amount),"MONTH","Revenue 900000 RUB monthly.").put("origin","SOURCE_TEXT").putNull("round"));
-  assertThat(reason(early,0)).isEqualTo(DialogueValidationReason.DIALOGUE_RULE);
+  assertThat(reason(early,0)).isEqualTo(DialogueValidationReason.SUFFICIENT_WITH_CONFLICT);
   // fact state: KNOWN without support, NONE where absence is not allowed, UNKNOWN carrying a value
   var knownNoSupport=wire(false,true); ((ObjectNode)knownNoSupport.path("result").path("facts").path("monthlyRevenue")).put("state","KNOWN").put("value",900000).put("period","MONTH");
   assertThat(reason(knownNoSupport,0)).isEqualTo(DialogueValidationReason.FACT_STATE);
