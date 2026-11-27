@@ -1,14 +1,17 @@
 # Confirmed technical debt
 
-## Stale REAL dialogue instruction versions in guides
+## Stale REAL dialogue instruction versions in guides — CLOSED by TASK-033
 
-TASK-031 switched new REAL fact-dialogue operations to instruction `v4` with
-schema `v1`. `docs/ai/integration.md` still describes the current provider
-envelope as `v3/v1` and uses present tense in its historical v3 section.
-`docs/demo-web.md` likewise attributes the current instruction to TASK-026 FIX-2
-and omits v3 from the historical versions. Update the current references to
-v4/v1 and label v3 as historical. See [TASK-031](tasks/TASK-031.md) for the
+Historical statement: TASK-031 switched new REAL fact-dialogue operations to
+instruction `v4` with schema `v1`, but `docs/ai/integration.md` still described the
+current provider envelope as `v3/v1` and used present tense in its v3 section, and
+`docs/demo-web.md` attributed the current instruction to TASK-026 FIX-2 and omitted
+v3 from the historical versions. See [TASK-031](tasks/TASK-031.md) for the
 non-blocking review finding.
+
+TASK-033 corrects both guides: the current REAL pair is `v4`/`v1` (TASK-031), `v3`
+is labeled historical, and DEMO `v1` and the historical version references are kept.
+`docs/decisions.md` and earlier task records are historical and unchanged.
 
 ## Intermittent stale element in browser command replay
 

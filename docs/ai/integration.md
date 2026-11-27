@@ -30,11 +30,12 @@ exception and any uninstrumented path report UNCLASSIFIED. The old S12 failure
 (operation a1f6368b-…) was not recorded and its cause remains unknown. Offline tests
 use hand-written inputs, not observed model output; they were NOT RUN by the executor.
 
-## TASK-026 FIX-2 — fact-dialogue instruction v3
+## TASK-026 FIX-2 — fact-dialogue instruction v3 (historical)
 
-New REAL fact-dialogue operations use `fact-dialogue-instruction-v3.txt` and record
-instructionVersion `v3` at reservation and on terminal outcomes (both come from
-`OpenAiFactDialogueAdapter.INSTRUCTION_VERSION`; no service code changed). Files v1
+Historical: TASK-031 superseded v3; new REAL operations now use v4 (schema v1). At
+TASK-026 FIX-2, new REAL fact-dialogue operations used `fact-dialogue-instruction-v3.txt`
+and recorded instructionVersion `v3` at reservation and on terminal outcomes (both come
+from `OpenAiFactDialogueAdapter.INSTRUCTION_VERSION`; no service code changed). Files v1
 and v2 are untouched; v3 is the v2 text plus appended guidance (absent vs unavailable
 obligations, per-fact history inspection without repeating a question the person
 cannot answer, citation relevance, embedded instructions). Historical operations and
@@ -542,11 +543,11 @@ and hand the collected facts to the person for review (TASK-023); it is not a
 financial-sufficiency claim. A provider may return true with UNKNOWN facts, but
 not with CONFLICT. Before round five, the raw proposal pairs true with a null
 question and false with a question; at five its question is always null.
-**Current state (TASK-026 FIX-2): new REAL operations use
-`fact-dialogue-instruction-v4.txt` (TASK-031; v3 kept), record instructionVersion `v4` with schema `v1`;
-new DEMO operations keep `v1`; historical v1/v2 rows keep their recorded versions.**
+**Current state (TASK-031): new REAL operations use
+`fact-dialogue-instruction-v4.txt` (v3 kept as history), record instructionVersion `v4` with schema `v1`;
+new DEMO operations keep `v1`; historical v1/v2/v3 rows keep their recorded versions.**
 **TASK-027 orchestration.** The provider still returns its validated facts plus
-question/sufficient suggestions under the existing v3/v1 envelope. `FactAdvanceService`
+question/sufficient suggestions under the current v4/v1 envelope (v3/v1 when TASK-027 was written). `FactAdvanceService`
 does not publish those two suggestions: `ClarificationPlanner` chooses a fixed,
 server-authored question from the unresolved fact states and topics already asked,
 or ends clarification with a summary when no topic remains. The durable operation
@@ -561,7 +562,7 @@ The following TASK-023 paragraph is history and is superseded for new REAL opera
 when the person says the information is unknown and repeating the question would add
 nothing; it is not a rule that any unknown fact ends the dialogue. The v1 file is kept
 as history; stored operations keep their recorded version. At TASK-023 new REAL
-operations recorded `v2` (now `v3`, see above); new DEMO operations (no model is
+operations recorded `v2` (now `v4`, see above); new DEMO operations (no model is
 called) keep `v1`.
 
 Separate limits: 16 candidates/fact (64 total), quote/string values 256 UTF-16,
