@@ -24,7 +24,8 @@
   live S12 dialogue with a USD 1.00 application budget. The run reached its summary
   with no repeated question (four sends, USD 0.011364 settled estimate). Repayment
   source was NONE after S12-A3 instead of the expected UNKNOWN. The evidence was
-  independently reviewed and accepted. The semantic discrepancy remains open.
+  independently reviewed and accepted. The discrepancy was open at TASK-030
+  closeout and was later closed after the two canonical v4 follow-up runs.
 - TASK-029 closed via [PR #7](https://github.com/nurandroid/business-loan-assistant/pull/7).
   Both jobs passed on [merge SHA 731f0c0](https://github.com/nurandroid/business-loan-assistant/actions/runs/45674182577).
 

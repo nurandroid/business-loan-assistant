@@ -54,9 +54,8 @@ original cause remains unknown and this technical defect stays open.
 
 TASK-032 (offline) split `DIALOGUE_RULE` into `SUFFICIENT_WITH_QUESTION`,
 `INSUFFICIENT_WITHOUT_QUESTION`, `QUESTION_AT_ROUND_LIMIT` and
-`SUFFICIENT_WITH_CONFLICT`, so a future rejection names its exact condition. It does
-not explain the 2026-11-27 failure and changes no acceptance rule. This entry stays
-open until the outstanding canonical runs, which need separate approval.
+`SUFFICIENT_WITH_CONFLICT`, so a future rejection by those checks names its exact
+condition. The change preserves all acceptance rules.
 
 ## Incomplete provider usage accounting — CLOSED by TASK-024
 
