@@ -76,7 +76,92 @@ removing the outdated Selenium acceptance note in [technical debt](../technical-
 
 ## Executor report
 
-Pending implementation.
+Executor: Claude (2026-11-28). Branch base for review `47fa5153cc5ae2fa99722d36b130ffc1488ebf6c`
+(verified `origin/main`, carried into the branch by merge `e82bdf5`). Implementation commit
+`f72ad2d0caff90946017e1f0474535ecabef8e9a`; the report commit that follows changes only this file.
+
+**Design.** The server chooses the provider contract per operation, from the existing topic-column
+boundary (`topicStorageAvailable()`, the pre-V12 compatibility boundary), before the provider call:
+`FactDialogueContract.FACTS_ONLY` (V12 and later: instruction v5, schema v2, format `fact_dialogue_v2`)
+or `QUESTION_AND_READINESS` (before V12: unchanged v4/v1, `fact_dialogue_v1`). It travels in
+`FactDialogueInput` (`@JsonIgnore`, never sent to the provider). A five-argument constructor keeps the
+pre-V12 contract as the default for callers that state none.
+
+**Changed files** (`f72ad2d`):
+- New `FactDialogueContract`; `fact-dialogue-schema-v2.json` (v1 without `question` and `sufficient`; the
+  `facts` subtree, `$defs`, capacity envelope and `anyOf null` branch are identical to v1) and
+  `fact-dialogue-instruction-v5.txt` (v4 evidence, absence, citation, UNKNOWN/NONE and repayment-source
+  rules; the question, `sufficient` and five-round wording replaced by "facts only, never add question or
+  sufficient"; the dialogue-progress paragraph rewritten for updating facts from the whole history). v1-v4
+  files untouched.
+- `OpenAiFactDialogueAdapter`: two `OpenAiExtractionCall`s (one per contract); `process` selects by the input.
+  `INSTRUCTION_VERSION`/`SCHEMA_VERSION` keep naming the pre-V12 pair.
+- `FactDialogueResponseValidator`: under `FACTS_ONLY` the `result` must have exactly `facts`; the question,
+  readiness and round-limit checks are skipped, everything else (fact/evidence/provenance/size/diagnostics,
+  validation order) is unchanged. `FactDialogueResult.validated` builds a facts-only wire for `FACTS_ONLY`,
+  so a replacement adapter's question or readiness is ignored; trusted-link checks apply to both contracts.
+- `FactAdvanceService`: picks the contract in `prepare`, records `instruction_version`/`schema_version` from
+  it (REAL; DEMO stays `v1`/`v1`), and plans questions from `input.contract()` instead of re-querying.
+- `DemoFactDialogueAdapter`: validates its pre-V12-shaped fixtures against the old contract view, so DEMO
+  scenarios are unchanged.
+- Docs: `docs/ai/integration.md`, `docs/demo-web.md`, `docs/decisions.md` (TASK-036 entry),
+  `docs/requirements-evidence.md` (follow-up item 2), `docs/technical-debt.md` (S12-DIALOGUE-RULE stays
+  open). The outdated Selenium acceptance note the owner approved for removal ("pending acceptance") was
+  already removed by the architect in `34754f1`; nothing further to remove.
+
+**Tests.**
+- `OpenAiFactDialogueAdapterTest` (+4, 26 total): v5/v2 request (format name, strict schema equals the v2
+  resource, schema differs from v1 only by dropping the two fields, instruction bytes, input carries no
+  `contract` field) and the unchanged pre-V12 request; legacy extra fields, missing/extra/malformed facts,
+  invalid evidence and provenance rejected with exact reasons and safe exceptions (v5/v2 metadata, one send);
+  capacity response keeps its meaning; no question/readiness/round-limit rule applies (fifth-round evidence
+  accepted); revalidation follows the input contract and still enforces trusted links. v4 file hash pinned.
+- `S12OfflineDialogueRegressionTest` (3): production adapter on the stub over HTTP on V12: planner asks each topic
+  once in order and ends in the summary on facts-only responses; UNKNOWN vs NONE saved with v5/v2; on a
+  five-answer compatibility history a legacy-shaped response (question, readiness) is `FAILED/INVALID_RESPONSE`
+  with the single event `reason=SHAPE`, no leak, progress saved, and a facts-only response then ends in the
+  summary with no sixth question (replaces the TASK-032 fifth-round case, which cannot occur on V12).
+- `FactDialogueContractUpgradeTest` (new, 1): one database. At V11 the old contract is sent and recorded
+  (v4/v1, provider question published); after the V12 upgrade the saved operation, its result and its exact
+  replay are unchanged (no provider call for the replay), and the next advance sends v5/v2, records v5/v2 and
+  presents the summary (migrated legacy question).
+- `FactDialogueRaceIntegrationTest`/`FactDialogueHttpIntegrationTest`: REAL records v5/v2 (reservation through
+  finalization); former dialogue-rule HTTP cases replaced by "model question/readiness is ignored, planner decides",
+  and a still-reachable reason (`FACT_STATE`) for the privacy, single-event and replay assertions.
+  `AnalysisHttpIntegrationTest` (also run by `FactCorrectionHttpIntegrationTest`): the "no other purpose carries
+  schema v2" assertion now excludes operations of a dialogue attempt.
+- Reused, unchanged: the planner tests, replay/duplicate-send/expiry/accounting tests, UNKNOWN/NONE cases.
+
+**Commands and actual results** (repository root, system JDK 21.0.13.1 and PowerShell 7, each command alone):
+- Focused: the six classes above, 80 tests, 0 failures/errors/skipped. An earlier full run exposed the DEMO
+  adapter and four stale tests; all fixed in the final tree.
+- `git diff --check`: clean.
+- `.\tools\verify-all.ps1` on the clean tree at `f72ad2d`: exit 0, summary PASSED. Stage `verify` exit 0:
+  secret-filter 99, packaging 31, Maven 326 tests, 0 failures/errors/skipped, OpenAPI 165 schemas / 2201
+  responses VALID. Stage `ui-e2e` exit 0: 41 tests, 0 failures/errors/skipped. Logs and `summary.json`:
+  `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261128-170917-60d92bad`, copied to
+  `target\verify-all-f72ad2d` (Git-ignored).
+
+**Scope review package.** `C:\Users\Gulfira\AppData\Local\Temp\bla-review\TASK-036\REVIEW.txt`, built with
+`tools/package-review.ps1 -Format Text` (secret-filtered, written outside the repository): base
+`47fa5153cc5ae2fa99722d36b130ffc1488ebf6c`, head `f72ad2d0caff90946017e1f0474535ecabef8e9a`, so it includes
+the carried TASK-035 closeout; "complete for changed files: True"; SHA-256
+`f316f18f597e9f39b49be85a2d5daca3697f6abde2015e3657c4e311ef66f4f2`. Context files added: `ClarificationPlanner`,
+`DialogueValidationReason`, `OpenAiExtractionCall`. Verification report used by the script:
+`...\bla-review\TASK-036\verification.md`. The owner sends it.
+
+**Acceptance.** (1) A stub verifies schema v2 and instruction v5 on V12; a valid reply omits both fields;
+legacy extra fields, malformed facts and invalid evidence are rejected safely; capacity unchanged. (2) Request,
+validator and persisted operation use the matching contract, versions checked from reservation through finalization
+and failure; the upgrade test covers V11 then V12 with saved operations and exact replay unchanged. (3) Topic order,
+once per topic, summary after exhaustion, UNKNOWN vs NONE, invalid responses preserve progress, replay no duplicate
+sends/rounds: covered by the S12/race/planner tests above. (4) `git diff --check` and `verify-all` pass on the final
+implementation. No paid request was made.
+
+**Deviations and gaps.** DEMO fixtures are validated against the old contract view (they are pre-V12-shaped by
+design). The pre-V12 path is exercised by the upgrade test and the adapter tests, not by a separate large suite. Live
+compliance of the model with v5/v2 is not verified (separate owner-approved stage). `S12-DIALOGUE-RULE` stays open.
+Nothing pushed.
 
 ## Review and architect decision
 
