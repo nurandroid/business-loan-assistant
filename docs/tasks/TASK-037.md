@@ -1,10 +1,28 @@
 # TASK-037 — Final live evaluation of the V12 workflow
 
-**Owner-approved and ready to execute.** Approved on 2026-11-28.
+**Paused after technical stop.** Initial run approved on 2026-11-28.
+The owner approved a continuation after TASK-038 is published.
 Complexity M, medium risk. Branch `task/037-final-live-evaluation`.
 Published runtime base `2476fdebd79088d8ace396c7b1062cfbec603881`.
 
-## Scope and run conditions
+## Owner-approved continuation (2026-11-28)
+
+After publication and green merge-SHA CI for TASK-038,
+verify the published runtime and use dialogue instruction v6 with schema v2.
+Run fresh attempts in order: S03 (2 operations), S07 (6), S08, S09, S10 (2
+each), S11 and S12 (5 each). Use the same frozen inputs and expectations.
+Carry forward the positive example and S06 as evidence on v5/v2.
+
+The total ceiling is now 33 operations, including the nine already used, so
+the continuation can use at most 24. The USD 1.25 total application cap, model,
+per-operation reserve and stop rules remain in force. Verify the ledger before
+resuming and include prior spend and any held reserves when enforcing the
+cap. Preserve the initial run and use fresh application/attempt IDs.
+Use the TASK-038 evaluation-only capture in the isolated fictional environment.
+The final Russian table covers all nine scenarios, records both observations
+for S03 and S07, and separates initial and continuation costs.
+
+## Initial run scope and conditions
 
 Collect the remaining live evidence in the [requirements evidence table](../requirements-evidence.md).
 Use the published REAL path on V12 or later, OpenAI `gpt-5.4-mini-2026-03-17`,
@@ -16,7 +34,8 @@ USD 0.894912 per-operation reserve, all existing UNKNOWN reservations, and
 the DEMO and TASK-026 pilot environments and their data.
 
 The approved plan is 21 dialogue and 7 analysis operations. Hard ceiling:
-28 operations, with at most two existing transport sends per operation;
+28 operations for the initial approval, superseded by the continuation ceiling
+above, with at most two existing transport sends per operation;
 no manual paid retries or added scenarios. Draft creation, answers and
 confirmation do not count as provider operations. The expected settled
 estimate is USD 0.09–0.13 for an ordinary run. The application budget includes
@@ -48,7 +67,7 @@ Leave the historical S12-DIALOGUE-RULE cause open even if the new S12 passes.
 
 - **Stop the whole run** upon schema rejection, provider or technical error,
   timeout, `UNKNOWN` accounting, insufficient reserve for the next operation,
-  or reaching 28 operations. After the last allowed operation, record its
+  or reaching the applicable operation ceiling. After the last allowed operation, record its
   outcome without starting another. Preserve uncertain charges and reservations.
 - **Stop the current scenario** upon an incorrect fact, incorrect verdict or
   unexpected question, including an unexpected topic or extra question.

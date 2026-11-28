@@ -2,11 +2,10 @@
 
 ## Active task — TASK-037
 
-- [TASK-037](tasks/TASK-037.md) is owner-approved and ready to run on
-  `task/037-final-live-evaluation`. The owner approved nine fictional scenarios,
-  `gpt-5.4-mini-2026-03-17`, a USD 1.25 application cap, and a hard limit of
-  28 operations. A technical failure stops the run. A semantic mismatch ends
-  its scenario and the executor continues with the next planned scenario.
+- [TASK-037](tasks/TASK-037.md) stopped after nine operations and awaits
+  publication of TASK-038. The owner approved the continuation with
+  `gpt-5.4-mini-2026-03-17`, a USD 1.25 total application cap and a ceiling of
+  33 operations including the initial run. Stop rules remain in force.
 - The branch carries the TASK-036 closeout and the owner-approved rule for
   recording architect decisions.
 
