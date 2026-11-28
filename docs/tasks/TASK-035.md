@@ -51,6 +51,16 @@ boundary remains an offline compatibility check. The matrix explicitly covers
 negative-verdict justification for businesses under three months and cites the
 observed TASK-006 Compose restart. Runtime files and the corpus are unchanged.
 
+Final-tree verification (executor, 2026-11-28): `git diff 5f0d5a6..137b7c0` changes only
+`docs/decisions.md`, `docs/requirements-evidence.md`, `docs/requirements.md` and this TASK,
+and `git diff --check` over that range is clean. `.\tools\verify-all.ps1` was rerun on the
+clean tree at `137b7c0cc47fbace124ba311b8b285ca98ac1a46`: exit 0, summary PASSED. Stage
+`verify` exit 0: secret-filter 99, packaging 31, Maven 321 tests, OpenAPI 165 schemas / 2201
+responses VALID, 0 failures/errors/skipped. Stage `ui-e2e` exit 0: 41 tests, 0
+failures/errors/skipped. Logs and `summary.json`:
+`C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261128-142634-5e27f0b1`. This record
+commit changes only this file. No live evaluation was performed.
+
 ## Review and architect decision
 
 Pending independent review and acceptance.
