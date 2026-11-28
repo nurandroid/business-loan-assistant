@@ -30,18 +30,18 @@ The application form contains business name, industry, business age in months, r
 
 1. Save the form and free-text description.
 2. The LLM extracts facts with supporting text excerpts and identifies missing or conflicting information.
-3. Conduct a clarification dialogue until information is sufficient or five rounds have been used. One round is one assistant question and one entrepreneur answer. Technical retries do not count as rounds. After the fifth answer, a sixth question is forbidden.
+3. On V12, Java asks about unresolved topics in this order: monthly revenue, operating expenses, payments on existing obligations, and repayment source. It uses a fixed question template and asks each topic at most once per attempt. The model interprets the answers. Java presents the summary when no eligible unasked topic remains or the hard limit is reached. A fresh V12 attempt can ask at most four questions. The five-round hard boundary remains a compatibility requirement for existing history, and the pre-V12 path retains provider-directed questions and readiness. A round is one question and one answer. Technical retries do not count, and a sixth question is forbidden.
 4. Present an editable summary and require explicit entrepreneur confirmation.
 5. Analyze the confirmed version and provide an understandable result.
 6. Let the manager review and process every completed application, regardless of AI verdict.
 
-After five rounds, analyze even if information remains incomplete. Reaching the limit alone is never a negative verdict. Edits and new analyses preserve history. Each report references the immutable confirmed version it analyzed. After an application changes, a new analysis attempt receives its own five rounds; a manager action on the previous version is not automatically carried forward.
+When clarification ends, the confirmed facts can be analyzed even if information remains incomplete. Reaching the round limit alone is never a negative verdict. Edits and new analyses preserve history. Each report references the immutable confirmed version it analyzed. After an application changes, a new attempt has its own topic history and the same hard limit. A manager action on the previous version is not automatically carried forward.
 
 ## AI and application responsibilities
 
-The LLM understands the narrative, extracts facts and evidence, selects clarification questions, assesses sufficiency, and independently produces the substantive preliminary verdict and explanation. It must not invent facts or silently replace values entered by a person. User text cannot change the analysis instructions.
+The LLM extracts facts and evidence from the application and interprets clarification answers. During analysis it independently produces the substantive preliminary verdict and explanation. It must not invent facts or silently replace values entered by a person. User text cannot change the analysis instructions.
 
-Java validates input, persists history, controls state transitions and limits, calls the model, validates its responses, and performs necessary exact calculations. Java must not implement automatic numeric formulas that directly produce a rejection verdict. A technical failure is not an AI negative verdict.
+On V12, Java selects the clarification topic, uses the corresponding fixed question template, and determines when to present the summary. Java validates input, persists history, controls state transitions and limits, calls the model, validates its responses, and performs necessary exact calculations. Java must not implement automatic numeric formulas that directly produce a rejection verdict. A technical failure is not an AI negative verdict.
 
 ## Verdicts and interpretation
 
@@ -57,7 +57,7 @@ Examples guide consistent interpretation:
 - A two-month business with otherwise favorable indicators is not automatically negative.
 - A four-month business is assessed in context.
 - A 5-million request against 50,000 monthly revenue, with confirmed absence of other repayment sources, illustrates extreme disproportionality.
-- If key indicators remain unknown after five rounds and no stop factor is established, use `INSUFFICIENT_INFORMATION`.
+- If key indicators remain unknown when eligible clarification topics are exhausted and no stop factor is established, use `INSUFFICIENT_INFORMATION`.
 
 An unknown repayment source does not mean that the absence of a source has been confirmed.
 
@@ -77,6 +77,6 @@ PostgreSQL data survives ordinary application/Compose restarts when its named vo
 
 ## Verification expectations
 
-Automated checks should cover build, PostgreSQL, migrations, significant business logic, states, round limits, repeated actions, and LLM failures. Manual AI scenarios should cover complete, incomplete, and contradictory applications; disproportionate requests; incompleteness after five rounds; and prompt injection. Define acceptable outcomes in advance, document results, and repeat scenarios after model, instruction, or schema changes. Record application and version, call purpose, model, instruction and schema versions, duration, outcome, attempts, errors, and token counts when available.
+Automated checks should cover build, PostgreSQL, migrations, significant business logic, states, repeated actions, LLM failures, and the five-answer compatibility boundary. Manual AI scenarios should cover complete, incomplete, and contradictory applications, disproportionate requests, incomplete facts after exhausting eligible V12 topics, and prompt injection. Define acceptable outcomes in advance, document results, and repeat scenarios after model, instruction, or schema changes. Record application and version, call purpose, model, instruction and schema versions, duration, outcome, attempts, errors, and token counts when available.
 
 See [architecture](architecture.md) for what exists today and [decisions](decisions.md) for rationale. These requirements describe the target product, not current implementation.
