@@ -13,7 +13,10 @@ TASK-033 corrects both guides: the current REAL pair is `v4`/`v1` (TASK-031), `v
 is labeled historical, and DEMO `v1` and the historical version references are kept.
 `docs/decisions.md` and earlier task records are historical and unchanged.
 
-## Intermittent stale element in browser command replay
+## Intermittent stale element in browser command replay — addressed by TASK-034 (pending acceptance)
+
+TASK-034 keeps the whole selected-ID read in one bounded wait with retry on DOM
+replacement; see [TASK-034](tasks/TASK-034.md). Historical statement follows.
 
 On main merge `3d9e4ba65a0a1d7659411769c536ce34f51c34b1`, `ui-e2e` failed in
 `UiBrowserE2ETest.lostIntermediateCommandsCommitOnceAndRequireExplicitContinuation`.
