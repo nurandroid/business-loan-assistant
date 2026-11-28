@@ -1,6 +1,6 @@
 # TASK-034 — Stabilize the selected attempt ID read in browser E2E
 
-**Owner-approved and ready for execution.** Complexity S, low risk.
+**Architect accepted.** Publication awaits owner approval. Complexity S, low risk.
 Branch `task/034-stabilize-attempt-selection`, based on verified `origin/main`
 at `33f982e56cbafb2a77103d98f38fdb8a086c4892`.
 
@@ -81,4 +81,13 @@ the proof is the injected replacement plus later CI. Nothing pushed.
 
 ## Review and architect decision
 
-Pending independent review and architect acceptance.
+Independent repeat review passed on 2026-11-28 at
+`d8fd815e2082d83948d5d69a81b831c91d2dcd7c`. Report: `.reviews/TASK-034-review.md`.
+The reviewer reproduced both browser tests with no skips, confirmed ten
+consecutive replay passes, and corroborated both full local gates at
+`e02aa9ae01564165af7215b196959404060c9e32` from executor logs.
+
+Architect decision: accepted. One 30-second wait covers the full selected-ID
+read, and staleness retries only that read. The controlled replacement verifies
+the former failure and corrected behavior. Existing replay, persistence, and
+explicit-continuation assertions remain intact. Hosted CI is a publication check.
