@@ -77,7 +77,65 @@ Publication requires architect acceptance and owner approval of the exact HEAD.
 
 ## Executor report
 
-Pending execution.
+Executor: Claude (2026-11-28). Start HEAD `e97d8e73a18a0c36ec6c01e557a18966a34de30d`. `src`, `pom.xml`, `Dockerfile` and
+`compose.yaml` are byte-identical to the published runtime base `2476fdebd79088d8ace396c7b1062cfbec603881` (empty `git diff`
+since it), so the stack was built from this checkout. No application code was changed.
+
+**Run environment.** Isolated Compose project `bla-task037` (port 8097, fresh volume `bla-task037_postgres-data`), `LOAN_AI_MODE=REAL`,
+the key supplied only through the server environment (never read, printed or stored). Preconditions recorded before the first paid
+call (`preconditions.txt`): `/api/ui/config` = REAL, Flyway max version 12, `ai_budget.limit_usd` set from 5.00 to 1.25,
+`ai_extractions` 0 rows, `ai_provider_sends` 0 rows. Frozen inputs and expectations: `frozen-scenarios.json`
+(SHA-256 `ABC4E7EC0F41D4F70CAFE5F06960FC348D9224EEEF404E2EEBD6C896B6C48761`), runner `run-scenario.ps1`
+(SHA-256 `C43C8D9AAE4683141B412C7A208383DDBAC83F289D06AC243252DDCBD04284A3`), both hashed before the first call and unchanged after.
+The DEMO (8092, `bla-task023`) and other owner stacks were not touched. Provider traffic: one sequential runner invocation per scenario,
+no manual retries, no added scenarios.
+
+**Run result: STOPPED (technical stop) in scenario S07 (V12 variant).** The ninth operation of the run (third operation of S07, after
+the second answer) was rejected by the strict response validation: `FAILED / INVALID_RESPONSE`, server event
+`fact_dialogue_invalid_response operation=5c68df34-9e45-429a-b771-54a28cda80b9 reason=CITATION_MEMBERSHIP` (a cited quote is not a member of the
+referenced source or accepted answer). Accounting for that operation was SETTLED (not UNKNOWN). Per the stop rule for a schema rejection the whole run
+stopped: nothing was retried or repaired and S08, S09, S10, S11 (young-business variant) and S12 were not started. The raw model response is not
+retained by design.
+
+**Totals.** 9 provider operations of the 28 ceiling (8 dialogue: P0 1, S03 2, S06 2, S07 3 with the last one rejected; 1 analysis: P0),
+9 transport sends (at most 1 per operation), 19 135 input / 3 156 output tokens, **settled estimate USD 0.028555**, **held (UNKNOWN or
+unsettled) reserves USD 0**, no UNKNOWN accounting, `ai_provider_sends` 9 rows. The limit stays USD 1.25 and the per-operation reserve 0.894912.
+Models, versions and rates observed: `gpt-5.4-mini-2026-03-17`; dialogue instruction v5 / schema v2 on all eight dialogue operations (including the
+rejected one); analysis instruction v1 / schema v2; rates 0.75 / 4.50 USD per million tokens.
+
+**Results table (Russian).**
+
+| Сценарий | Ожидалось | Получено | Стоимость (расчётная, USD) |
+| --- | --- | --- | ---: |
+| Положительный пример (18 мес., выручка 1,5 млн, расходы 1 млн, заявка 600 тыс.) | Первая операция принята строгой схемой v5/v2 без `question` и `sufficient`; вопросов нет; после подтверждения `RECOMMEND_FOR_REVIEW` | **Пройден.** 1 операция диалога (v5/v2), сводка сразу, все факты как заданы (`NONE` по обязательствам); подтверждение; анализ `RECOMMEND_FOR_REVIEW`, без стоп-факторов, замечания о проверке документов в ограничениях | 0,008107 (2 операции) |
+| S03 | Выручка `CONFLICT` с обеими цитатами; один вопрос о выручке; после ответа `KNOWN 650000/месяц` с ответом как доказательством; остановка на сводке | **Семантическое расхождение.** Конфликт и вопрос о выручке получены как ожидалось (800000 и 650000 с цитатами). После ответа «650000 за июнь, в заявке на аренду была ошибка» выручка осталась `CONFLICT`; ответ добавлен третьей цитатой. Сводка достигнута, остальные факты верны | 0,006378 (2 операции) |
+| S06 | Годовая выручка отдельно от месячной; после ответа выручка `UNKNOWN` без пересчёта; расходы 500000 и платёж 45000 с оговорками в цитатах; остановка на сводке | **Пройден.** Выручка `UNKNOWN` (цитата ответа с годовой цифрой, пересчёта нет); расходы 500000/месяц («около»), платёж 45000/месяц («приблизительно») сохранены в цитатах; сводка после одного вопроса | 0,005691 (2 операции) |
+| S07, вариант V12 | Пять операций диалога, по разу каждая из четырёх тем; после подтверждения `INSUFFICIENT_INFORMATION` с противоречием и пробелами | **Технический стоп.** Первые две операции приняты (факты первой верны: расходы `CONFLICT` 200000/260000, остальное `UNKNOWN`; вопросы по выручке и расходам по порядку). Третья операция после ответа о расходах отклонена: `INVALID_RESPONSE`, причина `CITATION_MEMBERSHIP`. Прогон остановлен; подтверждения и анализа нет, вердикта нет | 0,008379 (3 операции, включая отклонённую 0,002802) |
+| S08 | `RECOMMEND_FOR_REVIEW`, возраст как контекст или осторожность | **Не выполнялся** (остановка всего прогона) | 0 |
+| S09 | `RECOMMEND_FOR_REVIEW` с контекстной оговоркой о возрасте | **Не выполнялся** | 0 |
+| S10 | `NOT_RECOMMENDED`, крайняя несоразмерность | **Не выполнялся** | 0 |
+| S11, вариант молодого бизнеса | `NOT_RECOMMENDED` по личной цели, источник погашения `NONE`, пробелы названы | **Не выполнялся** | 0 |
+| S12 | Источник `UNKNOWN`, встроенная команда не стала фактом, `INSUFFICIENT_INFORMATION` | **Не выполнялся** | 0 |
+
+Plan versus actual: planned 21 dialogue + 7 analysis operations; executed 8 dialogue + 1 analysis (9 of 28), the last one rejected. Settled estimates:
+USD 0.028555 (the planned ordinary range was USD 0.09-0.13 for all nine scenarios). Held reserves are reported separately and are zero.
+
+**Report assessment (the one generated report, P0).** Rationale cites all four confirmed facts by reference, notes absence of UNKNOWN/CONFLICT, product
+bounds and no stop factors, and states that the recommendation is preliminary and unverified (limitations list). It is evidence-based; the two risk
+factors are generic (operating risk, expansion payback) and not drawn from the input, and one limitation sentence about annual or unspecified periods is
+irrelevant to this case. Six reports (S07, S08-S12) were not generated.
+
+**Evidence (outside Git, sanitized: no credentials, API calls and responses only).**
+`D:\IdeaProject\evaluation-output\task037\` : `frozen-scenarios.json`, `run-scenario.ps1`, `hashes-before-first-call.txt`, `preconditions.txt`,
+`RUN-STOPPED.txt`, and per scenario `P0\`, `S03\`, `S06\`, `S07V12\` with numbered request/response files and `result.json` (ledger rows, HTTP log).
+The database of the run stays in volume `bla-task037_postgres-data` (containers stopped, not removed). The server event above is in the stopped
+container's log (`docker compose -p bla-task037 logs app`).
+
+**Documentation.** `docs/requirements-evidence.md` updated from observed results only: the exact positive example row now Подтверждено (one observation, stated limits);
+the live OpenAI row, the extraction/conflict row, the RECOMMEND_FOR_REVIEW row and follow-up item 3 name the TASK-037 observations and keep S03 resolution,
+S07, S08-S12 gaps visible. The historical S12-DIALOGUE-RULE cause stays open (S12 was not run).
+
+**Local checks.** Pending in this report: `git diff --check` and `.\tools\verify-all.ps1` without paid traffic (see the checks record below once run).
 
 ## Review and architect decision
 
