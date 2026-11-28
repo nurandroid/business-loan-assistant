@@ -73,6 +73,14 @@ This document records the agreed decisions and why they were chosen. Product beh
 
 ## Development and acceptance workflow
 
+- **2026-11-28 — Correct V12 dialogue before continuing TASK-037.** The owner
+  approved instruction v6 with schema v2 and offline checks to distinguish
+  explicit corrections from unresolved claims. The follow-up adds bounded,
+  evaluation-only retention of rejected dialogue output because the discarded
+  payload prevented diagnosis of two live incidents. It is disabled by default.
+  After publication, repeat S03 and S07, then run S08–S12. The ceiling is
+  33 operations including the initial nine, with the same USD 1.25 total cap,
+  model, and stop rules.
 - **The architect defines requirements, contracts, and task order.** This keeps each implementation task bounded and aligned with the agreed system design.
 - **An executor implements one bounded task on its own branch and performs the required checks.** The executor reports the resulting commit and evidence; work is not implicitly merged or published.
 - **The primary reviewer is Codex in a separate session, GPT-6.2 Sol, High, for every task.** The reviewer checks the exact commit and diff, reproduces checks where possible, and writes only the Git-ignored `.reviews/TASK-NNN-review.md`. The architect reads the report in the shared checkout.
