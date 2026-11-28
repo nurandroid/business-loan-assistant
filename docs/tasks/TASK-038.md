@@ -70,7 +70,30 @@ published `origin/main` at `2476fdebd79088d8ace396c7b1062cfbec603881`.
 
 ## Executor report
 
-Pending implementation.
+**Changed files.** `fact-dialogue-instruction-v6.txt` (new; v5 kept as history);
+`FactDialogueContract` (FACTS_ONLY → v6/v2); `DialogueOutputCapture` (new);
+`FactDialogueResponseValidator`, `OpenAiFactDialogueAdapter`,
+`AiExtractionConfiguration` (opt-in `loan.ai.evaluation-output.enabled` and
+`.directory`, REAL only, default off); new `DialogueConflictAndCaptureTest`;
+v5→v6 expectations in four existing tests; `docs/ai/integration.md`,
+`docs/demo-web.md`, `docs/decisions.md`.
+
+**Results (no paid calls).**
+- Focused tests (`DialogueConflictAndCaptureTest`, `OpenAiFactDialogueAdapterTest`,
+  `S12OfflineDialogueRegressionTest`): passed.
+- `git diff --check`: clean.
+- `.\tools\verify-all.ps1`, run 1: `verify` PASSED (336 tests, 0 failures/errors/skips);
+  `ui-e2e` FAILED: 42 run, 0 failures, 4 errors, all `UnreachableBrowser`
+  (the Selenium container died mid-run; no assertion failed).
+- Run 2: `verify` FAILED to start, `ui-e2e` NOT_RUN, because Docker Engine was
+  unavailable (Docker Desktop stopped). **ui-e2e has therefore not passed on this
+  tree.** The required `verify-all` is NOT complete and must be rerun after
+  Docker Desktop is restored. No UI file was changed.
+
+**Final HEAD.** See the handoff line; this record is committed with the implementation.
+
+**Deviations/gaps.** Full `verify-all` green pending as above. Live v6 behavior
+is not verified (TASK-037 continuation). No REVIEW.txt (not requested for this task).
 
 ## Review and architect decision
 

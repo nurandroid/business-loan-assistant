@@ -1,0 +1,254 @@
+package com.nurlan.loanassistant.ai;
+
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import okhttp3.EventListener;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
+import org.slf4j.LoggerFactory;
+
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * TASK-038. Every provider response is HAND-WRITTEN TEST INPUT served by a loopback stub: these checks verify
+ * application behaviour with supplied responses, not live model behaviour.
+ */
+class DialogueConflictAndCaptureTest {
+    static final String S03_SOURCE = "Выручка за июнь составила 900000 рублей в месяц. Выручка за июнь составила 650000 рублей в месяц.";
+    static final String S03_ANSWER = "Верная выручка за июнь — 650000 рублей в месяц, цифра 900000 указана ошибочно.";
+    static final String S07_ANSWER = "Не могу выбрать, какая из двух цифр выручки верна.";
+    static final String PAYLOAD = "FICTIONAL-CAPTURE-PAYLOAD-5c1d";
+
+    final OpenAiBusinessFactsExtractorTest stub = new OpenAiBusinessFactsExtractorTest();
+    @TempDir Path dir;
+
+    @BeforeEach void start() throws Exception { stub.start(); }
+    @AfterEach void stop() { stub.stop(); }
+
+    FactDialogueInput s03() {
+        return new FactDialogueInput(OpenAiBusinessFactsExtractorTest.ATTEMPT, 7, S03_SOURCE, 1,
+                List.of(new FactDialogueInput.Round(1, "Какая выручка за июнь верна?", S03_ANSWER)), FactDialogueContract.FACTS_ONLY);
+    }
+    FactDialogueInput s07() {
+        return new FactDialogueInput(OpenAiBusinessFactsExtractorTest.ATTEMPT, 7, S03_SOURCE, 1,
+                List.of(new FactDialogueInput.Round(1, "Какая выручка за июнь верна?", S07_ANSWER)), FactDialogueContract.FACTS_ONLY);
+    }
+    OpenAiFactDialogueAdapter adapter(DialogueOutputCapture capture) {
+        return OpenAiFactDialogueAdapter.forLocalTests(stub.url, Duration.ofSeconds(2), Duration.ofSeconds(5), EventListener.NONE, capture);
+    }
+    OpenAiFactDialogueAdapter adapter() { return adapter(DialogueOutputCapture.disabled()); }
+
+    static ObjectNode cand(String origin, Integer round, Object value, String period, String quote) {
+        var c = OpenAiBusinessFactsExtractorTest.candidate(value, period, quote).put("origin", origin);
+        if (round == null) c.putNull("round"); else c.put("round", round);
+        return c;
+    }
+    static ObjectNode withRevenue(ObjectNode revenue) {
+        var w = OpenAiBusinessFactsExtractorTest.factsOnlyResponse();
+        ((ObjectNode) w.path("result").path("facts")).set("monthlyRevenue", revenue);
+        return w;
+    }
+    static ObjectNode revenueKnown(ObjectNode candidate) {
+        var f = OpenAiBusinessFactsExtractorTest.unknown(true).put("state", "KNOWN").put("value", new BigDecimal("650000")).put("period", "MONTH");
+        f.withArray("candidates").add(candidate);
+        return f;
+    }
+    static ObjectNode revenueConflict() {
+        var f = OpenAiBusinessFactsExtractorTest.unknown(true).put("state", "CONFLICT")
+                .put("conflictDescription", "В описании названы две разные выручки за июнь");
+        f.withArray("candidates").add(cand("SOURCE_TEXT", null, new BigDecimal("900000"), "MONTH", "900000 рублей в месяц"));
+        f.withArray("candidates").add(cand("SOURCE_TEXT", null, new BigDecimal("650000"), "MONTH", "650000 рублей в месяц"));
+        return f;
+    }
+    FactDialogueResult run(ObjectNode wire, FactDialogueInput in) throws Exception {
+        stub.ok(wire.toString());
+        return adapter().process(in);
+    }
+    ExtractionException rejected(ObjectNode wire, FactDialogueInput in, OpenAiFactDialogueAdapter adapter) throws Exception {
+        stub.ok(wire.toString());
+        int before = stub.requests.size();
+        var thrown = org.junit.jupiter.api.Assertions.assertThrows(ExtractionException.class, () -> adapter.process(in));
+        assertThat(stub.requests.size()).isEqualTo(before + 1);
+        assertThat(thrown.kind()).isEqualTo(ExtractionException.Kind.INVALID_RESPONSE);
+        return thrown;
+    }
+
+    @Test void instructionV6IsSentWithSchemaV2AndTheV5FileStaysHistorical() throws Exception {
+        assertThat(FactDialogueContract.FACTS_ONLY.instructionVersion()).isEqualTo("v6");
+        assertThat(FactDialogueContract.FACTS_ONLY.schemaVersion()).isEqualTo("v2");
+        assertThat(FactDialogueContract.QUESTION_AND_READINESS.instructionVersion()).isEqualTo("v4");
+        assertThat(FactDialogueContract.QUESTION_AND_READINESS.schemaVersion()).isEqualTo("v1");
+        String v5 = OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v5.txt");
+        String v6 = OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v6.txt");
+        assertThat(v6).isNotEqualTo(v5).contains("disavows the conflicting claim").contains("exact contiguous substring")
+                .contains("empty candidate list").contains("never add question or sufficient fields")
+                .doesNotContain("conservatively retain both in CONFLICT");
+        var result = run(withRevenue(revenueConflict()), s07());
+        assertThat(result.metadata().instructionVersion()).isEqualTo("v6");
+        assertThat(result.metadata().schemaVersion()).isEqualTo("v2");
+        var req = stub.requests.getFirst();
+        assertThat(req.path("instructions").asText()).isEqualTo(v6);
+        assertThat(req.path("text").path("format").path("name").asText()).isEqualTo("fact_dialogue_v2");
+    }
+
+    @Test void explicitCorrectionResolvesS03ToKnownWithTheAnswerAsEvidence() throws Exception {
+        var answer = cand("USER_ANSWER", 1, new BigDecimal("650000"), "MONTH", "Верная выручка за июнь — 650000 рублей в месяц");
+        var result = run(withRevenue(revenueKnown(answer)), s03());
+        var revenue = result.result().facts().monthlyRevenue();
+        assertThat(revenue.state()).isEqualTo(BusinessFacts.State.KNOWN);
+        assertThat(revenue.value()).isEqualByComparingTo("650000");
+        assertThat(revenue.period()).isEqualTo(BusinessFacts.Period.MONTH);
+        assertThat(revenue.candidates()).singleElement().satisfies(c -> {
+            assertThat(c.origin()).isEqualTo(BusinessFacts.Origin.USER_ANSWER);
+            assertThat(c.round()).isEqualTo(1);
+            assertThat(S03_ANSWER).contains(c.quote());
+        });
+        // the original description, which still holds both claims, is what the provider received
+        var sent = OpenAiBusinessFactsExtractorTest.JSON.readTree(stub.requests.getFirst().path("input").asText());
+        assertThat(sent.path("businessDescription").asText()).isEqualTo(S03_SOURCE);
+        assertThat(sent.path("history").get(0).path("answer").asText()).isEqualTo(S03_ANSWER);
+    }
+
+    @Test void unresolvedS07KeepsConflictWithBothOriginalCitations() throws Exception {
+        var result = run(withRevenue(revenueConflict()), s07());
+        var revenue = result.result().facts().monthlyRevenue();
+        assertThat(revenue.state()).isEqualTo(BusinessFacts.State.CONFLICT);
+        assertThat(revenue.value()).isNull();
+        assertThat(revenue.candidates()).hasSize(2).allSatisfy(c -> {
+            assertThat(c.origin()).isEqualTo(BusinessFacts.Origin.SOURCE_TEXT);
+            assertThat(S03_SOURCE).contains(c.quote());
+        });
+        assertThat(revenue.candidates()).extracting(c -> ((BigDecimal) c.submittedValue()).intValue()).containsExactlyInAnyOrder(900000, 650000);
+    }
+
+    @Test void citationsMustBeExactAndTiedToTheirOwnSource() throws Exception {
+        // exact contiguous substring: accepted
+        run(withRevenue(revenueKnown(cand("USER_ANSWER", 1, new BigDecimal("650000"), "MONTH", "650000 рублей в месяц, цифра 900000"))), s03());
+        // near-matches: changed spelling, punctuation, case or spacing are rejected
+        for (String nearMiss : List.of("650000 рублей в месяц, цифра 900000 указана ошибочно!", "650000  рублей в месяц",
+                "верная выручка за июнь — 650000 рублей в месяц", "Верная выручка за июнь - 650000 рублей в месяц")) {
+            var thrown = rejected(withRevenue(revenueKnown(cand("USER_ANSWER", 1, new BigDecimal("650000"), "MONTH", nearMiss))), s03(), adapter());
+            assertThat(thrown.reason()).isEqualTo(DialogueValidationReason.CITATION_MEMBERSHIP);
+        }
+        // an exact quote of the description cited as the answer, and an answer quote cited as the description
+        var wrongAnswer = rejected(withRevenue(revenueKnown(cand("USER_ANSWER", 1, new BigDecimal("650000"), "MONTH", "Выручка за июнь составила 650000 рублей в месяц."))), s03(), adapter());
+        assertThat(wrongAnswer.reason()).isEqualTo(DialogueValidationReason.CITATION_MEMBERSHIP);
+        var wrongSource = rejected(withRevenue(revenueKnown(cand("SOURCE_TEXT", null, new BigDecimal("650000"), "MONTH", "Верная выручка за июнь — 650000 рублей в месяц"))), s03(), adapter());
+        assertThat(wrongSource.reason()).isEqualTo(DialogueValidationReason.CITATION_MEMBERSHIP);
+        // an exact quote that exists only in a different answer
+        var twoAnswers = new FactDialogueInput(OpenAiBusinessFactsExtractorTest.ATTEMPT, 7, S03_SOURCE, 2,
+                List.of(new FactDialogueInput.Round(1, "Q1?", S07_ANSWER), new FactDialogueInput.Round(2, "Q2?", S03_ANSWER)), FactDialogueContract.FACTS_ONLY);
+        var wrongRound = rejected(withRevenue(revenueKnown(cand("USER_ANSWER", 1, new BigDecimal("650000"), "MONTH", "Верная выручка за июнь — 650000 рублей в месяц"))), twoAnswers, adapter());
+        assertThat(wrongRound.reason()).isEqualTo(DialogueValidationReason.CITATION_MEMBERSHIP);
+        run(withRevenue(revenueKnown(cand("USER_ANSWER", 2, new BigDecimal("650000"), "MONTH", "Верная выручка за июнь — 650000 рублей в месяц"))), twoAnswers);
+    }
+
+    ObjectNode rejectedWire() {
+        return withRevenue(revenueKnown(cand("USER_ANSWER", 1, new BigDecimal("650000"), "MONTH", "not present " + PAYLOAD)));
+    }
+
+    List<Path> artifacts() throws Exception {
+        try (var files = Files.list(dir)) { return files.toList(); }
+    }
+
+    @Test void enabledCaptureSavesTheExactRejectedOutputAndCorrelatesIt() throws Exception {
+        var wire = rejectedWire();
+        stub.ok(wire.toString());
+        var capture = DialogueOutputCapture.enabled(dir);
+        var thrown = org.junit.jupiter.api.Assertions.assertThrows(ExtractionException.class, () -> adapter(capture).process(s03()));
+        assertThat(thrown.reason()).isEqualTo(DialogueValidationReason.CITATION_MEMBERSHIP);
+        assertThat(thrown.toString()).doesNotContain(PAYLOAD);
+        assertThat(artifacts()).singleElement().satisfies(file -> {
+            String name = file.getFileName().toString();
+            assertThat(name).startsWith(OpenAiBusinessFactsExtractorTest.ATTEMPT + "-round1-CITATION_MEMBERSHIP-").endsWith(".txt");
+            assertThat(Files.readString(file, StandardCharsets.UTF_8)).isEqualTo(wire.toString());
+        });
+        // the saved text is the provider's own text, byte for byte, without reformatting (here: the request's text field)
+        // a second identical failure writes a separate file
+        stub.ok(wire.toString());
+        org.junit.jupiter.api.Assertions.assertThrows(ExtractionException.class, () -> adapter(capture).process(s03()));
+        assertThat(artifacts()).hasSize(2);
+    }
+
+    @Test void validatorBoundaryCapturesTextExactlyIncludingMalformedJson() throws Exception {
+        var capture = DialogueOutputCapture.enabled(dir);
+        String raw = "  {\"capacityExceeded\": false,\n  \"result\": " + PAYLOAD + " }  ";
+        assertThatThrownBy(() -> FactDialogueResponseValidator.validate(raw, s03(),
+                new ExtractionMetadata("m", "v6", "v2", Duration.ZERO, 1, null, null), capture))
+                .isInstanceOfSatisfying(ExtractionException.class, e -> assertThat(e.reason()).isEqualTo(DialogueValidationReason.JSON_SYNTAX));
+        assertThat(artifacts()).singleElement().satisfies(file -> {
+            assertThat(file.getFileName().toString()).contains("-JSON_SYNTAX-");
+            assertThat(Files.readString(file, StandardCharsets.UTF_8)).isEqualTo(raw);
+        });
+    }
+
+    @Test void disabledCaptureAndSuccessfulResponsesCreateNoArtifact() throws Exception {
+        // the same failure with capture disabled (default, including the public constructor path)
+        rejected(rejectedWire(), s03(), adapter());
+        // successful responses are never captured even when capture is enabled
+        stub.ok(withRevenue(revenueConflict()).toString());
+        adapter(DialogueOutputCapture.enabled(dir)).process(s07());
+        assertThat(artifacts()).isEmpty();
+        assertThat(DialogueOutputCapture.disabled().isEnabled()).isFalse();
+    }
+
+    @Test void writeFailureKeepsTheOriginalFailureSendCountAndLogsOnlySafeMetadata() throws Exception {
+        var logger = (Logger) LoggerFactory.getLogger(DialogueOutputCapture.class);
+        var appender = new ListAppender<ILoggingEvent>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            Path vanishing = Files.createDirectory(dir.resolve("gone"));
+            var capture = DialogueOutputCapture.enabled(vanishing);
+            Files.delete(vanishing);
+            var failed = rejected(rejectedWire(), s03(), adapter(capture));
+            var baseline = rejected(rejectedWire(), s03(), adapter());
+            assertThat(failed.kind()).isEqualTo(baseline.kind());
+            assertThat(failed.reason()).isEqualTo(baseline.reason());
+            assertThat(failed.metadata().sends()).isEqualTo(baseline.metadata().sends()).isEqualTo(1);
+            assertThat(failed.getMessage()).isEqualTo(baseline.getMessage());
+            assertThat(appender.list).isNotEmpty();
+            for (var event : appender.list) {
+                String text = event.getFormattedMessage() + event.getThrowableProxy();
+                assertThat(text).doesNotContain(PAYLOAD).doesNotContain(dir.toString());
+            }
+        } finally { logger.detachAppender(appender); }
+    }
+
+    @Test void oversizeOutputIsNotWritten() throws Exception {
+        var capture = DialogueOutputCapture.enabled(dir);
+        String huge = "x".repeat(DialogueOutputCapture.MAX_CHARS + 1);
+        assertThatThrownBy(() -> FactDialogueResponseValidator.validate(huge, s03(),
+                new ExtractionMetadata("m", "v6", "v2", Duration.ZERO, 1, null, null), capture)).isInstanceOf(ExtractionException.class);
+        assertThat(artifacts()).isEmpty();
+    }
+
+    @Test void captureConfigurationIsRestricted() throws Exception {
+        assertThatThrownBy(() -> DialogueOutputCapture.enabled(null)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> DialogueOutputCapture.enabled(Path.of("relative-dir"))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> DialogueOutputCapture.enabled(dir.resolve("missing"))).isInstanceOf(IllegalStateException.class);
+        // a directory inside a Git checkout is refused
+        Path checkout = Files.createDirectory(dir.resolve("checkout"));
+        Files.createDirectory(checkout.resolve(".git"));
+        Path inside = Files.createDirectory(checkout.resolve("out"));
+        assertThatThrownBy(() -> DialogueOutputCapture.enabled(inside)).isInstanceOf(IllegalStateException.class)
+                .hasMessageNotContaining(inside.toString());
+        // application configuration: opt-in requires REAL mode, and the default creates a disabled capture
+        var config = new AiExtractionConfiguration();
+        assertThatThrownBy(() -> config.factDialogueAdapter("DEMO", "", true, dir.toString())).isInstanceOf(IllegalStateException.class);
+        assertThat(config.factDialogueAdapter("DEMO", "", false, "")).isInstanceOf(DemoFactDialogueAdapter.class);
+        assertThat(config.factDialogueAdapter("REAL", "fictional-key", false, "")).isInstanceOf(OpenAiFactDialogueAdapter.class);
+        assertThat(config.factDialogueAdapter("REAL", "fictional-key", true, dir.toString())).isInstanceOf(OpenAiFactDialogueAdapter.class);
+        assertThatThrownBy(() -> config.factDialogueAdapter("REAL", "fictional-key", true, "")).isInstanceOf(IllegalStateException.class);
+    }
+}

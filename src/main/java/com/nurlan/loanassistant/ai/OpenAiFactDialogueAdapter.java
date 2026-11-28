@@ -10,12 +10,20 @@ public final class OpenAiFactDialogueAdapter implements FactDialogueAdapter {
     public static final int MAX_OUTPUT_TOKENS = 32768;
     private final OpenAiExtractionCall legacy;
     private final OpenAiExtractionCall factsOnly;
+    private final DialogueOutputCapture capture;
 
     public OpenAiFactDialogueAdapter(String apiKey) {
-        this(apiKey, "https://api.openai.com/v1", Duration.ofSeconds(12), Duration.ofSeconds(25), EventListener.NONE);
+        this(apiKey, DialogueOutputCapture.disabled());
     }
 
-    private OpenAiFactDialogueAdapter(String key, String url, Duration attempt, Duration operation, EventListener events) {
+    /** Evaluation-only capture of rejected outputs; {@link DialogueOutputCapture#disabled()} for ordinary use. */
+    public OpenAiFactDialogueAdapter(String apiKey, DialogueOutputCapture capture) {
+        this(apiKey, "https://api.openai.com/v1", Duration.ofSeconds(12), Duration.ofSeconds(25), EventListener.NONE, capture);
+    }
+
+    private OpenAiFactDialogueAdapter(String key, String url, Duration attempt, Duration operation, EventListener events,
+                                      DialogueOutputCapture capture) {
+        this.capture = Objects.requireNonNull(capture);
         legacy = call(FactDialogueContract.QUESTION_AND_READINESS, key, url, attempt, operation, events);
         factsOnly = call(FactDialogueContract.FACTS_ONLY, key, url, attempt, operation, events);
     }
@@ -27,8 +35,13 @@ public final class OpenAiFactDialogueAdapter implements FactDialogueAdapter {
     }
 
     static OpenAiFactDialogueAdapter forLocalTests(String url, Duration attempt, Duration operation, EventListener events) {
+        return forLocalTests(url, attempt, operation, events, DialogueOutputCapture.disabled());
+    }
+
+    static OpenAiFactDialogueAdapter forLocalTests(String url, Duration attempt, Duration operation, EventListener events,
+                                                   DialogueOutputCapture capture) {
         OpenAiExtractionCall.validateTestEndpoint(url, attempt, operation);
-        return new OpenAiFactDialogueAdapter(OpenAiExtractionCall.TEST_KEY, url, attempt, operation, events);
+        return new OpenAiFactDialogueAdapter(OpenAiExtractionCall.TEST_KEY, url, attempt, operation, events, capture);
     }
 
     private static String serialize(FactDialogueInput input) {
@@ -39,6 +52,6 @@ public final class OpenAiFactDialogueAdapter implements FactDialogueAdapter {
         Objects.requireNonNull(input, "Input is required");
         var selected = input.contract() == FactDialogueContract.FACTS_ONLY ? factsOnly : legacy;
         return selected.execute(serialize(input),
-                (text, metadata) -> FactDialogueResponseValidator.validate(text, input, metadata));
+                (text, metadata) -> FactDialogueResponseValidator.validate(text, input, metadata, capture));
     }
 }

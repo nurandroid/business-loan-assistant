@@ -26,6 +26,11 @@ final class FactDialogueResponseValidator {
     }
 
     static FactDialogueResult validate(String json, FactDialogueInput input, ExtractionMetadata metadata) {
+        return validate(json, input, metadata, DialogueOutputCapture.disabled());
+    }
+
+    static FactDialogueResult validate(String json, FactDialogueInput input, ExtractionMetadata metadata,
+                                       DialogueOutputCapture capture) {
         try {
             require(SHAPE, json != null);
             require(TEXT_BOUNDS, json.length() <= 262144);
@@ -77,9 +82,11 @@ final class FactDialogueResponseValidator {
             return new FactDialogueResult(new FactModelResult(new BusinessFacts(revenue,expenses,obligations,source),question,sufficient),metadata);
         } catch (ExtractionException safe) { throw safe;
         } catch (Rejected rejected) {
+            capture.captureRejected(json, input, rejected.reason);
             throw ExtractionException.invalidDialogue(metadata, rejected.reason);
         } catch (Exception ignored) {
             // Unexpected failure: bounded fallback, the original type/message/cause is never retained.
+            capture.captureRejected(json, input, UNCLASSIFIED);
             throw ExtractionException.invalidDialogue(metadata, UNCLASSIFIED);
         }
     }

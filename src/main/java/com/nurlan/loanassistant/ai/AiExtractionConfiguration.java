@@ -16,8 +16,17 @@ public class AiExtractionConfiguration {
     @Bean
     @ConditionalOnMissingBean(FactDialogueAdapter.class)
     FactDialogueAdapter factDialogueAdapter(@Value("${loan.ai.mode:DEMO}") String mode,
-            @Value("${loan.ai.api-key:${OPENAI_API_KEY:}}") String key) {
-        return "REAL".equals(mode)?new OpenAiFactDialogueAdapter(key):new DemoFactDialogueAdapter();
+            @Value("${loan.ai.api-key:${OPENAI_API_KEY:}}") String key,
+            @Value("${loan.ai.evaluation-output.enabled:false}") boolean captureEnabled,
+            @Value("${loan.ai.evaluation-output.directory:}") String captureDirectory) {
+        boolean real = "REAL".equals(mode);
+        // Evaluation-only capture: explicit opt-in, REAL mode only; otherwise startup fails rather than silently ignoring it.
+        if (captureEnabled && !real) throw new IllegalStateException("Evaluation output capture requires REAL mode");
+        if (!real) return new DemoFactDialogueAdapter();
+        var capture = captureEnabled
+                ? DialogueOutputCapture.enabled(captureDirectory.isBlank() ? null : java.nio.file.Path.of(captureDirectory))
+                : DialogueOutputCapture.disabled();
+        return new OpenAiFactDialogueAdapter(key, capture);
     }
     @Bean
     @ConditionalOnMissingBean(MonthlyRevenueExtractor.class)
