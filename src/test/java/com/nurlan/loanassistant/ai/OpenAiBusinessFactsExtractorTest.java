@@ -105,6 +105,12 @@ class OpenAiBusinessFactsExtractorTest {
         root.set("repaymentSource", unknown(false));
         return root;
     }
+    /** A valid V12-contract fact-dialogue response: all four facts UNKNOWN, no question and no readiness flag. */
+    static ObjectNode factsOnlyResponse() {
+        var root = JSON.createObjectNode().put("capacityExceeded", false);
+        root.putObject("result").set("facts", empty());
+        return root;
+    }
     static ObjectNode full() {
         var root = empty();
         root.set("monthlyRevenue", known(new BigDecimal("9007199254740993.01"), "MONTH", "Revenue 9007199254740993.01 RUB monthly", true));

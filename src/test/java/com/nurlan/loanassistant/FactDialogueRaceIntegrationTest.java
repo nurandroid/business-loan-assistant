@@ -19,7 +19,8 @@ import static org.assertj.core.api.Assertions.*;
 class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
     @MockitoBean FactDialogueAdapter adapter;
     @MockitoBean MonthlyRevenueExtractor monthly;
-    @Override String expectedInstructionVersion(){return OpenAiFactDialogueAdapter.INSTRUCTION_VERSION;}
+    @Override String expectedInstructionVersion(){return FactDialogueContract.FACTS_ONLY.instructionVersion();}
+    @Override String expectedSchemaVersion(){return FactDialogueContract.FACTS_ONLY.schemaVersion();}
     @BeforeEach void localAdapter() {
         reset(adapter);
         when(monthly.extract(any())).thenReturn(new ExtractionResult(null,null,new ExtractionMetadata(null,"v1","v1",Duration.ZERO,0,null,null)));
@@ -88,7 +89,9 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
         assertThat(send("POST",path+"/confirmations",confirmationRequest.toString(),key()).statusCode()).isEqualTo(409);
         reset(adapter); when(adapter.process(any())).thenAnswer(call -> {
             var d=new DemoFactDialogueAdapter().process(call.getArgument(0));
-            return new FactDialogueResult(new FactModelResult(d.result().facts(),new FactModelResult.Question("Inconsistent?"),true),d.metadata());
+            // Inconsistent fact state (a description on an UNKNOWN fact); a question or readiness is no longer part of the V12 response.
+            var f=d.result().facts();var inconsistent=new BusinessFacts.MonetaryFact(BusinessFacts.State.UNKNOWN,null,null,List.of(),"Inconsistent");
+            return new FactDialogueResult(new FactModelResult(new BusinessFacts(inconsistent,f.operatingExpenses(),f.existingObligationPayments(),f.repaymentSource()),null,false),d.metadata());
         });
         var invalid=advance(path,key());success(invalid);
         var history=body(invalid).path("operations");assertThat(history.get(history.size()-1).path("error").path("code").asText()).isEqualTo("INVALID_RESPONSE");
@@ -166,18 +169,20 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
     }
     @AfterEach void releaseDiagnostics() {diagnostics.detachAppender(events);events.stop();}
     private List<String> diagnosticLines() {return events.list.stream().map(e->e.getFormattedMessage()+(e.getThrowableProxy()==null?"":" THROWABLE")).toList();}
-    private static ExtractionMetadata settledMetadata() {return new ExtractionMetadata(OpenAiFactDialogueAdapter.MODEL,"v4","v1",Duration.ofMillis(5),1,2270L,263L);}
+    private static ExtractionMetadata settledMetadata() {return new ExtractionMetadata(OpenAiFactDialogueAdapter.MODEL,"v5","v2",Duration.ofMillis(5),1,2270L,263L);}
     private JsonNode lastOperation(HttpResponse<String> r)throws Exception {var ops=body(r).path("operations");return ops.get(ops.size()-1);}
 
     @Test void invalidDialogueResponseLogsOnlyTrustedOperationAndReasonSettlesAndReplaysSilently()throws Exception {
         var path=attempt(DemoFactDialogueAdapter.INCOMPLETE);var first=advance(path,key());success(first);
         success(send("POST",path+"/answers",answer(body(first),DemoFactDialogueAdapter.ANSWER),key()));
         events.list.clear();
-        // Question text carries a private marker and contradicts sufficient=true: rejected by the real validator path.
+        // A fact violates the state rules and carries a private marker (a description on an UNKNOWN fact): rejected by the real validator path.
         reset(adapter);when(adapter.process(any())).thenAnswer(call -> {
             StubSends.send(1,2270L,263L);
             var d=new DemoFactDialogueAdapter().process(call.getArgument(0));
-            return new FactDialogueResult(new FactModelResult(d.result().facts(),new FactModelResult.Question(PRIVATE),true),settledMetadata());
+            var f=d.result().facts();
+            var bad=new BusinessFacts.MonetaryFact(BusinessFacts.State.UNKNOWN,null,null,List.of(),PRIVATE);
+            return new FactDialogueResult(new FactModelResult(new BusinessFacts(bad,f.operatingExpenses(),f.existingObligationPayments(),f.repaymentSource()),null,false),settledMetadata());
         });
         String k=key();var failed=advance(path,k);success(failed);
         var operation=lastOperation(failed);UUID id=UUID.fromString(operation.path("operationId").asText());
@@ -189,10 +194,10 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
         // accepted answer preserved, rejected result not published, public JSON has no internal reason
         var attempt=body(failed);assertThat(attempt.path("completedRounds").asInt()).isEqualTo(1);assertThat(attempt.path("processedRounds").asInt()).isEqualTo(0);
         assertThat(attempt.path("state").asText()).isEqualTo("COLLECTING");assertThat(attempt.path("dialogue").get(0).path("answer").path("text").asText()).isEqualTo(DemoFactDialogueAdapter.ANSWER);
-        assertThat(failed.body()).doesNotContain("SUFFICIENT_WITH_QUESTION").doesNotContain("reason").doesNotContain(PRIVATE);
+        assertThat(failed.body()).doesNotContain("FACT_STATE").doesNotContain("reason").doesNotContain(PRIVATE);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM fact_questions WHERE operation_id=?",Integer.class,id)).isZero();
         // exactly one fixed event: constant name, server-generated operation id, allowlisted reason; no throwable
-        assertThat(diagnosticLines()).containsExactly("fact_dialogue_invalid_response operation="+id+" reason=SUFFICIENT_WITH_QUESTION");
+        assertThat(diagnosticLines()).containsExactly("fact_dialogue_invalid_response operation="+id+" reason=FACT_STATE");
         assertThat(events.list.get(0).getArgumentArray()).hasSize(2);
         // same-key replay: no adapter call, no second validation, no second event, identical body
         clearInvocations(adapter);var replay=advance(path,k);
@@ -203,19 +208,21 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
         var retry=advance(path,key());success(retry);assertThat(body(retry).path("processedRounds").asInt()).isEqualTo(1);assertThat(diagnosticLines()).hasSize(1);
     }
     /**
-     * TASK-032: the other reachable dialogue-rule rejections each log their own fixed reason, and the public error stays the
-     * safe INVALID_RESPONSE. QUESTION_AT_ROUND_LIMIT needs five accepted answers, which a fresh V12 attempt cannot reach (four
-     * canonical topics) but a pre-V12 or migrated attempt can; its HTTP case is S12OfflineDialogueRegressionTest
-     * (questionAtRoundLimitLogsItsReasonAndStaysSafePublicly), and the validator case is in OpenAiFactDialogueAdapterTest.
+     * TASK-036: on V12 the provider response carries no question or readiness. Whatever a replacement adapter attaches to its
+     * result (including what the pre-V12 dialogue rules rejected: SUFFICIENT_WITH_QUESTION, INSUFFICIENT_WITHOUT_QUESTION,
+     * SUFFICIENT_WITH_CONFLICT) is ignored: the operation succeeds, the planner publishes its own fixed question or the summary,
+     * nothing is logged and the private text never reaches the public response. The four codes themselves remain, for the
+     * pre-V12 contract, in OpenAiFactDialogueAdapterTest and FactDialogueContractUpgradeTest.
      */
-    @Test void eachDialogueRuleRejectionLogsItsOwnReasonAndStaysSafePublicly()throws Exception {
-        // answers: accepted answers (through the default DEMO delegate) before the rejected advance; the DEMO conflict source
+    @Test void modelQuestionAndReadinessAreIgnoredOnV12AndThePlannerDecides()throws Exception {
+        // answers: accepted answers (through the default DEMO delegate) before the advance under test; the DEMO conflict source
         // yields a CONFLICT fact only after its third answer.
-        record Case(String source,int answers,boolean sufficient,boolean question,String reason) {}
+        record Case(String source,int answers,boolean sufficient,boolean question,String label) {}
+        var topics=java.util.Arrays.stream(com.nurlan.loanassistant.facts.ClarificationPlanner.Topic.values()).map(t->t.text()).toList();
         for(var c:List.of(
-            new Case(DemoFactDialogueAdapter.INCOMPLETE,0,true,true,"SUFFICIENT_WITH_QUESTION"),
-            new Case(DemoFactDialogueAdapter.INCOMPLETE,0,false,false,"INSUFFICIENT_WITHOUT_QUESTION"),
-            new Case(DemoFactDialogueAdapter.CONFLICT_SOURCE,3,true,false,"SUFFICIENT_WITH_CONFLICT"))) {
+            new Case(DemoFactDialogueAdapter.INCOMPLETE,0,true,true,"sufficient with a question"),
+            new Case(DemoFactDialogueAdapter.INCOMPLETE,0,false,false,"insufficient without a question"),
+            new Case(DemoFactDialogueAdapter.CONFLICT_SOURCE,3,true,false,"sufficient with a conflict"))) {
             var path=attempt(c.source());
             reset(adapter);when(adapter.process(any())).thenAnswer(call -> new DemoFactDialogueAdapter().process(call.getArgument(0)));
             if(c.answers()>0) {
@@ -231,13 +238,16 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
                 var d=new DemoFactDialogueAdapter().process(call.getArgument(0));
                 return new FactDialogueResult(new FactModelResult(d.result().facts(),c.question()?new FactModelResult.Question(PRIVATE):null,c.sufficient()),settledMetadata());
             });
-            var failed=advance(path,key());success(failed);
-            var operation=lastOperation(failed);UUID id=UUID.fromString(operation.path("operationId").asText());
-            assertThat(operation.path("status").asText()).as(c.reason()).isEqualTo("FAILED");
-            assertThat(operation.path("error").path("code").asText()).isEqualTo("INVALID_RESPONSE");
-            assertThat(failed.body()).doesNotContain(c.reason()).doesNotContain("reason").doesNotContain(PRIVATE);
-            assertThat(diagnosticLines()).containsExactly("fact_dialogue_invalid_response operation="+id+" reason="+c.reason());
-            assertThat(events.list.get(0).getArgumentArray()).hasSize(2);
+            var done=advance(path,key());success(done);
+            var operation=lastOperation(done);
+            assertThat(operation.path("status").asText()).as(c.label()).isEqualTo("SUCCEEDED");
+            assertThat(done.body()).doesNotContain(PRIVATE);
+            assertThat(diagnosticLines()).as(c.label()).isEmpty();
+            var attempt=body(done);var dialogue=attempt.path("dialogue");
+            if("AWAITING_ANSWER".equals(attempt.path("state").asText()))
+                assertThat(topics).contains(dialogue.get(dialogue.size()-1).path("question").path("text").asText());
+            else assertThat(attempt.path("state").asText()).isEqualTo("SUMMARY_READY");
+            assertThat(operation.path("metadata").path("instructionVersion").asText()).isEqualTo("v5");
         }
     }
     @Test void trustedLinkFailureAndUnclassifiedInvalidResponseAreDistinguishedWithoutUnknownLeak()throws Exception {

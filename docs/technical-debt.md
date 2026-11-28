@@ -13,7 +13,7 @@ TASK-033 corrects both guides: the current REAL pair is `v4`/`v1` (TASK-031), `v
 is labeled historical, and DEMO `v1` and the historical version references are kept.
 `docs/decisions.md` and earlier task records are historical and unchanged.
 
-## Intermittent stale element in browser command replay — addressed by TASK-034 (pending acceptance)
+## Intermittent stale element in browser command replay — addressed by TASK-034
 
 TASK-034 keeps the whole selected-ID read in one bounded wait with retry on DOM
 replacement; see [TASK-034](tasks/TASK-034.md). Historical statement follows.
@@ -62,6 +62,10 @@ TASK-032 (offline) split `DIALOGUE_RULE` into `SUFFICIENT_WITH_QUESTION`,
 `INSUFFICIENT_WITHOUT_QUESTION`, `QUESTION_AT_ROUND_LIMIT` and
 `SUFFICIENT_WITH_CONFLICT`, so a future rejection by those checks names its exact
 condition. The change preserves all acceptance rules.
+
+TASK-036 later removed `question` and `sufficient` from the provider response on V12, so
+these four codes are reachable only on the pre-V12 contract. The original cause of the
+2026-11-27 rejection remains unknown and this defect stays open.
 
 ## Incomplete provider usage accounting — CLOSED by TASK-024
 

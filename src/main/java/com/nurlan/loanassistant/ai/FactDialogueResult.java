@@ -13,7 +13,12 @@ public record FactDialogueResult(FactModelResult result,ExtractionMetadata metad
                 }
             }
             var wire=json.createObjectNode().put("capacityExceeded",false);
-            wire.set("result",node);
+            if(input.contract()==FactDialogueContract.FACTS_ONLY) {
+                // V12 contract: any question or readiness a replacement adapter produced is not part of the response.
+                var factsOnly=json.createObjectNode();
+                factsOnly.set("facts",node.path("facts"));
+                wire.set("result",factsOnly);
+            } else wire.set("result",node);
             return FactDialogueResponseValidator.validate(wire.toString(),input,metadata);
         } catch(ExtractionException safe) {throw safe;}
         catch(RuntimeException ex) {throw ExtractionException.invalidDialogue(metadata,DialogueValidationReason.UNCLASSIFIED);}

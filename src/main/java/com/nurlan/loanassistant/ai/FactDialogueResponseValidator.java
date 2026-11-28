@@ -39,21 +39,27 @@ final class FactDialogueResponseValidator {
                 throw ExtractionException.dialogueCapacity(metadata);
             }
             JsonNode proposal=envelope.get("result");
-            fields(proposal,"facts","question","sufficient");
-            require(SHAPE, proposal.get("sufficient").isBoolean());
-            boolean sufficient=proposal.get("sufficient").booleanValue();
+            boolean sufficient=false;
             FactModelResult.Question question=null;
-            JsonNode q=proposal.get("question");
-            if(!q.isNull()) {
-                fields(q,"text"); require(SHAPE, q.get("text").isTextual());
-                safeText(q.get("text").textValue(),2000);
-                require(TEXT_BOUNDS, !q.get("text").textValue().strip().isEmpty());
-                question=new FactModelResult.Question(q.get("text").textValue());
-            }
-            if(input.expectedRound()==5) require(QUESTION_AT_ROUND_LIMIT, question==null);
-            else {
-                require(SUFFICIENT_WITH_QUESTION, !(sufficient && question!=null));
-                require(INSUFFICIENT_WITHOUT_QUESTION, sufficient || question!=null);
+            if(input.contract()==FactDialogueContract.FACTS_ONLY) {
+                // V12 contract: the provider supplies facts only. Any question or readiness field is an extra field.
+                fields(proposal,"facts");
+            } else {
+                fields(proposal,"facts","question","sufficient");
+                require(SHAPE, proposal.get("sufficient").isBoolean());
+                sufficient=proposal.get("sufficient").booleanValue();
+                JsonNode q=proposal.get("question");
+                if(!q.isNull()) {
+                    fields(q,"text"); require(SHAPE, q.get("text").isTextual());
+                    safeText(q.get("text").textValue(),2000);
+                    require(TEXT_BOUNDS, !q.get("text").textValue().strip().isEmpty());
+                    question=new FactModelResult.Question(q.get("text").textValue());
+                }
+                if(input.expectedRound()==5) require(QUESTION_AT_ROUND_LIMIT, question==null);
+                else {
+                    require(SUFFICIENT_WITH_QUESTION, !(sufficient && question!=null));
+                    require(INSUFFICIENT_WITHOUT_QUESTION, sufficient || question!=null);
+                }
             }
             JsonNode root=proposal.get("facts");
             // Structural checks mirror business-facts-schema-v1.json, independently of provider enforcement.

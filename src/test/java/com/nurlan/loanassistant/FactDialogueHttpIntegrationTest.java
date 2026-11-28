@@ -66,13 +66,16 @@ class FactDialogueHttpIntegrationTest {
         assertThat(advance(p,k).body()).isEqualTo(first.body());
         assertThat(send("POST",p+"/answers",answer(body(first),DemoFactDialogueAdapter.ANSWER),answerKey).body()).isEqualTo(accepted.body());
     }
-    /** Recorded dialogue instruction version of new operations: DEMO keeps v1, REAL (controlled stub) records the adapter's current version (v3 since TASK-026 FIX-2). */
+    /** Recorded dialogue instruction version of new operations: DEMO keeps v1, REAL (controlled stub) records the V12 contract's version (v5 since TASK-036). */
     String expectedInstructionVersion(){return "v1";}
+    /** Recorded provider schema version of new operations: DEMO keeps v1, REAL on V12 records v2 (TASK-036). */
+    String expectedSchemaVersion(){return "v1";}
     @Test void recordedAndReturnedInstructionVersionMatchesMode()throws Exception {
         var p=attempt(DemoFactDialogueAdapter.COMPLETE);var r=advance(p,key());success(r);
         var operation=body(r).path("operations").get(0);
         assertThat(operation.path("metadata").path("instructionVersion").asText()).isEqualTo(expectedInstructionVersion());
-        assertThat(operation.path("metadata").path("schemaVersion").asText()).isEqualTo("v1");
+        assertThat(operation.path("metadata").path("schemaVersion").asText()).isEqualTo(expectedSchemaVersion());
+        assertThat(jdbc.queryForObject("SELECT schema_version FROM ai_extractions WHERE operation_id=?::uuid",String.class,operation.path("operationId").asText())).isEqualTo(expectedSchemaVersion());
         assertThat(jdbc.queryForObject("SELECT instruction_version FROM ai_extractions WHERE operation_id=?::uuid",String.class,operation.path("operationId").asText())).isEqualTo(expectedInstructionVersion());
         assertThat(body(send("GET",p,null,null)).path("operations").get(0).path("metadata").path("instructionVersion").asText()).isEqualTo(expectedInstructionVersion());
     }
