@@ -45,6 +45,12 @@ Both `verify` and `ui-e2e` exited zero, with 2201 HTTP responses validated and
 `%TEMP%/bla-verify-all/20261128-135352-8159c4cf`. This follow-up adds only the
 verification record. No live evaluation was performed. Independent review is pending.
 
+Documentation rework after review of `3c240e7`: the live V12 criterion now
+checks incompleteness after eligible topics are exhausted. The five-answer
+boundary remains an offline compatibility check. The matrix explicitly covers
+negative-verdict justification for businesses under three months and cites the
+observed TASK-006 Compose restart. Runtime files and the corpus are unchanged.
+
 ## Review and architect decision
 
 Pending independent review and acceptance.
