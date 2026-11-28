@@ -1,12 +1,20 @@
 # Project Status
 
+## Active task — TASK-036
+
+- [TASK-036](tasks/TASK-036.md) is owner-approved and ready for implementation
+  on `task/036-v12-model-response-schema`. Complexity M, medium risk.
+- The branch carries the local TASK-035 closeout record. The executor handles
+  publication after independent reviews, architect acceptance, and owner
+  approval of the exact final HEAD.
+
 ## Latest completed task — TASK-035
 
 - [TASK-035](tasks/TASK-035.md) closed through
   [PR #15](https://github.com/nurandroid/business-loan-assistant/pull/15).
   Both jobs passed on merge SHA `47fa5153cc5ae2fa99722d36b130ffc1488ebf6c`.
   The [requirements evidence table](requirements-evidence.md) is the accepted
-  evidence baseline. No next task is active.
+  evidence baseline.
 
 ## Owner-approved plan to complete the application
 
@@ -24,9 +32,8 @@ Complete these stages in order:
    Assign one status: `confirmed` (подтверждено), `partial` (частично), or
    `unconfirmed` (не подтверждено). The resulting table is the basis for final
    acceptance and determines which verification gaps remain.
-4. **Version the V12 model response schema.** After TASK-035 publication, propose
-   a separate task for a provider response without `question` and `sufficient`
-   on the V12 path. Preserve the pre-V12 compatibility path.
+4. **TASK-036 — active.** Version the provider response on the V12 fact-dialogue
+   path without `question` and `sufficient`. Preserve pre-V12 compatibility.
 5. **Run the final live checks.** Cover the new schema and requirements that
    still need live evidence. Obtain separate owner approval for the scope,
    model, budget, and stop conditions before any paid provider call.
