@@ -60,7 +60,16 @@ public final class DemoFactDialogueAdapter implements FactDialogueAdapter {
                 if(complete)c.putNull("round");else c.put("round",1);
             } else unknown(repayment,false);
         }
-        return FactDialogueResponseValidator.validate(root.toString(),input,metadata);
+        return check(root,input,metadata);
+    }
+    /**
+     * The DEMO fixtures are written in the pre-V12 envelope (facts plus a question and sufficiency); they are validated as such,
+     * unchanged. On V12 the server's planner ignores the question and sufficiency, and the facts-only contract revalidates the result.
+     */
+    private static FactDialogueResult check(ObjectNode root,FactDialogueInput input,ExtractionMetadata metadata) {
+        var fixtureView=new FactDialogueInput(input.attemptId(),input.dataVersion(),input.businessDescription(),input.expectedRound(),input.history(),
+            FactDialogueContract.QUESTION_AND_READINESS);
+        return FactDialogueResponseValidator.validate(root.toString(),fixtureView,metadata);
     }
     /** Exact prepared workshop path: one question, then «Не знаю» ends the clarification with UNKNOWN. */
     private static FactDialogueResult workshop(FactDialogueInput input,ExtractionMetadata metadata) {
@@ -82,7 +91,7 @@ public final class DemoFactDialogueAdapter implements FactDialogueAdapter {
         ObjectNode repayment=facts.putObject("repaymentSource");
         repayment.put("state","KNOWN").put("value","выручка мастерской").putNull("conflictDescription");
         repayment.putArray("candidates").addObject().put("origin","SOURCE_TEXT").putNull("round").put("quote","выручка мастерской").put("submittedValue","выручка мастерской").putNull("period");
-        return FactDialogueResponseValidator.validate(root.toString(),input,metadata);
+        return check(root,input,metadata);
     }
     private static void unknown(ObjectNode n,boolean monetary) {n.put("state","UNKNOWN").putNull("value").putNull("conflictDescription");if(monetary)n.putNull("period");n.putArray("candidates");}
     private static void money(ObjectNode n,int amount,String quote,String origin,Integer round) {

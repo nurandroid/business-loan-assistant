@@ -63,6 +63,10 @@ TASK-032 (offline) split `DIALOGUE_RULE` into `SUFFICIENT_WITH_QUESTION`,
 `SUFFICIENT_WITH_CONFLICT`, so a future rejection by those checks names its exact
 condition. The change preserves all acceptance rules.
 
+TASK-036 later removed `question` and `sufficient` from the provider response on V12, so
+these four codes are reachable only on the pre-V12 contract. The original cause of the
+2026-11-27 rejection remains unknown and this defect stays open.
+
 ## Incomplete provider usage accounting — CLOSED by TASK-024
 
 Historical statement (TASK-007 to TASK-023): the adapter exposed token usage only for

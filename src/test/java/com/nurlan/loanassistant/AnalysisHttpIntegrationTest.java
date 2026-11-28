@@ -120,8 +120,9 @@ class AnalysisHttpIntegrationTest {
                 assertThat(body(failed).path("cost").path("estimatedUsd").decimalValue()).isEqualByComparingTo("0");
             }
         }
-        // Historical rows are not rewritten and other purposes keep their own versions.
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM ai_extractions WHERE purpose<>'CREDIT_ANALYSIS' AND schema_version='v2'",Integer.class)).isZero();
+        // Historical rows are not rewritten and other purposes keep their own versions. (The V12 fact dialogue has its own
+        // provider schema v2 since TASK-036, a different contract from the analysis schema v2, so operations of an attempt are excluded.)
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ai_extractions WHERE purpose<>'CREDIT_ANALYSIS' AND attempt_id IS NULL AND schema_version='v2'",Integer.class)).isZero();
     }
     @Test void strictValidationBeforeReplayAndProductConflictsAndScopes()throws Exception {
         var c=confirmed();String path=c.app()+"/analyses",k=key();var r=send("POST",path,request(c),k);assertThat(r.statusCode()).isEqualTo(201);

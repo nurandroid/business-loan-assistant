@@ -1,0 +1,292 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "capacityExceeded",
+    "result"
+  ],
+  "properties": {
+    "capacityExceeded": {
+      "type": "boolean"
+    },
+    "result": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "facts"
+          ],
+          "properties": {
+            "facts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "monthlyRevenue",
+                "operatingExpenses",
+                "existingObligationPayments",
+                "repaymentSource"
+              ],
+              "properties": {
+                "monthlyRevenue": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "state",
+                    "value",
+                    "period",
+                    "candidates",
+                    "conflictDescription"
+                  ],
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "UNKNOWN",
+                        "KNOWN",
+                        "CONFLICT"
+                      ]
+                    },
+                    "value": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "period": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "MONTH",
+                        "YEAR",
+                        null
+                      ]
+                    },
+                    "candidates": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "$ref": "#/$defs/candidate"
+                      }
+                    },
+                    "conflictDescription": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "operatingExpenses": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "state",
+                    "value",
+                    "period",
+                    "candidates",
+                    "conflictDescription"
+                  ],
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "UNKNOWN",
+                        "KNOWN",
+                        "CONFLICT"
+                      ]
+                    },
+                    "value": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "period": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "MONTH",
+                        "YEAR",
+                        null
+                      ]
+                    },
+                    "candidates": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "$ref": "#/$defs/candidate"
+                      }
+                    },
+                    "conflictDescription": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "existingObligationPayments": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "state",
+                    "value",
+                    "period",
+                    "candidates",
+                    "conflictDescription"
+                  ],
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "UNKNOWN",
+                        "KNOWN",
+                        "NONE",
+                        "CONFLICT"
+                      ]
+                    },
+                    "value": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "period": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "MONTH",
+                        "YEAR",
+                        null
+                      ]
+                    },
+                    "candidates": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "$ref": "#/$defs/candidate"
+                      }
+                    },
+                    "conflictDescription": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "repaymentSource": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "state",
+                    "value",
+                    "candidates",
+                    "conflictDescription"
+                  ],
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "UNKNOWN",
+                        "KNOWN",
+                        "NONE",
+                        "CONFLICT"
+                      ]
+                    },
+                    "value": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "candidates": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "$ref": "#/$defs/candidate"
+                      }
+                    },
+                    "conflictDescription": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "quote",
+        "submittedValue",
+        "period",
+        "origin",
+        "round"
+      ],
+      "properties": {
+        "quote": {
+          "type": "string"
+        },
+        "submittedValue": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "period": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "MONTH",
+            "YEAR",
+            null
+          ]
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "SOURCE_TEXT",
+            "USER_ANSWER"
+          ]
+        },
+        "round": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 5
+        }
+      }
+    }
+  }
+}

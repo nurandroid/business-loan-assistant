@@ -108,7 +108,8 @@ class OpenAiFactDialogueAdapterTest {
  @Test void historicalInstructionContentsRemainUnchanged() throws Exception {
   var expected=Map.of("v1","2F30E390549CA0A84E63982827421D46A81D3D318F466CA6BD012E9F54A312DE",
    "v2","486468152A407016246E14F00C6346BEC0106782C91F520254ADFA15D0EE44B0",
-   "v3","3009EF5B122E8E9BC4240E31AAB322C1D4488BBB257C3BCDD011348464199F31");
+   "v3","3009EF5B122E8E9BC4240E31AAB322C1D4488BBB257C3BCDD011348464199F31",
+   "v4","2541E1E70CE76CBCAA475C87DC5B67FB5CD18226B83D70CF0E31BB50B46B2C98");
   for(var e:expected.entrySet()) {
    byte[] bytes=res("fact-dialogue-instruction-"+e.getKey()+".txt").replace("\r\n","\n").getBytes(java.nio.charset.StandardCharsets.UTF_8);
    assertThat(HexFormat.of().withUpperCase().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes))).isEqualTo(e.getValue());
@@ -459,5 +460,156 @@ class OpenAiFactDialogueAdapterTest {
   assertThatThrownBy(()->adapter().process(input(0))).isInstanceOfSatisfying(ExtractionException.class,e->{
    assertThat(e.kind()).isEqualTo(ExtractionException.Kind.PROVIDER); assertThat(e.reason()).isEqualTo(DialogueValidationReason.UNCLASSIFIED);
   });
+ }
+
+ // ---- TASK-036: the V12 provider contract (facts only). Every example is HAND-WRITTEN TEST INPUT served by a loopback stub.
+ FactDialogueInput factsOnlyInput(int rounds) {
+  var in=input(rounds);
+  return new FactDialogueInput(in.attemptId(),in.dataVersion(),in.businessDescription(),in.expectedRound(),in.history(),FactDialogueContract.FACTS_ONLY);
+ }
+ /** A valid V12-contract response: all four facts UNKNOWN, no question and no readiness flag. */
+ ObjectNode factsOnlyWire() {
+  var w=wire(false,false); ((ObjectNode)w.path("result")).remove(List.of("question","sufficient")); return w;
+ }
+ ExtractionException factsOnlyRejected(ObjectNode w,int rounds) throws Exception {
+  stub.ok(w.toString()); int before=stub.requests.size();
+  ExtractionException thrown=null;
+  try { adapter().process(factsOnlyInput(rounds)); } catch(ExtractionException safe) { thrown=safe; }
+  assertThat(thrown).isNotNull();
+  assertThat(stub.requests.size()).isEqualTo(before+1);
+  assertThat(thrown.getCause()).isNull(); assertThat(thrown.getSuppressed()).isEmpty();
+  assertThat(thrown.metadata().instructionVersion()).isEqualTo("v5"); assertThat(thrown.metadata().schemaVersion()).isEqualTo("v2");
+  assertThat(thrown.toString()).doesNotContain(PRIVATE);
+  return thrown;
+ }
+ DialogueValidationReason factsOnlyReason(ObjectNode w,int rounds) throws Exception {
+  var thrown=factsOnlyRejected(w,rounds);
+  assertThat(thrown.kind()).isEqualTo(ExtractionException.Kind.INVALID_RESPONSE);
+  return thrown.reason();
+ }
+
+ @Test void factsOnlyContractSelectsInstructionV5AndSchemaV2AndLeavesThePreV12RequestAlone() throws Exception {
+  String v4=res("fact-dialogue-instruction-v4.txt"),v5=res("fact-dialogue-instruction-v5.txt");
+  var legacy=OpenAiBusinessFactsExtractorTest.JSON.readTree(res("fact-dialogue-schema-v1.json"));
+  var factsOnly=OpenAiBusinessFactsExtractorTest.JSON.readTree(res("fact-dialogue-schema-v2.json"));
+  assertThat(FactDialogueContract.QUESTION_AND_READINESS.instructionVersion()).isEqualTo("v4");
+  assertThat(FactDialogueContract.QUESTION_AND_READINESS.schemaVersion()).isEqualTo("v1");
+  assertThat(FactDialogueContract.FACTS_ONLY.instructionVersion()).isEqualTo("v5");
+  assertThat(FactDialogueContract.FACTS_ONLY.schemaVersion()).isEqualTo("v2");
+  // the new schema differs from v1 only by dropping question and sufficient from the successful result
+  var v2Result=factsOnly.at("/properties/result/anyOf/1");
+  assertThat(v2Result.path("required")).hasSize(1).first().isEqualTo(OpenAiBusinessFactsExtractorTest.JSON.getNodeFactory().textNode("facts"));
+  assertThat(v2Result.path("additionalProperties").asBoolean(true)).isFalse();
+  assertThat(v2Result.path("properties").fieldNames()).toIterable().containsExactly("facts");
+  assertThat(factsOnly.toString()).doesNotContain("\"question\"").doesNotContain("\"sufficient\"");
+  assertThat(v2Result.path("properties").path("facts")).isEqualTo(legacy.at("/properties/result/anyOf/1/properties/facts"));
+  assertThat(factsOnly.path("$defs")).isEqualTo(legacy.path("$defs"));
+  assertThat(factsOnly.at("/properties/capacityExceeded")).isEqualTo(legacy.at("/properties/capacityExceeded"));
+  assertThat(factsOnly.at("/properties/result/anyOf/0")).isEqualTo(legacy.at("/properties/result/anyOf/0"));
+  // v5 asks for facts only, keeps the evidence rules and no longer describes questions or readiness
+  assertThat(v5).isNotEqualTo(v4).contains("never add question or sufficient fields").contains("never NONE and never zero")
+   .contains("Ещё не решил, из чего платить.").contains("Источника для погашения нет.");
+  assertThat(v5).doesNotContain("sufficient=").doesNotContain("Never ask a sixth question").doesNotContain("question.text");
+
+  stub.ok(factsOnlyWire().toString());
+  var result=adapter().process(factsOnlyInput(0));
+  assertThat(result.metadata().instructionVersion()).isEqualTo("v5");assertThat(result.metadata().schemaVersion()).isEqualTo("v2");
+  assertThat(result.result().question()).isNull();assertThat(result.result().sufficient()).isFalse();
+  var req=stub.requests.getFirst();
+  assertThat(req.path("instructions").asText()).isEqualTo(v5);
+  assertThat(req.path("text").path("format").path("name").asText()).isEqualTo("fact_dialogue_v2");
+  assertThat(req.path("text").path("format").path("strict").asBoolean()).isTrue();
+  assertThat(req.path("text").path("format").path("schema")).isEqualTo(factsOnly);
+  assertThat(req.path("model").asText()).isEqualTo(OpenAiFactDialogueAdapter.MODEL);
+  assertThat(req.path("max_output_tokens").asInt()).isEqualTo(32768);assertThat(req.path("reasoning").path("effort").asText()).isEqualTo("none");
+  assertThat(req.path("store").booleanValue()).isFalse();assertThat(req.has("tools")).isFalse();
+  // the provider input does not carry the server-side contract choice, for either contract
+  var names=new ArrayList<String>();
+  OpenAiBusinessFactsExtractorTest.JSON.readTree(req.path("input").asText()).fieldNames().forEachRemaining(names::add);
+  assertThat(names).containsExactlyInAnyOrder("attemptId","dataVersion","businessDescription","expectedRound","history");
+  // the pre-V12 contract is unchanged: same instruction, schema name and schema resource as before
+  stub.ok(wire(false,true).toString());
+  adapter().process(input(0));
+  var old=stub.requests.getLast();
+  assertThat(old.path("instructions").asText()).isEqualTo(v4);
+  assertThat(old.path("text").path("format").path("name").asText()).isEqualTo("fact_dialogue_v1");
+  assertThat(old.path("text").path("format").path("schema")).isEqualTo(legacy);
+ }
+
+ @Test void factsOnlyContractRejectsLegacyFieldsMalformedFactsAndInvalidEvidenceSafely() throws Exception {
+  // extra legacy fields, in any combination, and missing or malformed envelope parts
+  assertThat(factsOnlyReason(wire(false,true),0)).isEqualTo(DialogueValidationReason.SHAPE);
+  assertThat(factsOnlyReason(wire(true,false),0)).isEqualTo(DialogueValidationReason.SHAPE);
+  var onlyQuestion=factsOnlyWire(); ((ObjectNode)onlyQuestion.path("result")).putObject("question").put("text",PRIVATE);
+  assertThat(factsOnlyReason(onlyQuestion,0)).isEqualTo(DialogueValidationReason.SHAPE);
+  var onlySufficient=factsOnlyWire(); ((ObjectNode)onlySufficient.path("result")).put("sufficient",true);
+  assertThat(factsOnlyReason(onlySufficient,0)).isEqualTo(DialogueValidationReason.SHAPE);
+  var noFacts=factsOnlyWire(); ((ObjectNode)noFacts.path("result")).removeAll();
+  assertThat(factsOnlyReason(noFacts,0)).isEqualTo(DialogueValidationReason.SHAPE);
+  var extraFact=factsOnlyWire(); ((ObjectNode)extraFact.path("result").path("facts")).put("extra",PRIVATE);
+  assertThat(factsOnlyReason(extraFact,0)).isEqualTo(DialogueValidationReason.SHAPE);
+  var badState=factsOnlyWire(); ((ObjectNode)badState.path("result").path("facts").path("monthlyRevenue")).put("state","BOGUS_"+PRIVATE);
+  assertThat(factsOnlyReason(badState,0)).isEqualTo(DialogueValidationReason.SHAPE);
+  // malformed facts and invalid evidence keep their exact reasons, and no question or readiness rule applies
+  var noSupport=factsOnlyWire(); ((ObjectNode)noSupport.path("result").path("facts").path("monthlyRevenue")).put("state","KNOWN").put("value",900000).put("period","MONTH");
+  assertThat(factsOnlyReason(noSupport,0)).isEqualTo(DialogueValidationReason.FACT_STATE);
+  var foreign=factsOnlyWire(); ((ObjectNode)foreign.path("result").path("facts").path("monthlyRevenue")).withArray("candidates")
+   .add(OpenAiBusinessFactsExtractorTest.candidate(new java.math.BigDecimal("1"),"MONTH","not in the source "+PRIVATE).put("origin","SOURCE_TEXT").putNull("round"));
+  assertThat(factsOnlyReason(foreign,0)).isEqualTo(DialogueValidationReason.CITATION_MEMBERSHIP);
+  var futureAnswer=factsOnlyWire(); ((ObjectNode)futureAnswer.path("result").path("facts").path("monthlyRevenue")).withArray("candidates")
+   .add(OpenAiBusinessFactsExtractorTest.candidate(new java.math.BigDecimal("1"),"MONTH","Revenue 900000 RUB monthly.").put("origin","USER_ANSWER").put("round",1));
+  assertThat(factsOnlyReason(futureAnswer,0)).isEqualTo(DialogueValidationReason.PROVENANCE);
+  // truncated or syntactically broken provider text
+  assertThat(factsOnlyRejected(OpenAiBusinessFactsExtractorTest.JSON.createObjectNode(),0).reason()).isEqualTo(DialogueValidationReason.SHAPE);
+  // the capacity response keeps its meaning: capacityExceeded=true with result null; a result beside it is a shape violation
+  var capacity=OpenAiBusinessFactsExtractorTest.JSON.createObjectNode().put("capacityExceeded",true); capacity.putNull("result");
+  assertThat(factsOnlyRejected(capacity,0).reason()).isEqualTo(DialogueValidationReason.CAPACITY);
+  var capacityWithResult=factsOnlyWire().put("capacityExceeded",true);
+  assertThat(factsOnlyReason(capacityWithResult,0)).isEqualTo(DialogueValidationReason.SHAPE);
+ }
+
+ @Test void factsOnlyContractAppliesNoQuestionOrReadinessRulesAndKeepsHistoryAndFifthRoundEvidence() throws Exception {
+  // The validator no longer checks sufficiency, question presence or the round limit: Java owns those decisions.
+  for(int rounds:List.of(0,1,4,5)) {
+   var done=run4(factsOnlyWire(),rounds);
+   assertThat(done.result().question()).isNull();assertThat(done.result().sufficient()).isFalse();
+   assertThat(done.result().facts().monthlyRevenue().state().name()).isEqualTo("UNKNOWN");
+  }
+  // an unresolved CONFLICT is valid facts: planning, not the validator, decides what happens next
+  var conflict=factsOnlyWire();var f=(ObjectNode)conflict.path("result").path("facts").path("monthlyRevenue");
+  f.put("state","CONFLICT").put("conflictDescription","Different revenue claims");
+  for(int i=0;i<2;i++) {
+   var c=OpenAiBusinessFactsExtractorTest.candidate(new java.math.BigDecimal(i==0?900000:700000),"MONTH","Revenue 900000 RUB monthly.");
+   c.put("origin","SOURCE_TEXT").putNull("round");f.withArray("candidates").add(c);
+  }
+  assertThat(run4(conflict,0).result().facts().monthlyRevenue().state().name()).isEqualTo("CONFLICT");
+  // a fifth-round answer is still citable evidence under the facts-only contract
+  var fifth=factsOnlyWire(); ((ObjectNode)fifth.path("result").path("facts").path("monthlyRevenue")).put("state","KNOWN").put("value",700000).put("period","MONTH")
+   .withArray("candidates").add(OpenAiBusinessFactsExtractorTest.candidate(new java.math.BigDecimal(700000),"MONTH","Revenue 700000 RUB monthly").put("origin","USER_ANSWER").put("round",5));
+  assertThat(run4(fifth,5).result().facts().monthlyRevenue().value()).isEqualByComparingTo("700000");
+  var sent=OpenAiBusinessFactsExtractorTest.JSON.readTree(stub.requests.getLast().path("input").asText());
+  assertThat(sent.path("history")).hasSize(5);
+ }
+ FactDialogueResult run4(ObjectNode w,int rounds) throws Exception { stub.ok(w.toString()); return adapter().process(factsOnlyInput(rounds)); }
+
+ @Test void revalidationFollowsTheInputContractAndStillEnforcesTrustedLinks() throws Exception {
+  var meta=run4(factsOnlyWire(),0).metadata();
+  var facts=run4(factsOnlyWire(),0).result().facts();
+  // a replacement adapter (DEMO, mock) may return a question and readiness: the facts-only contract ignores them
+  var withExtras=new FactDialogueResult(new FactModelResult(facts,new FactModelResult.Question("Replacement question?"),true),meta);
+  assertThat(withExtras.validated(factsOnlyInput(0)).result().facts()).isEqualTo(facts);
+  // the pre-V12 contract still applies its own rule to the same value (readiness with a question is invalid)
+  assertThatThrownBy(()->withExtras.validated(input(0))).isInstanceOfSatisfying(ExtractionException.class,
+   e->assertThat(e.reason()).isEqualTo(DialogueValidationReason.SUFFICIENT_WITH_QUESTION));
+  // trusted links are checked under both contracts
+  var known=OpenAiBusinessFactsExtractorTest.known(new java.math.BigDecimal("900000"),"MONTH","Revenue 900000 RUB monthly.",true);
+  ((ObjectNode)known.withArray("candidates").get(0)).put("origin","SOURCE_TEXT").putNull("round");
+  var w=factsOnlyWire(); ((ObjectNode)w.path("result").path("facts")).set("monthlyRevenue",known);
+  var accepted=run4(w,0); var in=factsOnlyInput(0);
+  assertThat(accepted.validated(in).result().facts().monthlyRevenue().value()).isEqualByComparingTo("900000");
+  var other=new FactDialogueInput(UUID.fromString("22222222-2222-4222-8222-222222222222"),in.dataVersion(),in.businessDescription(),0,List.of(),FactDialogueContract.FACTS_ONLY);
+  assertThatThrownBy(()->accepted.validated(other)).isInstanceOfSatisfying(ExtractionException.class,
+   e->assertThat(e.reason()).isEqualTo(DialogueValidationReason.TRUSTED_LINK));
+  assertThatThrownBy(()->new FactDialogueInput(in.attemptId(),in.dataVersion(),in.businessDescription(),0,List.of(),null)).isInstanceOf(IllegalArgumentException.class);
  }
 }

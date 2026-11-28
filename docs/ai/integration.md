@@ -15,7 +15,9 @@ TRUSTED_LINK, UNCLASSIFIED). TASK-032 replaced the generic `DIALOGUE_RULE` with 
 four dedicated dialogue-rule codes (before the round limit: sufficient=true with a
 question, sufficient=false without one; a question at the round limit; sufficient=true
 with a CONFLICT fact); validation order and acceptance rules are unchanged, and the
-event still carries only the operation UUID and the reason. Historical logs and
+event still carries only the operation UUID and the reason. Since TASK-036 these four
+codes are reachable only on the pre-V12 contract; a V12 response with a question or readiness
+field is a plain `SHAPE` rejection. Historical logs and
 reports may still show `DIALOGUE_RULE`. Constructors, messages, kind, metadata and the absent cause are
 unchanged. `FactDialogueResponseValidator` and the trusted-link recheck in
 `FactDialogueResult.validated` set the reason; no acceptance rule, bound or numeric
@@ -543,17 +545,41 @@ and hand the collected facts to the person for review (TASK-023); it is not a
 financial-sufficiency claim. A provider may return true with UNKNOWN facts, but
 not with CONFLICT. Before round five, the raw proposal pairs true with a null
 question and false with a question; at five its question is always null.
-**Current state (TASK-031): new REAL operations use
-`fact-dialogue-instruction-v4.txt` (v3 kept as history), record instructionVersion `v4` with schema `v1`;
-new DEMO operations keep `v1`; historical v1/v2/v3 rows keep their recorded versions.**
-**TASK-027 orchestration.** The provider still returns its validated facts plus
-question/sufficient suggestions under the current v4/v1 envelope (v3/v1 when TASK-027 was written). `FactAdvanceService`
-does not publish those two suggestions: `ClarificationPlanner` chooses a fixed,
-server-authored question from the unresolved fact states and topics already asked,
-or ends clarification with a summary when no topic remains. The durable operation
-result is normalized to that server plan, while the four proposed fact states and
-their candidates are preserved. No provider prompt/schema/model change or live
-provider validation is part of TASK-027.
+**Current state (TASK-036): the provider contract depends on the storage generation.
+On a database at V12 or later, new REAL operations use `fact-dialogue-instruction-v5.txt`
+and `fact-dialogue-schema-v2.json` (provider format name `fact_dialogue_v2`) and record
+instructionVersion `v5` with schemaVersion `v2`. Before V12 (no topic storage) new REAL
+operations keep `fact-dialogue-instruction-v4.txt` with schema `v1` (`fact_dialogue_v1`),
+recorded as `v4`/`v1`. New DEMO operations keep `v1`/`v1`; historical v1/v2/v3/v4 rows keep
+their recorded versions and are never rewritten.** The server chooses the contract
+(`FactDialogueContract`, from the same topic-column boundary that already enables planning);
+it is not sent to the provider and is not a public setting.
+**V12 contract (facts only).** A successful provider `result` contains only `facts`, with
+evidence; `question` and `sufficient` are not part of it, and a response that carries either
+(or any other extra field) is rejected as a shape violation with the usual safe
+`INVALID_RESPONSE`. The capacity response is unchanged (`capacityExceeded: true`,
+`result: null`; a result beside `true` is a shape violation). The strict fact, evidence,
+provenance, size and diagnostic rules are the same as before; only the question, readiness
+and round-limit checks (which no longer have an input) are skipped.
+`ClarificationPlanner` alone chooses the next question: the first unasked topic, in the order
+monthly revenue, operating expenses, existing obligation payments, repayment source, whose
+fact is still UNKNOWN or CONFLICT, each topic at most once per attempt, with fixed
+server-authored wording. When no eligible topic remains (or five answers exist, or the
+attempt carries a migrated `LEGACY_UNCLASSIFIED` question) it presents the summary even if
+facts stay unresolved; UNKNOWN is never converted to NONE or zero. The durable operation
+result is normalized to that server plan, while the four proposed fact states and their
+candidates are preserved. Any question or readiness a replacement adapter (DEMO, tests) attaches
+to its result is ignored on V12 and revalidated as facts only.
+**Pre-V12 contract.** The four dialogue-rule validation codes (`SUFFICIENT_WITH_QUESTION`,
+`INSUFFICIENT_WITHOUT_QUESTION`, `QUESTION_AT_ROUND_LIMIT`, `SUFFICIENT_WITH_CONFLICT`) and the
+v4/v1 provider contract remain for databases below V12. They cannot occur for a V12
+operation. TASK-036 adds no live provider validation: v5/v2 is verified only against a loopback
+stub, and the model's compliance with the new instruction is a separate, owner-approved live
+evaluation.
+**TASK-027 orchestration (history).** Under the v4/v1 envelope the provider returned its
+validated facts plus question/sufficient suggestions (v3/v1 when TASK-027 was written);
+`FactAdvanceService` did not publish those two suggestions either: the planner chose the fixed
+question or the summary.
 
 The following TASK-023 paragraph is history and is superseded for new REAL operations:
 
@@ -562,7 +588,7 @@ The following TASK-023 paragraph is history and is superseded for new REAL opera
 when the person says the information is unknown and repeating the question would add
 nothing; it is not a rule that any unknown fact ends the dialogue. The v1 file is kept
 as history; stored operations keep their recorded version. At TASK-023 new REAL
-operations recorded `v2` (now `v4`, see above); new DEMO operations (no model is
+operations recorded `v2` (now `v5` on V12, `v4` before it, see above); new DEMO operations (no model is
 called) keep `v1`.
 
 Separate limits: 16 candidates/fact (64 total), quote/string values 256 UTF-16,

@@ -109,16 +109,19 @@ public class FactAdvanceService {
         if(real && operations.lockBudget().subtract(operations.usedBudget()).compareTo(RESERVE_USD)<0)
             throw error(HttpStatus.CONFLICT,"AI_BUDGET_EXCEEDED");
         var history=a.dialogue().stream().filter(d -> d.answer()!=null).map(d -> new FactDialogueInput.Round(d.question().round(),d.question().text(),d.answer().text())).toList();
-        var input=new FactDialogueInput(attempt,version,applications.findVersion(app,version).orElseThrow().businessDescription(),a.completedRounds(),history);
+        // Topic storage (V12) selects the facts-only provider contract; an older schema keeps the original one.
+        var contract=topicStorageAvailable()?FactDialogueContract.FACTS_ONLY:FactDialogueContract.QUESTION_AND_READINESS;
+        var input=new FactDialogueInput(attempt,version,applications.findVersion(app,version).orElseThrow().businessDescription(),a.completedRounds(),history,contract);
         UUID op=UUID.randomUUID();
         jdbc.update("""
             INSERT INTO ai_extractions(operation_id,application_id,data_version,idempotency_key,purpose,attempt_id,expected_round,
               mode,status,accounting_status,reserved_usd,pricing_version,input_usd_per_million,output_usd_per_million,
               model,instruction_version,schema_version,sends)
-            VALUES(?,?,?,?,?,?,?,?,'RUNNING',?,?,?,?,?,?, ?,'v1',0)
+            VALUES(?,?,?,?,?,?,?,?,'RUNNING',?,?,?,?,?,?, ?,?,0)
             """,op,app,version,key,a.completedRounds()==0?"BUSINESS_FACTS_EXTRACTION":"CLARIFICATION_QUESTION",attempt,a.completedRounds(),mode,
             real?"RESERVED":"NOT_APPLICABLE",real?RESERVE_USD:null,real?"gpt-5.4-mini-dialogue-2026-11-14":null,
-            real?new BigDecimal("0.75"):null,real?new BigDecimal("4.50"):null,real?OpenAiFactDialogueAdapter.MODEL:null,real?OpenAiFactDialogueAdapter.INSTRUCTION_VERSION:"v1");
+            real?new BigDecimal("0.75"):null,real?new BigDecimal("4.50"):null,real?OpenAiFactDialogueAdapter.MODEL:null,
+            real?contract.instructionVersion():"v1",real?contract.schemaVersion():"v1");
         jdbc.update("INSERT INTO fact_advance_keys VALUES(?,?,?,?,?)",app,attempt,key,Integer.toString(version),op);
         jdbc.update("UPDATE application_drafts SET ai_status='RUNNING' WHERE id=?",app);
         return new Prepared(op,input,null);
@@ -163,7 +166,7 @@ public class FactAdvanceService {
         }
         boolean success=failure==null && value!=null;
         ClarificationPlanner.Plan plan=null;
-        if(success && topicStorageAvailable()) {
+        if(success && input.contract()==FactDialogueContract.FACTS_ONLY) {
             // The backend, not the model, decides the next topic or the summary; only the facts are the model's proposal.
             var asked=jdbc.queryForList("SELECT topic FROM fact_questions WHERE application_id=? AND attempt_id=?",String.class,app,attempt);
             plan=ClarificationPlanner.plan(value.result().facts(),asked,input.expectedRound());

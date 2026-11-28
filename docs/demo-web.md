@@ -140,7 +140,10 @@ the person for review". It does not mean that the financial data suffice for a
 positive analysis. A dialogue may therefore end early with `UNKNOWN`; an unresolved
 `CONFLICT` may still not end it early. The analysis rules are unchanged: an `UNKNOWN`
 required fact never allows `RECOMMEND_FOR_REVIEW`. The REAL dialogue instruction is
-versioned. Current: new REAL operations use `fact-dialogue-instruction-v4.txt` (TASK-031) and
-record instruction version `v4` (schema `v1`); DEMO operations keep `v1`; historical
-rows keep their recorded `v1`/`v2`/`v3`. History: TASK-023 introduced v2 (replacing v1,
-which is kept); TASK-026 FIX-2 introduced v3, now historical and superseded by v4. See [integration](ai/integration.md).
+versioned. Current: on a database at V12 or later, new REAL operations use
+`fact-dialogue-instruction-v5.txt` and provider schema `v2` (TASK-036: the model returns facts
+only; the server chooses each question and the move to the summary). Before V12 they keep
+`fact-dialogue-instruction-v4.txt` with schema `v1` (TASK-031), where the provider also proposed
+the question and `sufficient`. DEMO operations keep `v1`; historical rows keep their recorded
+`v1`/`v2`/`v3`/`v4`. History: TASK-023 introduced v2 (replacing v1, which is kept); TASK-026
+FIX-2 introduced v3 and TASK-031 v4, both now historical for V12. See [integration](ai/integration.md).
