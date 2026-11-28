@@ -22,12 +22,15 @@ Complete these stages in order:
    Assign one status: `confirmed` (подтверждено), `partial` (частично), or
    `unconfirmed` (не подтверждено). The resulting table is the basis for final
    acceptance and determines which verification gaps remain.
-4. **Run the missing live checks.** Use the table to select scenarios that still
-   need live evidence. Obtain separate owner approval for the scope, model,
-   budget, and stop conditions before any paid provider call.
-5. **Backup and recovery.** Document the backup, restore, and upgrade procedure.
+4. **Version the V12 model response schema.** After TASK-035 publication, propose
+   a separate task for a provider response without `question` and `sufficient`
+   on the V12 path. Preserve the pre-V12 compatibility path.
+5. **Run the final live checks.** Cover the new schema and requirements that
+   still need live evidence. Obtain separate owner approval for the scope,
+   model, budget, and stop conditions before any paid provider call.
+6. **Backup and recovery.** Document the backup, restore, and upgrade procedure.
    Verify recovery on an isolated database with fictional data.
-6. **Final demonstration.** Run the entrepreneur and manager workflow from a
+7. **Final demonstration.** Run the entrepreneur and manager workflow from a
    clean start. Update README, prepare screenshots and a short video, distinguish
    DEMO from REAL in the presentation, and check the result against the table.
 
