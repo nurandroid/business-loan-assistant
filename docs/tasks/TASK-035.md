@@ -27,13 +27,23 @@ audit with no runtime changes. Branch `task/035-requirements-evidence`, based on
 Deliverable: [requirements evidence table](../requirements-evidence.md).
 Verify coverage and links, run `git diff --check` and full local verification
 before publication, and obtain independent exact-SHA review. The default primary
-review report goes in `.reviews/TASK-035-review.md`. No external review package is
-planned. The architect will record the scope-review decision and acceptance.
+review report goes in `.reviews/TASK-035-review.md`. No external review package
+or separate scope review is planned. The changes are documentation only, and
+the primary review covers evidence quality, scope, and the owner-approved plan.
 
 ## Executor report
 
-Initial table prepared from the published baseline and saved task evidence.
-Local gate and independent review results are pending.
+The architect prepared the table from the published baseline and saved task
+evidence. The table has 43 entries (26 confirmed, 16 partial, 1 unconfirmed).
+Local link targets exist and `git diff --check` passed. The accepted clarification
+rule and revised schema-before-live-evaluation sequence are recorded in the
+requirements, decisions, table, and project status.
+
+`tools/verify-all.ps1` passed on clean `5f0d5a6105ea1cc8f1c5bb2fc41c8aa4347a620d`.
+Both `verify` and `ui-e2e` exited zero, with 2201 HTTP responses validated and
+41 browser tests passing with no failures, errors, or skips. Logs and summary:
+`%TEMP%/bla-verify-all/20261128-135352-8159c4cf`. This follow-up adds only the
+verification record. No live evaluation was performed. Independent review is pending.
 
 ## Review and architect decision
 
