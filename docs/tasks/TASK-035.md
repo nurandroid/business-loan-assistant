@@ -1,6 +1,7 @@
 # TASK-035 — Map requirements to acceptance evidence
 
-**Owner-approved scope.** The owner approved the requirements table as the next
+**Architect accepted.** Publication awaits owner approval of the exact HEAD.
+The owner approved the requirements table as the next
 completion stage and directed work to proceed after TASK-034 CI was green.
 Complexity M, low implementation risk, because this is a cross-product evidence
 audit with no runtime changes. Branch `task/035-requirements-evidence`, based on
@@ -63,4 +64,14 @@ commit changes only this file. No live evaluation was performed.
 
 ## Review and architect decision
 
-Pending independent review and acceptance.
+Independent repeat review passed for the corrected documents at
+`137b7c0cc47fbace124ba311b8b285ca98ac1a46` and for the executor's verification
+record at `e7dbd63a4aa37c937eb5096577d6697bfda363d9` on 2026-11-28.
+Report: `.reviews/TASK-035-review.md`. Both full local gates passed on the
+clean corrected tree. The follow-up review checked the recorded results
+against the stage logs. No live model call was made.
+
+Architect decision: accepted as the evidence baseline for final acceptance.
+The table distinguishes verified evidence from open requirements. After
+publication, propose the V12-only model response schema task. The final live
+checks follow that task and require separate owner approval.
