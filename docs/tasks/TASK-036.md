@@ -226,5 +226,26 @@ Provider checks used loopback stubs.
 The executor must rerun the required gates on the corrected implementation and
 return the exact SHA, results and log references, and the refreshed filtered
 `REVIEW.txt` path for both repeat reviews. Include the verification summary in
-the package and record its exact range and any review limits. Publication awaits
-repeat reviews, architect acceptance, and owner approval of the final HEAD.
+the package and record its exact range and any review limits.
+
+### Repeat reviews and architect acceptance (2026-11-28)
+
+- **Primary review: PASS** at `5e02efb4045aeb9de475f4d3156ba6dd335c7965`.
+  P2 and P3 are closed, with no new findings. The reviewer reproduced the
+  transport regression for both contracts with a loopback stub and ran
+  `git diff --check`. The reviewer inspected the executor's successful
+  `verify` and `ui-e2e` logs from clean `de3558e6fff0377aa5bf2d8c7b630f7f006a7c9c`.
+  Only the TASK executor report changed between those SHAs. Report:
+  [`.reviews/TASK-036-review.md`](../../.reviews/TASK-036-review.md).
+- **Gemini scope review: no excess complexity or new findings.** The
+  round-two package covered `47fa5153cc5ae2fa99722d36b130ffc1488ebf6c` through
+  `de3558e6fff0377aa5bf2d8c7b630f7f006a7c9c`. Gemini reviewed the complete diff
+  and confirmed that the test cleanup preserved distinct behavioral coverage.
+  The attachment truncated part of the full-source sections and the
+  verification summary. Gate evidence was checked locally by the primary
+  reviewer. The package path and hash are in the correction-round report above.
+- **Architect decision: accepted.** The V12 transport limits, DEMO stopping
+  rule and scope findings are resolved. The executor disclosed the edit-tool
+  deviation, and the affected test change was included in the reviewed diff.
+  Live model behavior with v5/v2 still requires the separate approved evaluation.
+  Publication awaits owner approval of the exact final HEAD.
