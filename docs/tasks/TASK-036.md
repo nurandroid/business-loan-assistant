@@ -165,4 +165,31 @@ Nothing pushed.
 
 ## Review and architect decision
 
-Pending independent reviews.
+**Changes requested.** Primary review of
+`095f11755c2ad2a46d7152281e9d634093cff84f`, report
+[`.reviews/TASK-036-review.md`](../../.reviews/TASK-036-review.md). The reviewer
+ran `git diff --check` and 60 focused tests successfully, and inspected the
+executor's full-gate logs at `f72ad2d0caff90946017e1f0474535ecabef8e9a`.
+Provider checks used loopback stubs.
+
+- Restore the 1 MiB serialized HTTP request and 2 MiB raw HTTP response bounds
+  for `fact_dialogue_v2`. Prove both on the V12 path with local transport tests.
+- Correct the DEMO guide: V12 may reach `SUMMARY_READY` after eligible topics
+  are exhausted even with `CONFLICT` and saved `sufficient=false`. Scope the
+  provider readiness rule to pre-V12. Keep REAL version history in the AI
+  integration guide and label v4/v1 observations in the evidence table as
+  historical for V12.
+- Gemini's scope review independently flagged the missing bounds and suggested
+  targeted cleanup of legacy version aliases, duplicated test fixtures and
+  assertions. Apply local simplifications that retain distinct behavioral
+  coverage. Keep the existing transport lifecycle and avoid a broader adapter
+  refactor. The Selenium edit was limited to the obsolete acceptance marker as
+  approved. The executor report was added after the HEAD used for the Gemini
+  package. Gemini reported an incomplete attachment and did not verify the
+  gate output.
+
+The executor must rerun the required gates on the corrected implementation and
+return the exact SHA, results and log references, and the refreshed filtered
+`REVIEW.txt` path for both repeat reviews. Include the verification summary in
+the package and record its exact range and any review limits. Publication awaits
+repeat reviews, architect acceptance, and owner approval of the final HEAD.
