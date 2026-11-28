@@ -137,16 +137,9 @@ class S12OfflineDialogueRegressionTest {
 
     static final String PRIVATE = "PRIVATE-MARKER-9c1d";
 
-    /** A valid V12-contract provider response with all four facts UNKNOWN. */
-    static String emptyWire() {
-        var root = JSON.createObjectNode().put("capacityExceeded", false);
-        root.putObject("result").set("facts", OpenAiBusinessFactsExtractorTest.empty());
-        return root.toString();
-    }
-
-    /** The same response with the pre-V12 {@code question} and {@code sufficient} fields, which the V12 contract rejects. */
-    static String legacyShapedWire(String question) throws Exception {
-        var root = (ObjectNode) JSON.readTree(emptyWire());
+    /** A valid V12 response with the pre-V12 {@code question} and {@code sufficient} fields added, which the V12 contract rejects. */
+    static String legacyShapedWire(String question) {
+        var root = OpenAiBusinessFactsExtractorTest.factsOnlyResponse();
         var result = (ObjectNode) root.path("result");
         result.put("sufficient", false);
         result.putObject("question").put("text", question);
@@ -191,7 +184,7 @@ class S12OfflineDialogueRegressionTest {
     @Test void fiveAnswerCompatibilityHistoryUsesFactsOnlyContractAndEndsInSummary() throws Exception {
         jdbc.update("UPDATE ai_budget SET limit_usd = 50 WHERE id = 1");
         JsonNode s12 = JSON.readTree(Files.readString(Path.of("evaluation/corpus-v1/S12.json")));
-        for (int i = 0; i < 4; i++) STUB.ok(emptyWire());
+        for (int i = 0; i < 4; i++) STUB.ok(OpenAiBusinessFactsExtractorTest.factsOnlyResponse().toString());
         var application = created(send("POST", "/api/applications", s12.path("application").toString()));
         UUID applicationId = UUID.fromString(application.path("id").asText());
         var location = send("POST", "/api/applications/" + applicationId + "/fact-attempts", "{\"dataVersion\":1}");
@@ -241,7 +234,7 @@ class S12OfflineDialogueRegressionTest {
 
         // A facts-only response on the same history ends in the summary: never a sixth question.
         events.list.clear();
-        STUB.ok(emptyWire());
+        STUB.ok(OpenAiBusinessFactsExtractorTest.factsOnlyResponse().toString());
         var summary = send("POST", attempt + "/advance", "{\"expectedDataVersion\":1}");
         assertThat(summary.statusCode()).as(summary.body()).isEqualTo(201);
         var done = JSON.readTree(summary.body());

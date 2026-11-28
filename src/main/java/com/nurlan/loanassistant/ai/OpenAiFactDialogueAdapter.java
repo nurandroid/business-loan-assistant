@@ -7,9 +7,6 @@ import java.util.Objects;
 /** Explicit construction only. Not registered with Spring or the public REAL operation. */
 public final class OpenAiFactDialogueAdapter implements FactDialogueAdapter {
     public static final String MODEL = OpenAiMonthlyRevenueExtractor.MODEL;
-    /** Versions of the pre-V12 contract (question and readiness proposed by the provider). */
-    public static final String INSTRUCTION_VERSION = FactDialogueContract.QUESTION_AND_READINESS.instructionVersion();
-    public static final String SCHEMA_VERSION = FactDialogueContract.QUESTION_AND_READINESS.schemaVersion();
     public static final int MAX_OUTPUT_TOKENS = 32768;
     private final OpenAiExtractionCall legacy;
     private final OpenAiExtractionCall factsOnly;

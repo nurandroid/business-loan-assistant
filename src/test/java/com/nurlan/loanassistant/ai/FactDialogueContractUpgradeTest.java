@@ -91,13 +91,6 @@ class FactDialogueContractUpgradeTest {
         return root.toString();
     }
 
-    /** The V12 provider response: the four facts only. */
-    static String factsOnlyWire() {
-        var root = JSON.createObjectNode().put("capacityExceeded", false);
-        root.putObject("result").set("facts", OpenAiBusinessFactsExtractorTest.empty());
-        return root.toString();
-    }
-
     static List<Map<String, Object>> projected(List<Map<String, Object>> rows, Map<String, Object> shape) {
         return rows.stream().map(row -> {
             var kept = new HashMap<String, Object>();
@@ -170,7 +163,7 @@ class FactDialogueContractUpgradeTest {
             assertThat(stub.requests.size()).isEqualTo(sentBeforeV12);
             assertThat(jdbc.queryForList("SELECT topic FROM fact_questions", String.class)).containsExactly("LEGACY_UNCLASSIFIED");
 
-            stub.ok(factsOnlyWire());
+            stub.ok(OpenAiBusinessFactsExtractorTest.factsOnlyResponse().toString());
             var next = send("POST", attempt + "/advance", "{\"expectedDataVersion\":1}", UUID.randomUUID().toString());
             var state = json(next, 201);
             assertThat(stub.requests.size()).isEqualTo(sentBeforeV12 + 1);

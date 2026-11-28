@@ -223,7 +223,8 @@ final class OpenAiExtractionCall {
     }
 
     private static Duration min(Duration a, Duration b) { return a.compareTo(b) < 0 ? a : b; }
-    private boolean boundedFormat() {return "fact_dialogue_v1".equals(formatName) || "credit_analysis_v1".equals(formatName);}
+    /** Formats whose serialized request (1 MiB) and raw HTTP response (2 MiB) are bounded before SDK decoding. */
+    private boolean boundedFormat() {return Set.of("fact_dialogue_v1","fact_dialogue_v2","credit_analysis_v1").contains(formatName);}
 
     private static String resource(String name) throws IOException {
         try (var stream = OpenAiExtractionCall.class.getResourceAsStream("/ai/" + name)) {

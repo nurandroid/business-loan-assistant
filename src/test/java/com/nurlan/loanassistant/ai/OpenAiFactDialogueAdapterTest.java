@@ -11,10 +11,12 @@ class OpenAiFactDialogueAdapterTest {
  final OpenAiBusinessFactsExtractorTest stub=new OpenAiBusinessFactsExtractorTest();
  @BeforeEach void start() throws Exception { stub.start(); }
  @AfterEach void stop() { stub.stop(); }
- FactDialogueInput input(int rounds) {
+ FactDialogueInput input(int rounds) { return input(rounds,FactDialogueContract.QUESTION_AND_READINESS); }
+ FactDialogueInput factsOnlyInput(int rounds) { return input(rounds,FactDialogueContract.FACTS_ONLY); }
+ FactDialogueInput input(int rounds,FactDialogueContract contract) {
   var history=new ArrayList<FactDialogueInput.Round>();
   for(int i=1;i<=rounds;i++) history.add(new FactDialogueInput.Round(i,"Revenue?","Revenue "+(900000-i*40000)+" RUB monthly."));
-  return new FactDialogueInput(OpenAiBusinessFactsExtractorTest.ATTEMPT,7,"Revenue 900000 RUB monthly.",rounds,history);
+  return new FactDialogueInput(OpenAiBusinessFactsExtractorTest.ATTEMPT,7,"Revenue 900000 RUB monthly.",rounds,history,contract);
  }
  OpenAiFactDialogueAdapter adapter() { return OpenAiFactDialogueAdapter.forLocalTests(stub.url,Duration.ofSeconds(2),Duration.ofSeconds(5),EventListener.NONE); }
  ObjectNode wire(boolean sufficient,boolean question) {
@@ -118,7 +120,7 @@ class OpenAiFactDialogueAdapterTest {
  /** TASK-031: v4 is a new file that keeps v3 and appends UNKNOWN/NONE repayment-source guidance; the request carries exactly its bytes. */
  @Test void instructionV4IsWiredAndRequestIsOtherwiseUnchanged() throws Exception {
   String v2=res("fact-dialogue-instruction-v2.txt"),v3=res("fact-dialogue-instruction-v3.txt"),v4=res("fact-dialogue-instruction-v4.txt");
-  assertThat(OpenAiFactDialogueAdapter.INSTRUCTION_VERSION).isEqualTo("v4");
+  assertThat(FactDialogueContract.QUESTION_AND_READINESS.instructionVersion()).isEqualTo("v4");
   // v3 keeps the whole v2 text and v4 the whole v3 text (line endings normalised); each only appends guidance
   assertThat(v3.replace("\r\n","\n")).startsWith(v2.replace("\r\n","\n")).isNotEqualTo(v2.replace("\r\n","\n"));
   assertThat(v4.replace("\r\n","\n")).startsWith(v3.replace("\r\n","\n")).isNotEqualTo(v3.replace("\r\n","\n"));
@@ -273,16 +275,38 @@ class OpenAiFactDialogueAdapterTest {
   }
   assertThatThrownBy(()->new FactDialogueInput(input(0).attemptId(),7,"\uD800",0,List.of())).isInstanceOf(IllegalArgumentException.class);
  }
- @Test void requestLimitRejectsBeforeHttpTransmission() {
-  var call=new OpenAiExtractionCall(OpenAiExtractionCall.TEST_KEY,stub.url,Duration.ofSeconds(2),Duration.ofSeconds(5),EventListener.NONE,"fact-dialogue-instruction-v1.txt","fact-dialogue-schema-v1.json","fact_dialogue_v1",32768);
-  assertThatThrownBy(()->call.execute("x".repeat(1048577),(text,metadata)->text))
-   .isInstanceOfSatisfying(ExtractionException.class,e->{
-    assertThat(e.kind()).isEqualTo(ExtractionException.Kind.INVALID_RESPONSE);
+ /** Both provider contracts keep the 1 MiB serialized request and 2 MiB raw HTTP response bounds (TASK-036 review). */
+ @Test void requestAndRawResponseLimitsApplyToBothProviderContracts() throws Exception {
+  for(var contract:FactDialogueContract.values()) {
+   var call=new OpenAiExtractionCall(OpenAiExtractionCall.TEST_KEY,stub.url,Duration.ofSeconds(2),Duration.ofSeconds(5),EventListener.NONE,
+    contract.instructionResource(),contract.instructionVersion(),contract.schemaVersion(),contract.schemaResource(),contract.formatName(),32768);
+   // an oversized serialized request never reaches the server
+   assertThatThrownBy(()->call.execute("x".repeat(1048577),(text,metadata)->text))
+    .isInstanceOfSatisfying(ExtractionException.class,e->{
+     assertThat(e.kind()).isEqualTo(ExtractionException.Kind.INVALID_RESPONSE);
+     assertThat(e.getMessage()).contains("capacity exceeded");
+     assertThat(e.metadata().sends()).isEqualTo(1);
+     assertThat(e.metadata().schemaVersion()).isEqualTo(contract.schemaVersion());
+     assertThat(e.getCause()).isNull();
+    });
+   assertThat(stub.requests).as(contract.name()).isEmpty();
+   // an oversized raw HTTP response is rejected before SDK decoding, without a retry
+   boolean facts=contract==FactDialogueContract.FACTS_ONLY;
+   String body=OpenAiMonthlyRevenueExtractorTest.response((facts?factsOnlyWire():wire(false,true)).toString());
+   stub.plans.add(new OpenAiBusinessFactsExtractorTest.Plan(200," ".repeat(2097153)+body,false));
+   var in=facts?factsOnlyInput(0):input(0);
+   assertThatThrownBy(()->adapter().process(in)).isInstanceOfSatisfying(ExtractionException.class,e->{
     assertThat(e.getMessage()).contains("capacity exceeded");
-    assertThat(e.metadata().sends()).isEqualTo(1);
+    assertThat(e.metadata().instructionVersion()).isEqualTo(contract.instructionVersion());
     assertThat(e.getCause()).isNull();
    });
-  assertThat(stub.requests).isEmpty();
+   assertThat(stub.requests).as(contract.name()).hasSize(1);
+   stub.requests.clear();
+   // a normal-sized response is still decoded and validated
+   stub.plans.add(new OpenAiBusinessFactsExtractorTest.Plan(200,body,false));
+   assertThat(adapter().process(in).result().facts()).isNotNull();
+   stub.requests.clear();
+  }
  }
 
  @Test void completeFactsAndMaximumEscapedHistory() throws Exception {
@@ -463,14 +487,7 @@ class OpenAiFactDialogueAdapterTest {
  }
 
  // ---- TASK-036: the V12 provider contract (facts only). Every example is HAND-WRITTEN TEST INPUT served by a loopback stub.
- FactDialogueInput factsOnlyInput(int rounds) {
-  var in=input(rounds);
-  return new FactDialogueInput(in.attemptId(),in.dataVersion(),in.businessDescription(),in.expectedRound(),in.history(),FactDialogueContract.FACTS_ONLY);
- }
- /** A valid V12-contract response: all four facts UNKNOWN, no question and no readiness flag. */
- ObjectNode factsOnlyWire() {
-  var w=wire(false,false); ((ObjectNode)w.path("result")).remove(List.of("question","sufficient")); return w;
- }
+ ObjectNode factsOnlyWire() { return OpenAiBusinessFactsExtractorTest.factsOnlyResponse(); }
  ExtractionException factsOnlyRejected(ObjectNode w,int rounds) throws Exception {
   stub.ok(w.toString()); int before=stub.requests.size();
   ExtractionException thrown=null;

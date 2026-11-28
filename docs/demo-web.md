@@ -133,17 +133,23 @@ What the DEMO does and does not do:
   an interpretation of new text; REAL never falls back to DEMO.
 - Two applications of the workshop run independently of each other and of the bakery.
 
-### Meaning of `sufficient` (changed in TASK-023)
+### Ending the clarification and the saved `sufficient` flag
 
-`sufficient` now means "ready to end the clarification and hand the collected facts to
-the person for review". It does not mean that the financial data suffice for a
-positive analysis. A dialogue may therefore end early with `UNKNOWN`; an unresolved
-`CONFLICT` may still not end it early. The analysis rules are unchanged: an `UNKNOWN`
-required fact never allows `RECOMMEND_FOR_REVIEW`. The REAL dialogue instruction is
-versioned. Current: on a database at V12 or later, new REAL operations use
-`fact-dialogue-instruction-v5.txt` and provider schema `v2` (TASK-036: the model returns facts
-only; the server chooses each question and the move to the summary). Before V12 they keep
-`fact-dialogue-instruction-v4.txt` with schema `v1` (TASK-031), where the provider also proposed
-the question and `sufficient`. DEMO operations keep `v1`; historical rows keep their recorded
-`v1`/`v2`/`v3`/`v4`. History: TASK-023 introduced v2 (replacing v1, which is kept); TASK-026
-FIX-2 introduced v3 and TASK-031 v4, both now historical for V12. See [integration](ai/integration.md).
+On a database at V12 or later the server decides when the clarification ends: after every
+eligible topic (a fact still `UNKNOWN` or `CONFLICT`) has been asked once, or at the five-answer
+limit, the attempt becomes `SUMMARY_READY` and its facts go to the person for review. This does
+not mean that the financial data suffice for a positive analysis. The summary may keep `UNKNOWN`
+facts and, once the eligible topics are exhausted, even an unresolved `CONFLICT`; in that case the
+saved operation result carries `sufficient=false` while the attempt is `SUMMARY_READY`. The attempt
+state, not the saved flag, shows readiness for the summary. The analysis rules are unchanged: an
+`UNKNOWN` required fact never allows `RECOMMEND_FOR_REVIEW`.
+
+The provider readiness rule applies to pre-V12 databases only. There the provider response also
+carries `sufficient` ("ready to end the clarification and hand the collected facts to the person
+for review", changed in TASK-023): it may be true with `UNKNOWN` facts but never with an
+unresolved `CONFLICT`. On V12 the provider returns facts only and has no such flag.
+
+REAL instruction versions: on V12 or later new REAL operations use
+`fact-dialogue-instruction-v5.txt` with provider schema `v2` (TASK-036); before V12 they keep
+`v4`/`v1`. DEMO operations keep `v1`. Historical rows keep their recorded versions. The version
+history is kept in [integration](ai/integration.md).
