@@ -163,6 +163,41 @@ design). The pre-V12 path is exercised by the upgrade test and the adapter tests
 compliance of the model with v5/v2 is not verified (separate owner-approved stage). `S12-DIALOGUE-RULE` stays open.
 Nothing pushed.
 
+### Executor report, correction round (2026-11-28)
+
+Corrected implementation commit `de3558e6fff0377aa5bf2d8c7b630f7f006a7c9c` (from `cb9a45f`); the report
+commit that follows changes only this file.
+
+- **P2 transport bounds.** `OpenAiExtractionCall.boundedFormat()` now names `fact_dialogue_v1`, `fact_dialogue_v2` and
+  `credit_analysis_v1` explicitly, so the 1 MiB serialized request and 2 MiB raw HTTP response checks run for both
+  dialogue contracts. `requestAndRawResponseLimitsApplyToBothProviderContracts` (replaces the v1-only request-limit test):
+  for each contract an oversized serialized request never reaches the loopback server (`capacity exceeded`, sends 1,
+  contract schema version in the metadata), an oversized raw response (2 MiB + 1 byte of padding before a valid body) is
+  rejected in the network interceptor before SDK decoding with exactly one request and no retry, and a normal response is
+  still decoded. Pre-V12 behavior, retry and accounting paths are untouched. I did not revert the production line to watch
+  the new test fail; the V2 case follows from the old two-name check.
+- **P3 guides.** `docs/demo-web.md`: the section is now "Ending the clarification and the saved `sufficient` flag": on V12 the
+  server ends the clarification when eligible topics are exhausted or at five answers; the summary may keep UNKNOWN and an
+  unresolved CONFLICT with saved `sufficient=false` while the attempt is `SUMMARY_READY`; the provider readiness rule is
+  scoped to pre-V12; REAL version history stays in `docs/ai/integration.md`. `docs/requirements-evidence.md`: every v4/v1
+  live observation names its real version (v4/v1 before V12, v1–v3 for the pilot) and states that v5/v2 is stub-only.
+- **Scope cleanup (Gemini).** Removed the unused `OpenAiFactDialogueAdapter.INSTRUCTION_VERSION`/`SCHEMA_VERSION`; one shared
+  `OpenAiBusinessFactsExtractorTest.factsOnlyResponse()` fixture (S12, upgrade and adapter tests) and one `input(rounds, contract)`
+  helper replace the copies; the transport lifecycle and the adapter structure are unchanged.
+- **Process note.** One edit during this round (replacing three `emptyWire()` calls in `S12OfflineDialogueRegressionTest`) was
+  made with `sed -i` instead of the Edit tool, against the repository rule. The content is a plain rename and is in the commit.
+- **Results** (repository root, each command alone): focused 7 classes, 67 tests, 0 failures/errors/skipped;
+  `git diff --check` clean; `.\tools\verify-all.ps1` on the clean tree at `de3558e`: exit 0, PASSED; `verify` exit 0 (secret-filter
+  99, packaging 31, Maven 326 tests, OpenAPI 165 schemas / 2201 responses VALID); `ui-e2e` exit 0 (41 tests); 0 failures/errors/skipped.
+  Logs and `summary.json`: `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261128-182343-0efe7883`, copied to
+  `target\verify-all-de3558e` (Git-ignored).
+- **Refreshed package.** `C:\Users\Gulfira\AppData\Local\Temp\bla-review\TASK-036\round2\REVIEW.txt`, secret-filtered
+  (`-Format Text`), base `47fa5153cc5ae2fa99722d36b130ffc1488ebf6c`, head `de3558e6fff0377aa5bf2d8c7b630f7f006a7c9c`
+  (includes the carried TASK-035 closeout), "complete for changed files: True", SHA-256
+  `1e072a4ec911feb547bd9c9d455f63bd6a5fa6dec790cb240953845b2c8b3ac1`. It contains the verification summary
+  (`...\round2\verification.md`). It is built at the implementation HEAD, so it does not contain this report commit.
+  No paid or live provider request was made; nothing pushed.
+
 ## Review and architect decision
 
 **Changes requested.** Primary review of
