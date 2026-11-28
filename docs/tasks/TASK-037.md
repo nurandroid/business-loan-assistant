@@ -135,7 +135,10 @@ container's log (`docker compose -p bla-task037 logs app`).
 the live OpenAI row, the extraction/conflict row, the RECOMMEND_FOR_REVIEW row and follow-up item 3 name the TASK-037 observations and keep S03 resolution,
 S07, S08-S12 gaps visible. The historical S12-DIALOGUE-RULE cause stays open (S12 was not run).
 
-**Local checks.** Pending in this report: `git diff --check` and `.\tools\verify-all.ps1` without paid traffic (see the checks record below once run).
+**Local checks** (repository root, no paid provider traffic, each command alone): `git diff --check` clean. `.\tools\verify-all.ps1` on the clean
+tree at `315a8cc95f957e1b45aba991babe67595876f40f`: exit 0, PASSED; `verify` exit 0 (secret-filter 99, packaging 31, Maven 326 tests, OpenAPI 165 schemas /
+2201 responses VALID, 0 failures/errors/skipped); `ui-e2e` exit 0 (41 tests, 0 failures/errors/skipped). Logs and `summary.json`:
+`C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261128-204020-89373447`. The commit that records this paragraph changes only this file.
 
 ## Review and architect decision
 
