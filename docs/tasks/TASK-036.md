@@ -1,9 +1,15 @@
 # TASK-036 — Version the V12 fact-dialogue provider response
 
-**Owner-approved and ready for implementation.** Approved on 2026-11-28.
+**Closed.** The owner approved publication of
+`36495594cfcdf749d435918d0ea88878e885654b` on 2026-11-28.
+[PR #16](https://github.com/nurandroid/business-loan-assistant/pull/16) merged at
+`2476fdebd79088d8ace396c7b1062cfbec603881`. Both `verify` and `ui-e2e` passed
+in [PR CI](https://github.com/nurandroid/business-loan-assistant/actions/runs/46156927380)
+and [merge-SHA CI on main](https://github.com/nurandroid/business-loan-assistant/actions/runs/46157454577),
+confirmed through GitHub CLI. Live v5/v2 evaluation is a separate task.
 Complexity M, medium risk. Branch `task/036-v12-model-response-schema`.
-Last recorded verified `origin/main` is `47fa5153cc5ae2fa99722d36b130ffc1488ebf6c`.
-The branch includes this merge commit and `82568764c91af1a08084fb63ae645688cfc783e1`,
+The implementation was based on `47fa5153cc5ae2fa99722d36b130ffc1488ebf6c`.
+The branch includes that merge commit and `82568764c91af1a08084fb63ae645688cfc783e1`,
 which carries the TASK-035 closeout into the same PR. The owner also approved
 removing the outdated Selenium acceptance note in [technical debt](../technical-debt.md).
 
@@ -248,4 +254,4 @@ the package and record its exact range and any review limits.
   rule and scope findings are resolved. The executor disclosed the edit-tool
   deviation, and the affected test change was included in the reviewed diff.
   Live model behavior with v5/v2 still requires the separate approved evaluation.
-  Publication awaits owner approval of the exact final HEAD.
+  The owner subsequently approved the exact publication HEAD recorded above.

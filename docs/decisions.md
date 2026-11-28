@@ -73,6 +73,14 @@ This document records the agreed decisions and why they were chosen. Product beh
 
 ## Development and acceptance workflow
 
+- **2026-11-28 — Record owner decisions as they are made.** The owner approved
+  an AGENTS.md rule requiring the architect to record every agreed choice,
+  declined option, and plan or process change immediately, with its date,
+  description, and reason. This preserves the rationale across handoffs.
+- **2026-11-28 — Carry TASK-036 closeout and the decision-recording rule in the
+  next task branch.** The owner approved both documentation changes for the
+  TASK-037 branch, with no separate review of the AGENTS.md rule. This keeps
+  the publication record and avoids a standalone PR for the closeout.
 - **The architect defines requirements, contracts, and task order.** This keeps each implementation task bounded and aligned with the agreed system design.
 - **An executor implements one bounded task on its own branch and performs the required checks.** The executor reports the resulting commit and evidence; work is not implicitly merged or published.
 - **The primary reviewer is Codex in a separate session, GPT-6.2 Sol, High, for every task.** The reviewer checks the exact commit and diff, reproduces checks where possible, and writes only the Git-ignored `.reviews/TASK-NNN-review.md`. The architect reads the report in the shared checkout.

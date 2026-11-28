@@ -1,14 +1,17 @@
 # Project Status
 
-## Active task — TASK-036
+## Latest completed task — TASK-036
 
-- [TASK-036](tasks/TASK-036.md) is owner-approved and ready for implementation
-  on `task/036-v12-model-response-schema`. Complexity M, medium risk.
-- The branch carries the local TASK-035 closeout record. The executor handles
-  publication after independent reviews, architect acceptance, and owner
-  approval of the exact final HEAD.
+- [TASK-036](tasks/TASK-036.md) closed through
+  [PR #16](https://github.com/nurandroid/business-loan-assistant/pull/16).
+  Both `verify` and `ui-e2e` passed on the PR and on merge SHA
+  `2476fdebd79088d8ace396c7b1062cfbec603881` in
+  [main CI](https://github.com/nurandroid/business-loan-assistant/actions/runs/46157454577).
+- TASK-037 is the proposed final live evaluation. No next task is active.
+  Its scope, model, budget and stop conditions await owner approval. The
+  local `task/037-final-live-evaluation` branch carries this closeout.
 
-## Latest completed task — TASK-035
+## Previous completed task — TASK-035
 
 - [TASK-035](tasks/TASK-035.md) closed through
   [PR #15](https://github.com/nurandroid/business-loan-assistant/pull/15).
@@ -32,8 +35,9 @@ Complete these stages in order:
    Assign one status: `confirmed` (подтверждено), `partial` (частично), or
    `unconfirmed` (не подтверждено). The resulting table is the basis for final
    acceptance and determines which verification gaps remain.
-4. **TASK-036 — active.** Version the provider response on the V12 fact-dialogue
-   path without `question` and `sufficient`. Preserve pre-V12 compatibility.
+4. **TASK-036 — complete.** V12 fact dialogue uses instruction v5 and schema v2
+   without provider fields `question` and `sufficient`. Pre-V12 compatibility
+   is preserved.
 5. **Run the final live checks.** Cover the new schema and requirements that
    still need live evidence. Obtain separate owner approval for the scope,
    model, budget, and stop conditions before any paid provider call.

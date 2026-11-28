@@ -22,6 +22,10 @@ The owner names your role at the start of each session. If no role is named, ask
   identifying it as active in [project status](docs/project-status.md). The
   architect records decisions and acceptance. Application code is the executor's
   responsibility.
+- The architect immediately records every decision agreed with the owner in
+  [decisions](docs/decisions.md), including option choices, decisions to decline
+  an option, and changes to the plan or process. Record the date, a brief
+  description, and the reason without waiting for a separate request.
 - **Executor** implements the approved active task and fills its Executor report.
   If the task is not marked owner-approved and ready, stop and ask. For M/L tasks,
   the architect specifies in the TASK whether a review package is needed and its
