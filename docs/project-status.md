@@ -1,11 +1,10 @@
 # Project Status
 
-## Active task — TASK-034
+## Active task — TASK-035
 
-- The owner approved [TASK-034](tasks/TASK-034.md) to stabilize the selected
-  attempt ID read in browser E2E. Ready for implementation on
-  `task/034-stabilize-attempt-selection`, based on verified `origin/main` at
-  `33f982e56cbafb2a77103d98f38fdb8a086c4892`. Complexity S, low risk.
+- [TASK-035](tasks/TASK-035.md) maps every product requirement to the evidence
+  available at verified `origin/main` `1e8a5713fd9ba88216fe73a82fe89aeed8ea9517`.
+  The initial [requirements evidence table](requirements-evidence.md) is drafted.
 
 ## Owner-approved plan to complete the application
 
@@ -14,9 +13,10 @@ Complete these stages in order:
 1. **TASK-033 — complete.** Published through
    [PR #13](https://github.com/nurandroid/business-loan-assistant/pull/13).
    Both required jobs passed [on the merge SHA](https://github.com/nurandroid/business-loan-assistant/actions/runs/46027613777).
-2. **TASK-034 — stabilize browser E2E.** Address the intermittent stale-element
-   failure in the command replay test recorded in [technical debt](technical-debt.md).
-3. **Map requirements to evidence.** Review every requirement in
+2. **TASK-034 — complete.** Published through
+   [PR #14](https://github.com/nurandroid/business-loan-assistant/pull/14).
+   Both required jobs passed [on merge SHA 1e8a5713](https://github.com/nurandroid/business-loan-assistant/actions/runs/46128215044).
+3. **TASK-035 — map requirements to evidence.** Review every requirement in
    [requirements.md](requirements.md). For each requirement, record the
    supporting task, test, live run, or review, with references and any limits.
    Assign one status: `confirmed` (подтверждено), `partial` (частично), or
