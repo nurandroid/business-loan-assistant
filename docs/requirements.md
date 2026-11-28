@@ -30,18 +30,18 @@ The application form contains business name, industry, business age in months, r
 
 1. Save the form and free-text description.
 2. The LLM extracts facts with supporting text excerpts and identifies missing or conflicting information.
-3. Conduct a clarification dialogue until information is sufficient or five rounds have been used. One round is one assistant question and one entrepreneur answer. Technical retries do not count as rounds. After the fifth answer, a sixth question is forbidden.
+3. Java asks about unresolved topics in this order: monthly revenue, operating expenses, payments on existing obligations, and repayment source. It uses a fixed question template and asks each topic at most once per attempt. The model interprets the answers. Java presents the summary when no eligible unasked topic remains or the five-round hard limit is reached. A round is one question and one answer. Technical retries do not count, and a sixth question is forbidden.
 4. Present an editable summary and require explicit entrepreneur confirmation.
 5. Analyze the confirmed version and provide an understandable result.
 6. Let the manager review and process every completed application, regardless of AI verdict.
 
-After five rounds, analyze even if information remains incomplete. Reaching the limit alone is never a negative verdict. Edits and new analyses preserve history. Each report references the immutable confirmed version it analyzed. After an application changes, a new analysis attempt receives its own five rounds; a manager action on the previous version is not automatically carried forward.
+When clarification ends, the confirmed facts can be analyzed even if information remains incomplete. Reaching the round limit alone is never a negative verdict. Edits and new analyses preserve history. Each report references the immutable confirmed version it analyzed. After an application changes, a new attempt has its own topic history and the same hard limit. A manager action on the previous version is not automatically carried forward.
 
 ## AI and application responsibilities
 
-The LLM understands the narrative, extracts facts and evidence, selects clarification questions, assesses sufficiency, and independently produces the substantive preliminary verdict and explanation. It must not invent facts or silently replace values entered by a person. User text cannot change the analysis instructions.
+The LLM extracts facts and evidence from the application and interprets clarification answers. During analysis it independently produces the substantive preliminary verdict and explanation. It must not invent facts or silently replace values entered by a person. User text cannot change the analysis instructions.
 
-Java validates input, persists history, controls state transitions and limits, calls the model, validates its responses, and performs necessary exact calculations. Java must not implement automatic numeric formulas that directly produce a rejection verdict. A technical failure is not an AI negative verdict.
+Java selects the clarification topic, uses the corresponding fixed question template, and determines when to present the summary. Java validates input, persists history, controls state transitions and limits, calls the model, validates its responses, and performs necessary exact calculations. Java must not implement automatic numeric formulas that directly produce a rejection verdict. A technical failure is not an AI negative verdict.
 
 ## Verdicts and interpretation
 

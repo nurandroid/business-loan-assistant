@@ -16,6 +16,11 @@ audit with no runtime changes. Branch `task/035-requirements-evidence`, based on
 - Identify the checks or owner decisions still needed for final acceptance.
   Selecting and running paid scenarios, backup rehearsal, and producing the final
   demonstration belong to later stages. No paid calls or runtime changes here.
+- Record the owner's approved clarification rule in `docs/requirements.md` and
+  `docs/decisions.md`: Java selects the topic, the fixed question template, and
+  when to present the summary. The model extracts facts and interprets answers.
+  Keep the four approved topics in order and align the evidence table. Changes
+  to the provider response contract and validation are outside this task.
 
 ## Evidence and review
 
