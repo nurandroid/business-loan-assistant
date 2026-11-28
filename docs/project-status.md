@@ -1,5 +1,15 @@
 # Project Status
 
+## Active task — TASK-037
+
+- [TASK-037](tasks/TASK-037.md) is owner-approved and ready to run on
+  `task/037-final-live-evaluation`. The owner approved nine fictional scenarios,
+  `gpt-5.4-mini-2026-03-17`, a USD 1.25 application cap, and a hard limit of
+  28 operations. A technical failure stops the run. A semantic mismatch ends
+  its scenario and the executor continues with the next planned scenario.
+- The branch carries the TASK-036 closeout and the owner-approved rule for
+  recording architect decisions.
+
 ## Latest completed task — TASK-036
 
 - [TASK-036](tasks/TASK-036.md) closed through
@@ -7,9 +17,6 @@
   Both `verify` and `ui-e2e` passed on the PR and on merge SHA
   `2476fdebd79088d8ace396c7b1062cfbec603881` in
   [main CI](https://github.com/nurandroid/business-loan-assistant/actions/runs/46157454577).
-- TASK-037 is the proposed final live evaluation. No next task is active.
-  Its scope, model, budget and stop conditions await owner approval. The
-  local `task/037-final-live-evaluation` branch carries this closeout.
 
 ## Previous completed task — TASK-035
 
@@ -38,9 +45,8 @@ Complete these stages in order:
 4. **TASK-036 — complete.** V12 fact dialogue uses instruction v5 and schema v2
    without provider fields `question` and `sufficient`. Pre-V12 compatibility
    is preserved.
-5. **Run the final live checks.** Cover the new schema and requirements that
-   still need live evidence. Obtain separate owner approval for the scope,
-   model, budget, and stop conditions before any paid provider call.
+5. **TASK-037 — active.** Run the approved live checks for the new V12 schema
+   and the remaining live-evidence gaps in the requirements table.
 6. **Backup and recovery.** Document the backup, restore, and upgrade procedure.
    Verify recovery on an isolated database with fictional data.
 7. **Final demonstration.** Run the entrepreneur and manager workflow from a

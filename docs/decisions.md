@@ -81,6 +81,14 @@ This document records the agreed decisions and why they were chosen. Product beh
   next task branch.** The owner approved both documentation changes for the
   TASK-037 branch, with no separate review of the AGENTS.md rule. This keeps
   the publication record and avoids a standalone PR for the closeout.
+- **2026-11-28 — Run the final live evaluation with separate technical and
+  semantic stop rules.** The owner approved the nine scenarios in
+  [TASK-037](tasks/TASK-037.md), OpenAI `gpt-5.4-mini-2026-03-17`, a USD 1.25
+  application cap and a 28-operation ceiling. A technical failure stops the
+  whole run to protect the budget and accounting. An incorrect fact, verdict or
+  unexpected question ends that scenario. Record the discrepancy and continue
+  with the next planned scenario to collect independent evidence. Report
+  expected outcome, observed outcome and cost for all nine in Russian.
 - **The architect defines requirements, contracts, and task order.** This keeps each implementation task bounded and aligned with the agreed system design.
 - **An executor implements one bounded task on its own branch and performs the required checks.** The executor reports the resulting commit and evidence; work is not implicitly merged or published.
 - **The primary reviewer is Codex in a separate session, GPT-6.2 Sol, High, for every task.** The reviewer checks the exact commit and diff, reproduces checks where possible, and writes only the Git-ignored `.reviews/TASK-NNN-review.md`. The architect reads the report in the shared checkout.
