@@ -85,15 +85,17 @@ v5→v6 expectations in four existing tests; `docs/ai/integration.md`,
 - `.\tools\verify-all.ps1`, run 1: `verify` PASSED (336 tests, 0 failures/errors/skips);
   `ui-e2e` FAILED: 42 run, 0 failures, 4 errors, all `UnreachableBrowser`
   (the Selenium container died mid-run; no assertion failed).
-- Run 2: `verify` FAILED to start, `ui-e2e` NOT_RUN, because Docker Engine was
-  unavailable (Docker Desktop stopped). **ui-e2e has therefore not passed on this
-  tree.** The required `verify-all` is NOT complete and must be rerun after
-  Docker Desktop is restored. No UI file was changed.
+- Run 2: not executed (Docker Desktop stopped; `verify` failed to start, `ui-e2e` NOT_RUN).
+- Run 3, after Docker was restored, on implementation commit
+  `6d4fcaa05350710ea6a5084cf1b67353c0e41aaa`: `verify-all` PASSED.
+  `verify` 336 tests, 0 failures/errors/skips; `ui-e2e` 41 tests, 0 failures/errors/skips.
+  Logs: `%TEMP%\bla-verify-all\20261128-214236-c74e8882`. No UI file was changed.
 
-**Final HEAD.** See the handoff line; this record is committed with the implementation.
+**Final HEAD.** The implementation tree is `6d4fcaa`; the final HEAD is the commit
+that records this report (see the handoff line).
 
-**Deviations/gaps.** Full `verify-all` green pending as above. Live v6 behavior
-is not verified (TASK-037 continuation). No REVIEW.txt (not requested for this task).
+**Deviations/gaps.** Live v6 behavior is not verified (TASK-037 continuation).
+No REVIEW.txt (not requested for this task).
 
 ## Review and architect decision
 
