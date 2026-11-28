@@ -1,6 +1,9 @@
 # TASK-035 — Map requirements to acceptance evidence
 
-**Architect accepted.** Publication awaits owner approval of the exact HEAD.
+**Closed.** The owner approved HEAD `085b921c38b0d32e9aba2b9699e6ba9fbccc1d2a`.
+[PR #15](https://github.com/nurandroid/business-loan-assistant/pull/15) merged to
+`main` at `47fa5153cc5ae2fa99722d36b130ffc1488ebf6c`. Both `verify` and `ui-e2e`
+passed on the [merge SHA in main](https://github.com/nurandroid/business-loan-assistant/actions/runs/46144521912).
 The owner approved the requirements table as the next
 completion stage and directed work to proceed after TASK-034 CI was green.
 Complexity M, low implementation risk, because this is a cross-product evidence

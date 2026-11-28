@@ -1,10 +1,12 @@
 # Project Status
 
-## Active task — TASK-035
+## Latest completed task — TASK-035
 
-- [TASK-035](tasks/TASK-035.md) maps every product requirement to the evidence
-  available at verified `origin/main` `1e8a5713fd9ba88216fe73a82fe89aeed8ea9517`.
-  The initial [requirements evidence table](requirements-evidence.md) is drafted.
+- [TASK-035](tasks/TASK-035.md) closed through
+  [PR #15](https://github.com/nurandroid/business-loan-assistant/pull/15).
+  Both jobs passed on merge SHA `47fa5153cc5ae2fa99722d36b130ffc1488ebf6c`.
+  The [requirements evidence table](requirements-evidence.md) is the accepted
+  evidence baseline. No next task is active.
 
 ## Owner-approved plan to complete the application
 
@@ -16,7 +18,7 @@ Complete these stages in order:
 2. **TASK-034 — complete.** Published through
    [PR #14](https://github.com/nurandroid/business-loan-assistant/pull/14).
    Both required jobs passed [on merge SHA 1e8a5713](https://github.com/nurandroid/business-loan-assistant/actions/runs/46128215044).
-3. **TASK-035 — map requirements to evidence.** Review every requirement in
+3. **TASK-035 — complete.** The table covers every requirement in
    [requirements.md](requirements.md). For each requirement, record the
    supporting task, test, live run, or review, with references and any limits.
    Assign one status: `confirmed` (подтверждено), `partial` (частично), or
