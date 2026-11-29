@@ -290,4 +290,15 @@ under `target\`, which `clean` deletes; it ran no tests and is not evidence.
 
 ## Review and architect decision
 
-Pending independent review.
+**Accepted by the architect on 2026-11-29 as a completed evaluation with
+open cases.** The primary reviewer reviewed
+`51361761ae10bc1e2240c54b0b93be8a3bcfcb5c` and closed all four findings.
+Independent report: `.reviews/TASK-037-review.md`. The saved observations and
+accounting support the recorded outcomes. S11Y stopped at citation validation
+before a verdict, and S12 was not run. Both remain open. The final review
+reproduced `git diff --check`. The most recent full run was on the earlier
+documentation tree (347 backend and 41 browser tests).
+
+The owner-directed role edit in `AGENTS.md` is exempt from independent review.
+Record that exemption in the PR. Publication awaits owner approval of the
+exact HEAD containing this acceptance record.
