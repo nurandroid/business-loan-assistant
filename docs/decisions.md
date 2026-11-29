@@ -285,6 +285,29 @@ implementation awaits independent review.
 ## TASK-038 — Instruction v6 and evaluation-only capture of rejected dialogue output
 
 - **Decision.** V12 REAL operations use `fact-dialogue-instruction-v6.txt` with schema `v2` and record `v6`/`v2`. A conflict is resolved only when an accepted answer explicitly names the correct value for the same fact and period and disavows the other claim; the verbatim answer becomes the only (USER_ANSWER) evidence. An answer that is ambiguous, adds an unrelated value, concerns another period, or says the person cannot choose keeps `CONFLICT` with the original verbatim citations. Citations must be exact contiguous substrings; the validator's strict membership check is unchanged. Pre-V12 v4/v1, Java topic selection and the public contract are unchanged.
-- **Capture.** Off by default. `loan.ai.evaluation-output.enabled=true` plus `loan.ai.evaluation-output.directory=<absolute existing directory outside Git>` (REAL mode only; startup fails otherwise). **Operating condition:** use it only in the isolated fictional-data REAL evaluation, with an access-restricted host directory or a dedicated evaluation mount outside Git. The application checks location and writability only; it does not establish restricted access, so the operator must. Two formats: well-formed text is saved as UTF-8 `*.txt`; text containing an unpaired UTF-16 code unit cannot be stored as UTF-8 without substitution and is saved as raw UTF-16LE code units (no BOM) in `*.utf16le.bin`. Never an altered copy. The same cap of 2,097,152 bytes applies to the bytes written per file in either format (larger text is not written). Each file is written and closed as a temporary `.capture-*.tmp` in the validated directory, then renamed atomically; if writing or renaming fails no final artifact remains and the temporary file is removed on a best-effort basis. saves the exact text handed to the dialogue validator when it ends in `INVALID_RESPONSE` as `<attemptId>-round<N>-<REASON>-<uuid>.txt`, at most 2,097,152 UTF-8 bytes (the raw response limit). Every `INVALID_RESPONSE` that reaches the validator is captured, including `CAPACITY` and `TEXT_BOUNDS`, with its original reason kept. The destination is resolved to its real path (links and junctions followed) before the Git-ancestry check and again before each write; a destination that resolves into a Git checkout is refused at startup. Successful responses, provider errors and anything rejected before output text reaches the validator are never captured. A write failure changes nothing (same exception, sends, accounting); it logs only attempt, round and reason code.
+- **Capture.** Off by default. Enable it only for an isolated REAL evaluation
+  with fictional data using `loan.ai.evaluation-output.enabled=true` and
+  `loan.ai.evaluation-output.directory=<absolute existing directory outside Git>`.
+  Enabling capture outside REAL mode causes startup to fail.
+  Use an access-restricted host directory or a dedicated evaluation mount
+  outside Git. The operator must restrict access. The application checks the
+  resolved location and writability and refuses a destination inside a Git
+  checkout, including paths through links or junctions. It checks the resolved
+  location again before each write.
+
+  Capture applies to dialogue output text rejected by the validator as
+  `INVALID_RESPONSE`, including `CAPACITY` and `TEXT_BOUNDS`, when the encoded
+  artifact fits the per-file cap. The common filename stem is
+  `<attemptId>-round<N>-<REASON>-<uuid>`. Well-formed text uses UTF-8 with
+  suffix `.txt`. Text with an unpaired surrogate uses raw UTF-16LE code
+  units without a BOM and suffix `.utf16le.bin`. The same limit of 2 MiB
+  (2,097,152 written bytes) applies to either format.
+
+  The application writes and closes a temporary `.capture-*.tmp` in the
+  validated directory, then atomically renames it to the final name. On
+  write or rename failure it attempts to remove the temporary file and
+  logs only the attempt, round and reason. The original rejection, send
+  count and accounting are preserved. Successful responses, provider errors
+  and output rejected before text reaches the validator are outside capture.
 - **Verified offline.** Loopback stub with frozen fictional S03/S07 inputs (`DialogueConflictAndCaptureTest`, adapter and S12 regression tests); no paid call. These checks cover application behaviour with supplied responses, not live model behaviour.
 - **Not verified.** Whether the live model follows v6 is checked only in the separately approved TASK-037 continuation.
