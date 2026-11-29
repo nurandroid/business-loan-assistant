@@ -73,6 +73,14 @@ This document records the agreed decisions and why they were chosen. Product beh
 
 ## Development and acceptance workflow
 
+- **2026-11-28 — Correct V12 dialogue before continuing TASK-037.** The owner
+  approved instruction v6 with schema v2 and offline checks to distinguish
+  explicit corrections from unresolved claims. The follow-up adds bounded,
+  evaluation-only retention of rejected dialogue output because the discarded
+  payload prevented diagnosis of two live incidents. It is disabled by default.
+  After publication, repeat S03 and S07, then run S08–S12. The ceiling is
+  33 operations including the initial nine, with the same USD 1.25 total cap,
+  model, and stop rules.
 - **The architect defines requirements, contracts, and task order.** This keeps each implementation task bounded and aligned with the agreed system design.
 - **An executor implements one bounded task on its own branch and performs the required checks.** The executor reports the resulting commit and evidence; work is not implicitly merged or published.
 - **The primary reviewer is Codex in a separate session, GPT-6.2 Sol, High, for every task.** The reviewer checks the exact commit and diff, reproduces checks where possible, and writes only the Git-ignored `.reviews/TASK-NNN-review.md`. The architect reads the report in the shared checkout.
@@ -273,3 +281,33 @@ implementation awaits independent review.
 - **Why.** Since TASK-027 Java already chooses every question and the move to the summary; the model's own question and readiness proposals were discarded, yet they could still fail a response (the four dialogue-rule rejections) and invite repeated or premature questions. The server picks the contract from the same topic-column boundary that enables planning, so the choice is not a new public setting.
 - **Verified offline.** Loopback stub with the production adapter: the request selects schema `fact_dialogue_v2` and the v5 bytes on V12 and the old v4/v1 request before V12; legacy extra fields, malformed facts and invalid evidence are rejected safely; the upgrade test runs one database through V11 (v4/v1, provider question) and V12 (v5/v2) with the saved operation and its exact replay unchanged. This proves delivery, validation and state handling only.
 - **Not verified.** Whether the live model follows instruction v5 and returns schema-valid facts is untested: no paid request was authorized. `S12-DIALOGUE-RULE` stays open pending evidence about its original cause.
+
+## TASK-038 — Instruction v6 and evaluation-only capture of rejected dialogue output
+
+- **Decision.** V12 REAL operations use `fact-dialogue-instruction-v6.txt` with schema `v2` and record `v6`/`v2`. A conflict is resolved only when an accepted answer explicitly names the correct value for the same fact and period and disavows the other claim; the verbatim answer becomes the only (USER_ANSWER) evidence. An answer that is ambiguous, adds an unrelated value, concerns another period, or says the person cannot choose keeps `CONFLICT` with the original verbatim citations. Citations must be exact contiguous substrings; the validator's strict membership check is unchanged. Pre-V12 v4/v1, Java topic selection and the public contract are unchanged.
+- **Capture.** Off by default. Enable it only for an isolated REAL evaluation
+  with fictional data using `loan.ai.evaluation-output.enabled=true` and
+  `loan.ai.evaluation-output.directory=<absolute existing directory outside Git>`.
+  Enabling capture outside REAL mode causes startup to fail.
+  Use an access-restricted host directory or a dedicated evaluation mount
+  outside Git. The operator must restrict access. The application checks the
+  resolved location and writability and refuses a destination inside a Git
+  checkout, including paths through links or junctions. It checks the resolved
+  location again before each write.
+
+  Capture applies to dialogue output text rejected by the validator as
+  `INVALID_RESPONSE`, including `CAPACITY` and `TEXT_BOUNDS`, when the encoded
+  artifact fits the per-file cap. The common filename stem is
+  `<attemptId>-round<N>-<REASON>-<uuid>`. Well-formed text uses UTF-8 with
+  suffix `.txt`. Text with an unpaired surrogate uses raw UTF-16LE code
+  units without a BOM and suffix `.utf16le.bin`. The same limit of 2 MiB
+  (2,097,152 written bytes) applies to either format.
+
+  The application writes and closes a temporary `.capture-*.tmp` in the
+  validated directory, then atomically renames it to the final name. On
+  write or rename failure it attempts to remove the temporary file and
+  logs only the attempt, round and reason. The original rejection, send
+  count and accounting are preserved. Successful responses, provider errors
+  and output rejected before text reaches the validator are outside capture.
+- **Verified offline.** Loopback stub with frozen fictional S03/S07 inputs (`DialogueConflictAndCaptureTest`, adapter and S12 regression tests); no paid call. These checks cover application behaviour with supplied responses, not live model behaviour.
+- **Not verified.** Whether the live model follows v6 is checked only in the separately approved TASK-037 continuation.

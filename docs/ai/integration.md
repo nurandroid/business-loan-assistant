@@ -546,9 +546,11 @@ financial-sufficiency claim. A provider may return true with UNKNOWN facts, but
 not with CONFLICT. Before round five, the raw proposal pairs true with a null
 question and false with a question; at five its question is always null.
 **Current state (TASK-036): the provider contract depends on the storage generation.
-On a database at V12 or later, new REAL operations use `fact-dialogue-instruction-v5.txt`
-and `fact-dialogue-schema-v2.json` (provider format name `fact_dialogue_v2`) and record
-instructionVersion `v5` with schemaVersion `v2`. Before V12 (no topic storage) new REAL
+On a database at V12 or later, new REAL operations use `fact-dialogue-instruction-v6.txt`
+(TASK-038; v5 stays as a historical file) and `fact-dialogue-schema-v2.json` (provider
+format name `fact_dialogue_v2`) and record instructionVersion `v6` with schemaVersion `v2`.
+v6 resolves a conflict only on an explicit same-fact, same-period correction that disavows the
+other claim, and requires exact contiguous citations. Before V12 (no topic storage) new REAL
 operations keep `fact-dialogue-instruction-v4.txt` with schema `v1` (`fact_dialogue_v1`),
 recorded as `v4`/`v1`. New DEMO operations keep `v1`/`v1`; historical v1/v2/v3/v4 rows keep
 their recorded versions and are never rewritten.** The server chooses the contract
@@ -573,7 +575,7 @@ to its result is ignored on V12 and revalidated as facts only.
 **Pre-V12 contract.** The four dialogue-rule validation codes (`SUFFICIENT_WITH_QUESTION`,
 `INSUFFICIENT_WITHOUT_QUESTION`, `QUESTION_AT_ROUND_LIMIT`, `SUFFICIENT_WITH_CONFLICT`) and the
 v4/v1 provider contract remain for databases below V12. They cannot occur for a V12
-operation. TASK-036 adds no live provider validation: v5/v2 is verified only against a loopback
+operation. TASK-036 adds no live provider validation: v5/v2 (now v6/v2) is verified only against a loopback
 stub, and the model's compliance with the new instruction is a separate, owner-approved live
 evaluation.
 **TASK-027 orchestration (history).** Under the v4/v1 envelope the provider returned its

@@ -1,12 +1,14 @@
 # Project Status
 
-## Active task — TASK-036
+## Active task — TASK-038
 
-- [TASK-036](tasks/TASK-036.md) is owner-approved and ready for implementation
-  on `task/036-v12-model-response-schema`. Complexity M, medium risk.
-- The branch carries the local TASK-035 closeout record. The executor handles
-  publication after independent reviews, architect acceptance, and owner
-  approval of the exact final HEAD.
+- [TASK-038](tasks/TASK-038.md) is owner-approved and ready for implementation
+  on `task/038-v6-dialogue-corrections`. Complexity M, medium risk.
+- TASK-036 was published via [PR #16](https://github.com/nurandroid/business-loan-assistant/pull/16).
+  Both jobs passed [on its merge SHA](https://github.com/nurandroid/business-loan-assistant/actions/runs/46157454577).
+- TASK-037 stopped after nine operations. Its branch retains the initial
+  evidence and the approved continuation. Resume after TASK-038 publication
+  and green merge-SHA CI.
 
 ## Latest completed task — TASK-035
 
@@ -32,11 +34,11 @@ Complete these stages in order:
    Assign one status: `confirmed` (подтверждено), `partial` (частично), or
    `unconfirmed` (не подтверждено). The resulting table is the basis for final
    acceptance and determines which verification gaps remain.
-4. **TASK-036 — active.** Version the provider response on the V12 fact-dialogue
-   path without `question` and `sufficient`. Preserve pre-V12 compatibility.
-5. **Run the final live checks.** Cover the new schema and requirements that
-   still need live evidence. Obtain separate owner approval for the scope,
-   model, budget, and stop conditions before any paid provider call.
+4. **TASK-036 — complete.** V12 fact dialogue uses the versioned provider
+   schema without `question` and `sufficient`.
+5. **Final live checks.** The initial TASK-037 run was stopped. Publish the
+   TASK-038 correction, then resume the approved TASK-037 scenarios within
+   the USD 1.25 total cap and 33-operation ceiling.
 6. **Backup and recovery.** Document the backup, restore, and upgrade procedure.
    Verify recovery on an isolated database with fictional data.
 7. **Final demonstration.** Run the entrepreneur and manager workflow from a
