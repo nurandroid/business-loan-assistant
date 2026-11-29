@@ -1,6 +1,13 @@
 # TASK-038 — Clarify conflict resolution and retain rejected evaluation output
 
-**Owner-approved and ready for implementation.** Approved on 2026-11-28.
+**Closed on 2026-11-29.** The owner approved publication of
+`01bd674c09da4dc7f679c3c1626d346be40e3f27`.
+[PR #17](https://github.com/nurandroid/business-loan-assistant/pull/17) merged at
+`96cf6a8c09dd0c8c454a6e0c436f3c2e21703d9f`. GitHub CLI confirmed that
+`verify` and `ui-e2e` passed in
+[PR CI](https://github.com/nurandroid/business-loan-assistant/actions/runs/46244991000)
+and [merge-SHA CI on main](https://github.com/nurandroid/business-loan-assistant/actions/runs/46245489413).
+The owner approved implementation on 2026-11-28.
 Complexity M, medium risk. Branch `task/038-v6-dialogue-corrections`, based on
 published `origin/main` at `2476fdebd79088d8ace396c7b1062cfbec603881`.
 
@@ -285,5 +292,5 @@ Corrected implementation commit `4af9ce4c3725cf039bc7463aa7dc5718fba5ed56`
   documentation relative to that implementation. `git diff --check` passed.
 - **Architect decision: accepted.** The offline evidence and final review
   meet the correction and capture criteria. Live v6 behavior remains to be
-  checked in TASK-037. Publication awaits owner approval of the exact final
-  HEAD. Resume TASK-037 after green merge-SHA CI.
+  checked in TASK-037. The owner subsequently approved the publication HEAD
+  recorded above. Both merge-SHA jobs passed.

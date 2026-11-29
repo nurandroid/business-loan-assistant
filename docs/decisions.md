@@ -73,6 +73,22 @@ This document records the agreed decisions and why they were chosen. Product beh
 
 ## Development and acceptance workflow
 
+- **2026-11-28 — Record owner decisions as they are made.** The owner approved
+  an AGENTS.md rule requiring the architect to record every agreed choice,
+  declined option, and plan or process change immediately, with its date,
+  description, and reason. This preserves the rationale across handoffs.
+- **2026-11-28 — Carry TASK-036 closeout and the decision-recording rule in the
+  next task branch.** The owner approved both documentation changes for the
+  TASK-037 branch, with no separate review of the AGENTS.md rule. This keeps
+  the publication record and avoids a standalone PR for the closeout.
+- **2026-11-28 — Run the final live evaluation with separate technical and
+  semantic stop rules.** The owner approved the nine scenarios in
+  [TASK-037](tasks/TASK-037.md), OpenAI `gpt-5.4-mini-2026-03-17`, a USD 1.25
+  application cap and a 28-operation ceiling. A technical failure stops the
+  whole run to protect the budget and accounting. An incorrect fact, verdict or
+  unexpected question ends that scenario. Record the discrepancy and continue
+  with the next planned scenario to collect independent evidence. Report
+  expected outcome, observed outcome and cost for all nine in Russian.
 - **2026-11-28 — Correct V12 dialogue before continuing TASK-037.** The owner
   approved instruction v6 with schema v2 and offline checks to distinguish
   explicit corrections from unresolved claims. The follow-up adds bounded,
@@ -81,6 +97,20 @@ This document records the agreed decisions and why they were chosen. Product beh
   After publication, repeat S03 and S07, then run S08–S12. The ceiling is
   33 operations including the initial nine, with the same USD 1.25 total cap,
   model, and stop rules.
+- **2026-11-29 — Carry the TASK-038 closeout in the TASK-037 continuation.**
+  The owner directed the architect to record publication on the continuation
+  branch so the live evaluation carries its verified runtime reference.
+- **2026-11-29 — Authorize the paid TASK-037 continuation.** The owner
+  confirmed the start on published runtime `96cf6a8c09dd0c8c454a6e0c436f3c2e21703d9f`
+  with dialogue v6/schema v2, rejected-output capture enabled, and the frozen
+  order S03, S07, S08–S12. Keep the existing model, stop rules, USD 1.25 total
+  cap, and ceiling of 33 operations including the initial nine. Report in
+  Russian. The continuation collects the remaining live acceptance evidence.
+- **2026-11-29 — Границы роли архитектора.** Архитектор не выполняет прогоны, скрипты, код, проверки и работу со стендом; всё выполнение — у исполнителя.
+  Причина — лимиты Codex владельца.
+- **2026-11-29 — Дозапуск TASK-037.** Владелец принял результаты продолжения
+  и поручил исполнителю дозапустить только S11Y и S12 в пределах прежних
+  лимитов и правил остановки, чтобы собрать недостающие наблюдения.
 - **The architect defines requirements, contracts, and task order.** This keeps each implementation task bounded and aligned with the agreed system design.
 - **An executor implements one bounded task on its own branch and performs the required checks.** The executor reports the resulting commit and evidence; work is not implicitly merged or published.
 - **The primary reviewer is Codex in a separate session, GPT-6.2 Sol, High, for every task.** The reviewer checks the exact commit and diff, reproduces checks where possible, and writes only the Git-ignored `.reviews/TASK-NNN-review.md`. The architect reads the report in the shared checkout.

@@ -1,16 +1,33 @@
 # Project Status
 
-## Active task — TASK-038
+## Active task — TASK-037
 
-- [TASK-038](tasks/TASK-038.md) is owner-approved and ready for implementation
-  on `task/038-v6-dialogue-corrections`. Complexity M, medium risk.
-- TASK-036 was published via [PR #16](https://github.com/nurandroid/business-loan-assistant/pull/16).
-  Both jobs passed [on its merge SHA](https://github.com/nurandroid/business-loan-assistant/actions/runs/46157454577).
-- TASK-037 stopped after nine operations. Its branch retains the initial
-  evidence and the approved continuation. Resume after TASK-038 publication
-  and green merge-SHA CI.
+- [TASK-037](tasks/TASK-037.md) is paused after a second technical stop. On
+  the v6/v2 continuation S03, S07 and S08–S10 met their expectations. The
+  executor then ran `S11Y`; its third dialogue operation was rejected
+  (`INVALID_RESPONSE`, `CITATION_MEMBERSHIP`), so S11Y has no verdict and S12
+  was not run. The ledger records 26 operations, USD 0.092440 settled estimate
+  and USD 0 held. Any further paid execution needs separate owner authorization.
+- The continuation branch carries the TASK-036 and TASK-038 closeouts and
+  the owner-approved rule for recording architect decisions.
 
-## Latest completed task — TASK-035
+## Latest completed task — TASK-038
+
+- [TASK-038](tasks/TASK-038.md) closed through
+  [PR #17](https://github.com/nurandroid/business-loan-assistant/pull/17).
+  Both required jobs passed on the PR and on merge SHA
+  `96cf6a8c09dd0c8c454a6e0c436f3c2e21703d9f` in
+  [main CI](https://github.com/nurandroid/business-loan-assistant/actions/runs/46245489413).
+
+## Previous completed task — TASK-036
+
+- [TASK-036](tasks/TASK-036.md) closed through
+  [PR #16](https://github.com/nurandroid/business-loan-assistant/pull/16).
+  Both `verify` and `ui-e2e` passed on the PR and on merge SHA
+  `2476fdebd79088d8ace396c7b1062cfbec603881` in
+  [main CI](https://github.com/nurandroid/business-loan-assistant/actions/runs/46157454577).
+
+## Previous completed task — TASK-035
 
 - [TASK-035](tasks/TASK-035.md) closed through
   [PR #15](https://github.com/nurandroid/business-loan-assistant/pull/15).
@@ -34,11 +51,12 @@ Complete these stages in order:
    Assign one status: `confirmed` (подтверждено), `partial` (частично), or
    `unconfirmed` (не подтверждено). The resulting table is the basis for final
    acceptance and determines which verification gaps remain.
-4. **TASK-036 — complete.** V12 fact dialogue uses the versioned provider
-   schema without `question` and `sufficient`.
-5. **Final live checks.** The initial TASK-037 run was stopped. Publish the
-   TASK-038 correction, then resume the approved TASK-037 scenarios within
-   the USD 1.25 total cap and 33-operation ceiling.
+4. **TASK-036 and TASK-038 — complete.** V12 fact dialogue uses instruction
+   v6 and schema v2 without provider fields `question` and `sufficient`.
+   Pre-V12 compatibility is preserved. Rejected output capture is evaluation-only.
+5. **TASK-037 — paused.** S11Y and S12 are open (S11Y stopped technically,
+   S12 not run). Further analysis and any paid run need a separate task
+   decided by the owner; the old run scope is not a standing authorization.
 6. **Backup and recovery.** Document the backup, restore, and upgrade procedure.
    Verify recovery on an isolated database with fictional data.
 7. **Final demonstration.** Run the entrepreneur and manager workflow from a
