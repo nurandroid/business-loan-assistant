@@ -48,7 +48,51 @@ Carry the TASK-037 closeout records with this branch.
 
 ## Executor report
 
-Pending.
+Executor: Claude (2026-11-29). Start HEAD `1bc5bd1efff3fea9cd68ed1afa108c402d3159b4` on `task/039-dialogue-citation-and-source`.
+No provider traffic, no stack or container action, no frozen scenario change.
+
+**Diagnosis (saved evidence: `D:\IdeaProject\evaluation-output\task037-s11y-s12\S11Y\` and the captured rejected payload in
+`task037-continuation\capture\`).**
+
+1. *Round-2 quote tied to round 1.* The accepted answers were round 1 «Расходы я пока не подсчитывал, назвать их не могу.» and round 2
+   «Платежи по кредитам сейчас назвать не могу.». The rejected payload cited the second text for `existingObligationPayments` with
+   `origin USER_ANSWER`, `round` 1. `FactDialogueResponseValidator` takes the evidence from `history.get(round-1).answer()` and requires the quote to be
+   a substring of it; the round-2 text is not in the round-1 answer, so `CITATION_MEMBERSHIP` is the correct result. **Proven:** the model output was
+   wrong and the validator behaved as designed (reproduced offline). **Not proven:** why the model chose round 1. Observations only: v6 already said a
+   quote «must name that answer's own round»; the input history entries carry the field `number`, while the instruction spoke of «answer number»; the
+   same fact in the previous accepted operation had a SOURCE_TEXT candidate with `round` null. An ambiguous field name is a plausible, untested cause.
+2. *«Деньги нужны мне лично для семьи, не для бизнеса.» as a `KNOWN` repayment source.* The sentence states the purpose of the loan. v6 said that
+   a revenue or availability quote does not support a repayment source and that an explicit statement of the source or its absence is needed, but it
+   did not name loan-purpose statements. In the rejected payload the model set `KNOWN`; in the two preceding accepted operations the same sentence
+   was kept as a candidate under `UNKNOWN`, so the state stayed `UNKNOWN` but the citation was of the wrong fact. **Proven:** the payload was rejected for
+   the citation, so the `KNOWN` source never reached stored facts; Java would accept such a payload if the quote existed in the text, because it checks
+   membership and shape, not meaning (a test now records this). **Not proven:** that the model would repeat this, or that v7 prevents it.
+
+**Correction (minimal).** New `src/main/resources/ai/fact-dialogue-instruction-v7.txt` (v6 and v5 stay as historical files), selected by
+`FactDialogueContract.FACTS_ONLY` (`v7`/schema `v2`, schema unchanged). Two additions: the candidate `round` is the `number` of the history entry whose
+`answer` contains the quote (the latest answer carries the latest number, no reuse of an earlier candidate's round); a statement of the loan's purpose or
+of who needs the money is no evidence for the repayment source, which stays `UNKNOWN`, and must not be cited as its candidate. **Java validation is
+unchanged:** wrong-round quotes stay rejected and valid ones accepted. Pre-V12 contract (`v4`/`v1`), question order and the schema are unchanged. Tests
+and docs naming `v6` were moved to `v7` (`DialogueConflictAndCaptureTest`, `OpenAiFactDialogueAdapterTest`, `FactDialogueContractUpgradeTest`,
+`S12OfflineDialogueRegressionTest`, `FrozenScenarioDialogueIntegrationTest`, `FactDialogueRaceIntegrationTest`; `docs/ai/integration.md`,
+`docs/demo-web.md`). New test `s11yRoundTwoAnswerQuoteNeedsRoundTwoAndPurposeIsNamedAsNotASource`: supplied responses establish that a round-2
+quote with round 1 is rejected (`CITATION_MEMBERSHIP`), with round 2 accepted, that Java accepts a purpose quote as source (documented limit), and that v7
+contains the two rules. They do not establish live model behavior.
+
+**Checks (repository root, no paid traffic, each alone).** Focused: `.\mvnw.cmd -B test` on six dialogue test classes, 69 tests, 0 failures.
+`git diff --check` clean. `.\tools\verify-all.ps1`: PASSED, both stages exit 0 (secret-filter 99, packaging 31, Maven 348 tests, OpenAPI 165
+schemas valid, UI E2E 41 tests; no failures, errors or skips). Logs: `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261129-210616-5004b9c3`.
+Verified on start HEAD `1bc5bd1…` plus the uncommitted changes of this task; the final SHA is given in the handoff line.
+
+**Later live regression check (assessment for the architect; nothing was run).** The instruction changed, so a live check is warranted.
+- **S11Y** (4 dialogue + 1 analysis = 5 operations): the only case that exercises both deviations (round-2 citation and the personal-purpose source)
+  and the still-unobserved `NONE`/personal-purpose verdict. Required.
+- **S07** (5 + 1 = 6 operations): passed on v6 after a rejection on v5. It adds round-bound citations in rounds 1–4 with an unresolved expense conflict,
+  and checks that the added text does not disturb conflict handling. Incremental coverage over S11Y is round 4 and the conflict path; recommended only if the
+  budget is not tight, otherwise skip.
+- **S12** (4 + 1 = 5 operations) is still open from TASK-037 and unrelated to this change; the architect decides whether it joins the same run.
+- The TASK-037 ceiling (26 of 33 operations used, USD 0.092440 settled, USD 0 held) is not a standing authorization; a new scope, ceiling and stop
+  rules are needed. One-case run: 5 operations; S11Y + S07: 11; with S12: 16.
 
 ## Review and architect decision
 

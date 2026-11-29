@@ -84,17 +84,17 @@ class DialogueConflictAndCaptureTest {
     }
 
     @Test void instructionV6IsSentWithSchemaV2AndTheV5FileStaysHistorical() throws Exception {
-        assertThat(FactDialogueContract.FACTS_ONLY.instructionVersion()).isEqualTo("v6");
+        assertThat(FactDialogueContract.FACTS_ONLY.instructionVersion()).isEqualTo("v7");
         assertThat(FactDialogueContract.FACTS_ONLY.schemaVersion()).isEqualTo("v2");
         assertThat(FactDialogueContract.QUESTION_AND_READINESS.instructionVersion()).isEqualTo("v4");
         assertThat(FactDialogueContract.QUESTION_AND_READINESS.schemaVersion()).isEqualTo("v1");
         String v5 = OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v5.txt");
-        String v6 = OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v6.txt");
+        String v6 = OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v7.txt");
         assertThat(v6).isNotEqualTo(v5).contains("disavows the conflicting claim").contains("exact contiguous substring")
                 .contains("empty candidate list").contains("never add question or sufficient fields")
                 .doesNotContain("conservatively retain both in CONFLICT");
         var result = run(withRevenue(revenueConflict()), s07());
-        assertThat(result.metadata().instructionVersion()).isEqualTo("v6");
+        assertThat(result.metadata().instructionVersion()).isEqualTo("v7");
         assertThat(result.metadata().schemaVersion()).isEqualTo("v2");
         var req = stub.requests.getFirst();
         assertThat(req.path("instructions").asText()).isEqualTo(v6);
@@ -129,6 +129,52 @@ class DialogueConflictAndCaptureTest {
             assertThat(S03_SOURCE).contains(c.quote());
         });
         assertThat(revenue.candidates()).extracting(c -> ((BigDecimal) c.submittedValue()).intValue()).containsExactlyInAnyOrder(900000, 650000);
+    }
+
+    static final String S11Y_SOURCE = "Занимаюсь уборкой офисов. Выручка 120000 рублей в месяц. Остальные данные по расходам и обязательствам я пока не собирал. Деньги нужны мне лично для семьи, не для бизнеса.";
+    static final String S11Y_ANSWER_1 = "Расходы я пока не подсчитывал, назвать их не могу.";
+    static final String S11Y_ANSWER_2 = "Платежи по кредитам сейчас назвать не могу.";
+    static final String S11Y_PURPOSE = "Деньги нужны мне лично для семьи, не для бизнеса.";
+
+    FactDialogueInput s11yRoundTwo() {
+        return new FactDialogueInput(OpenAiBusinessFactsExtractorTest.ATTEMPT, 7, S11Y_SOURCE, 2,
+                List.of(new FactDialogueInput.Round(1, "Укажите операционные расходы?", S11Y_ANSWER_1),
+                        new FactDialogueInput.Round(2, "Есть ли действующие кредиты?", S11Y_ANSWER_2)), FactDialogueContract.FACTS_ONLY);
+    }
+    static ObjectNode s11yObligations(int round) {
+        var f = OpenAiBusinessFactsExtractorTest.unknown(true);
+        f.withArray("candidates").add(cand("USER_ANSWER", round, null, null, S11Y_ANSWER_2));
+        return f;
+    }
+    static ObjectNode withFact(ObjectNode wire, String name, ObjectNode fact) {
+        ((ObjectNode) wire.path("result").path("facts")).set(name, fact);
+        return wire;
+    }
+
+    /**
+     * TASK-039. The rejected S11Y payload cited the round-2 answer with round 1. These supplied responses establish the
+     * application side only: the wrong round stays rejected, the correct round is accepted, and the instruction names the
+     * field mapping and the loan-purpose rule. They do not show how the live model follows the instruction.
+     */
+    @Test void s11yRoundTwoAnswerQuoteNeedsRoundTwoAndPurposeIsNamedAsNotASource() throws Exception {
+        var wrong = rejected(withFact(OpenAiBusinessFactsExtractorTest.factsOnlyResponse(), "existingObligationPayments", s11yObligations(1)),
+                s11yRoundTwo(), adapter());
+        assertThat(wrong.reason()).isEqualTo(DialogueValidationReason.CITATION_MEMBERSHIP);
+        var right = run(withFact(OpenAiBusinessFactsExtractorTest.factsOnlyResponse(), "existingObligationPayments", s11yObligations(2)), s11yRoundTwo());
+        assertThat(right.result().facts().existingObligationPayments().state()).isEqualTo(BusinessFacts.State.UNKNOWN);
+        assertThat(right.result().facts().existingObligationPayments().candidates()).singleElement()
+                .satisfies(c -> assertThat(c.round()).isEqualTo(2));
+        // Java checks only that the quote exists in the description; it cannot tell that a purpose statement is no
+        // repayment source. That distinction rests on the instruction (and a later live check).
+        var purposeAsSource = OpenAiBusinessFactsExtractorTest.unknown(false).put("state", "KNOWN").put("value", "для семьи, не для бизнеса");
+        purposeAsSource.withArray("candidates").add(cand("SOURCE_TEXT", null, "для семьи, не для бизнеса", null, S11Y_PURPOSE));
+        var accepted = run(withFact(OpenAiBusinessFactsExtractorTest.factsOnlyResponse(), "repaymentSource", purposeAsSource), s11yRoundTwo());
+        assertThat(accepted.result().facts().repaymentSource().state()).isEqualTo(BusinessFacts.State.KNOWN);
+        String v7 = OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v7.txt");
+        assertThat(v7).contains("carries its number in the field \"number\"").contains("never another one")
+                .contains("describes the purpose of the loan, not where repayment will come from")
+                .contains("must not be cited as a candidate of the repayment source");
+        assertThat(OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v6.txt")).doesNotContain("purpose of the loan");
     }
 
     @Test void citationsMustBeExactAndTiedToTheirOwnSource() throws Exception {
@@ -184,7 +230,7 @@ class DialogueConflictAndCaptureTest {
         var capture = DialogueOutputCapture.enabled(dir);
         String raw = "  {\"capacityExceeded\": false,\n  \"result\": " + PAYLOAD + " }  ";
         assertThatThrownBy(() -> FactDialogueResponseValidator.validate(raw, s03(),
-                new ExtractionMetadata("m", "v6", "v2", Duration.ZERO, 1, null, null), capture))
+                new ExtractionMetadata("m", "v7", "v2", Duration.ZERO, 1, null, null), capture))
                 .isInstanceOfSatisfying(ExtractionException.class, e -> assertThat(e.reason()).isEqualTo(DialogueValidationReason.JSON_SYNTAX));
         assertThat(artifacts()).singleElement().satisfies(file -> {
             assertThat(file.getFileName().toString()).contains("-JSON_SYNTAX-");
@@ -259,12 +305,12 @@ class DialogueConflictAndCaptureTest {
         var capture = DialogueOutputCapture.enabled(dir);
         String huge = "x".repeat(DialogueOutputCapture.MAX_BYTES + 1);
         assertThatThrownBy(() -> FactDialogueResponseValidator.validate(huge, s03(),
-                new ExtractionMetadata("m", "v6", "v2", Duration.ZERO, 1, null, null), capture))
+                new ExtractionMetadata("m", "v7", "v2", Duration.ZERO, 1, null, null), capture))
                 .isInstanceOfSatisfying(ExtractionException.class, e -> assertThat(e.reason()).isEqualTo(DialogueValidationReason.TEXT_BOUNDS));
         // multi-byte text: the byte size, not the character count, is bounded
         String wide = "я".repeat(DialogueOutputCapture.MAX_BYTES / 2 + 1);
         assertThatThrownBy(() -> FactDialogueResponseValidator.validate(wide, s03(),
-                new ExtractionMetadata("m", "v6", "v2", Duration.ZERO, 1, null, null), capture)).isInstanceOf(ExtractionException.class);
+                new ExtractionMetadata("m", "v7", "v2", Duration.ZERO, 1, null, null), capture)).isInstanceOf(ExtractionException.class);
         assertThat(artifacts()).isEmpty();
         // raw HTTP body above 2 MiB is rejected by the transport before any output text exists
         stub.ok("y".repeat(DialogueOutputCapture.MAX_BYTES + 1024));
@@ -301,7 +347,7 @@ class DialogueConflictAndCaptureTest {
     /** The same per-file byte cap applies to the raw UTF-16LE format. */
     @Test void rawUtf16FormatIsBoundedByTheSameByteCap() throws Exception {
         var capture = DialogueOutputCapture.enabled(dir);
-        var meta = new ExtractionMetadata("m", "v6", "v2", Duration.ZERO, 1, null, null);
+        var meta = new ExtractionMetadata("m", "v7", "v2", Duration.ZERO, 1, null, null);
         String over = "y".repeat(DialogueOutputCapture.MAX_BYTES / 2) + "\ud800";   // (MAX/2 + 1) units = MAX + 2 bytes
         assertThatThrownBy(() -> FactDialogueResponseValidator.validate(over, s03(), meta, capture)).isInstanceOf(ExtractionException.class);
         assertThat(artifacts()).isEmpty();

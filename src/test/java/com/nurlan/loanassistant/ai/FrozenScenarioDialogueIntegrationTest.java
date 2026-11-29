@@ -207,13 +207,13 @@ class FrozenScenarioDialogueIntegrationTest {
         }
         assertThat(operations.get(1).path("result").path("facts")).isEqualTo(done.path("facts"));
         for (var op : operations) {
-            assertThat(op.path("metadata").path("instructionVersion").asText()).isEqualTo("v6");
+            assertThat(op.path("metadata").path("instructionVersion").asText()).isEqualTo("v7");
             assertThat(op.path("metadata").path("schemaVersion").asText()).isEqualTo("v2");
         }
-        // v6/v2 wire request with the frozen description and the saved answer
+        // v7/v2 wire request with the frozen description and the saved answer
         assertThat(STUB.requests.size() - sentBefore).isEqualTo(2);
         var second = STUB.requests.getLast();
-        assertThat(second.path("instructions").asText()).isEqualTo(OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v6.txt"));
+        assertThat(second.path("instructions").asText()).isEqualTo(OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v7.txt"));
         assertThat(second.path("text").path("format").path("name").asText()).isEqualTo("fact_dialogue_v2");
         var input = JSON.readTree(second.path("input").asText());
         assertThat(input.path("businessDescription").asText()).isEqualTo(description);
@@ -258,7 +258,7 @@ class FrozenScenarioDialogueIntegrationTest {
         for (int i = 0; i < 5; i++) {
             var op = a.path("operations").get(i);
             assertThat(op.path("status").asText()).isEqualTo("SUCCEEDED");
-            assertThat(op.path("metadata").path("instructionVersion").asText()).isEqualTo("v6");
+            assertThat(op.path("metadata").path("instructionVersion").asText()).isEqualTo("v7");
             assertThat(op.path("result").path("facts").path("operatingExpenses").path("state").asText()).isEqualTo("CONFLICT");
         }
         UUID attemptId = UUID.fromString(attempt.substring(attempt.lastIndexOf('/') + 1));

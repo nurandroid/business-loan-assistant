@@ -169,7 +169,7 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
     }
     @AfterEach void releaseDiagnostics() {diagnostics.detachAppender(events);events.stop();}
     private List<String> diagnosticLines() {return events.list.stream().map(e->e.getFormattedMessage()+(e.getThrowableProxy()==null?"":" THROWABLE")).toList();}
-    private static ExtractionMetadata settledMetadata() {return new ExtractionMetadata(OpenAiFactDialogueAdapter.MODEL,"v6","v2",Duration.ofMillis(5),1,2270L,263L);}
+    private static ExtractionMetadata settledMetadata() {return new ExtractionMetadata(OpenAiFactDialogueAdapter.MODEL,"v7","v2",Duration.ofMillis(5),1,2270L,263L);}
     private JsonNode lastOperation(HttpResponse<String> r)throws Exception {var ops=body(r).path("operations");return ops.get(ops.size()-1);}
 
     @Test void invalidDialogueResponseLogsOnlyTrustedOperationAndReasonSettlesAndReplaysSilently()throws Exception {
@@ -247,7 +247,7 @@ class FactDialogueRaceIntegrationTest extends FactDialogueHttpIntegrationTest {
             if("AWAITING_ANSWER".equals(attempt.path("state").asText()))
                 assertThat(topics).contains(dialogue.get(dialogue.size()-1).path("question").path("text").asText());
             else assertThat(attempt.path("state").asText()).isEqualTo("SUMMARY_READY");
-            assertThat(operation.path("metadata").path("instructionVersion").asText()).isEqualTo("v6");
+            assertThat(operation.path("metadata").path("instructionVersion").asText()).isEqualTo("v7");
         }
     }
     @Test void trustedLinkFailureAndUnclassifiedInvalidResponseAreDistinguishedWithoutUnknownLeak()throws Exception {
