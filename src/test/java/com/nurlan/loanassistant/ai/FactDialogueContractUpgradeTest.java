@@ -103,7 +103,7 @@ class FactDialogueContractUpgradeTest {
         String createKey = UUID.randomUUID().toString(), attemptKey = UUID.randomUUID().toString();
         String advanceKey = UUID.randomUUID().toString(), answerKey = UUID.randomUUID().toString();
         String v4 = OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v4.txt");
-        String v5 = OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v5.txt");
+        String v5 = OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v6.txt");
         var schemaV1 = JSON.readTree(OpenAiFactDialogueAdapterTest.res("fact-dialogue-schema-v1.json"));
         var schemaV2 = JSON.readTree(OpenAiFactDialogueAdapterTest.res("fact-dialogue-schema-v2.json"));
         String application, attempt;
@@ -179,10 +179,10 @@ class FactDialogueContractUpgradeTest {
             assertThat(operations.get(0).path("metadata").path("instructionVersion").asText()).isEqualTo("v4");
             assertThat(operations.get(0).path("metadata").path("schemaVersion").asText()).isEqualTo("v1");
             assertThat(operations.get(1).path("status").asText()).isEqualTo("SUCCEEDED");
-            assertThat(operations.get(1).path("metadata").path("instructionVersion").asText()).isEqualTo("v5");
+            assertThat(operations.get(1).path("metadata").path("instructionVersion").asText()).isEqualTo("v6");
             assertThat(operations.get(1).path("metadata").path("schemaVersion").asText()).isEqualTo("v2");
             assertThat(jdbc.queryForList("SELECT instruction_version||'/'||schema_version FROM ai_extractions ORDER BY created_at", String.class))
-                    .containsExactly("v4/v1", "v5/v2");
+                    .containsExactly("v4/v1", "v6/v2");
             assertThat(jdbc.queryForObject("SELECT count(*) FROM fact_questions", Integer.class)).isEqualTo(1);
             // the earlier answer response is unchanged
             assertThat(answered).isNotBlank();

@@ -2,14 +2,23 @@
 
 ## Active task — TASK-037
 
-- [TASK-037](tasks/TASK-037.md) stopped after nine operations and awaits
-  publication of TASK-038. The owner approved the continuation with
+- [TASK-037](tasks/TASK-037.md) stopped after nine operations. TASK-038 is
+  published and both merge-SHA jobs are green, so the approved continuation
+  can now proceed with
   `gpt-5.4-mini-2026-03-17`, a USD 1.25 total application cap and a ceiling of
   33 operations including the initial run. Stop rules remain in force.
-- The branch carries the TASK-036 closeout and the owner-approved rule for
-  recording architect decisions.
+- The continuation branch carries the TASK-036 and TASK-038 closeouts and
+  the owner-approved rule for recording architect decisions.
 
-## Latest completed task — TASK-036
+## Latest completed task — TASK-038
+
+- [TASK-038](tasks/TASK-038.md) closed through
+  [PR #17](https://github.com/nurandroid/business-loan-assistant/pull/17).
+  Both required jobs passed on the PR and on merge SHA
+  `96cf6a8c09dd0c8c454a6e0c436f3c2e21703d9f` in
+  [main CI](https://github.com/nurandroid/business-loan-assistant/actions/runs/46245489413).
+
+## Previous completed task — TASK-036
 
 - [TASK-036](tasks/TASK-036.md) closed through
   [PR #16](https://github.com/nurandroid/business-loan-assistant/pull/16).
@@ -41,11 +50,11 @@ Complete these stages in order:
    Assign one status: `confirmed` (подтверждено), `partial` (частично), or
    `unconfirmed` (не подтверждено). The resulting table is the basis for final
    acceptance and determines which verification gaps remain.
-4. **TASK-036 — complete.** V12 fact dialogue uses instruction v5 and schema v2
-   without provider fields `question` and `sufficient`. Pre-V12 compatibility
-   is preserved.
-5. **TASK-037 — active.** Run the approved live checks for the new V12 schema
-   and the remaining live-evidence gaps in the requirements table.
+4. **TASK-036 and TASK-038 — complete.** V12 fact dialogue uses instruction
+   v6 and schema v2 without provider fields `question` and `sufficient`.
+   Pre-V12 compatibility is preserved. Rejected output capture is evaluation-only.
+5. **TASK-037 — active.** Resume the approved live scenarios within
+   the USD 1.25 total cap and 33-operation ceiling.
 6. **Backup and recovery.** Document the backup, restore, and upgrade procedure.
    Verify recovery on an isolated database with fictional data.
 7. **Final demonstration.** Run the entrepreneur and manager workflow from a

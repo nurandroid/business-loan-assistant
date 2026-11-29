@@ -150,6 +150,6 @@ for review", changed in TASK-023): it may be true with `UNKNOWN` facts but never
 unresolved `CONFLICT`. On V12 the provider returns facts only and has no such flag.
 
 REAL instruction versions: on V12 or later new REAL operations use
-`fact-dialogue-instruction-v5.txt` with provider schema `v2` (TASK-036); before V12 they keep
+`fact-dialogue-instruction-v6.txt` with provider schema `v2` (TASK-036, TASK-038); before V12 they keep
 `v4`/`v1`. DEMO operations keep `v1`. Historical rows keep their recorded versions. The version
 history is kept in [integration](ai/integration.md).
