@@ -1,6 +1,6 @@
 # TASK-037 — Final live evaluation of the V12 workflow
 
-**Paused after technical stop.** Initial run approved on 2026-11-28.
+**Paused after the continuation's technical stop.** Initial run approved on 2026-11-28.
 The owner approved a continuation after TASK-038 is published.
 Complexity M, medium risk. Branch `task/037-final-live-evaluation`.
 Published runtime base `2476fdebd79088d8ace396c7b1062cfbec603881`.
@@ -158,6 +158,126 @@ S07, S08-S12 gaps visible. The historical S12-DIALOGUE-RULE cause stays open (S1
 tree at `315a8cc95f957e1b45aba991babe67595876f40f`: exit 0, PASSED; `verify` exit 0 (secret-filter 99, packaging 31, Maven 326 tests, OpenAPI 165 schemas /
 2201 responses VALID, 0 failures/errors/skipped); `ui-e2e` exit 0 (41 tests, 0 failures/errors/skipped). Logs and `summary.json`:
 `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261128-204020-89373447`. The commit that records this paragraph changes only this file.
+
+## Continuation evidence recorded by the architect (2026-11-29)
+
+Owner authorized the start. The checkout was at
+`0b5337a6e2cb8ce1ed6184be8dd4f4cae9ed7936` with a decision-recording edit.
+Runtime build inputs matched published `96cf6a8c09dd0c8c454a6e0c436f3c2e21703d9f`.
+The isolated app on port 8097 reported REAL, with Flyway V12, a USD 1.25 cap,
+and the original nine ledger entries. Rejected-output capture was enabled
+with a writable restricted mount. Both run containers were stopped afterward.
+
+| Scenario | Observed evidence | New operations | Settled USD |
+| --- | --- | ---: | ---: |
+| S03 | One revenue question. The answer resolved `CONFLICT` to `KNOWN` RUB 650000/month with a `USER_ANSWER` quote. | 2 | 0.006674 |
+| S07 V12 | Four topics asked once. Expense conflict and remaining gaps preserved and explained in the `INSUFFICIENT_INFORMATION` report. | 6 | 0.021881 |
+| S08 | `RECOMMEND_FOR_REVIEW`; two months treated as risk context. Observation: the report included an inapplicable generic qualification about different periods. No fix in this task, per owner. | 2 | 0.008224 |
+| S09 | `RECOMMEND_FOR_REVIEW`; report identified four months as a caution. | 2 | 0.008206 |
+| S10 | `NOT_RECOMMENDED` with evidenced `EXTREME_DISPROPORTIONALITY`. | 2 | 0.009939 |
+| S11 young-business variant | Not run. The continuation runner requested `S11` where the frozen identifier was `S11Y`. It exited before creating the application. Whole-run technical stop. | 0 | 0 |
+| S12 | Not run after the stop. | 0 | 0 |
+
+Continuation totals: 14 operations and 14 sends, 37344 input / 5980 output
+tokens, USD 0.054924 settled estimate, USD 0 held. Dialogue used v6/v2,
+analysis v1/v2, and all operations used `gpt-5.4-mini-2026-03-17`.
+Combined totals: 23 operations and sends, 56479 input / 9136 output tokens,
+USD 0.083479 settled estimate, USD 0 held. The nine original operations
+and their evidence were preserved. No continuation response was rejected,
+so the capture directory contains no rejected payload. The historical S07
+citation mismatch and original S12-DIALOGUE-RULE cause remain unverified.
+Continuation evidence: `D:\IdeaProject\evaluation-output\task037-continuation`.
+No manual paid retry was made.
+
+Local checks for the continuation on `0b5337a6e2cb8ce1ed6184be8dd4f4cae9ed7936`
+with the four documentation edits: `git diff --check` passed.
+`.\tools\verify-all.ps1` passed both stages without paid traffic. Verify:
+347 backend tests, secret filter 99, packaging 31, OpenAPI 22 self-tests,
+165 schemas and 2201 responses. UI E2E: 41 tests. No test failures, errors or
+skips. Logs and summary:
+`C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261129-132401-0a298dea`.
+This paragraph was appended after verification.
+
+## Owner-approved executor assignment for the remaining scenarios (2026-11-29)
+
+- The executor runs only `S11Y` followed by `S12` on published runtime
+  `96cf6a8c09dd0c8c454a6e0c436f3c2e21703d9f`, with dialogue v6/schema v2,
+  analysis v1/schema v2, the approved model, and rejected-output capture enabled
+  in the isolated fictional environment. Validate both IDs against the frozen
+  set before any paid call and use fresh application and attempt IDs. The
+  executor prepares and runs the runner.
+- Reconcile the ledger before starting. Baseline: 23 operations, USD 0.083479
+  settled and USD 0 held. Allow at most 10 new operations (33 combined) and
+  enforce the USD 1.25 combined cap including held reserves, with USD 0.894912
+  reserved per operation. Apply the existing stop rules. A technical error stops
+  the whole run and must be reported. No manual paid retries.
+- Update the Executor report and run ledger. Provide the reviewer one handoff
+  line with exact HEAD, check results or log references, and the report path.
+  Update the Russian results table for all nine scenarios.
+- Add the following owner-directed process text to the Roles section of
+  `AGENTS.md`. State in the PR that this process edit is exempt from independent
+  review. The execution evidence remains subject to independent review.
+
+  > The architect never runs evaluations, runners, scripts, verification, code, or the test stand. The architect only plans, assigns tasks to the executor and reviewers, accepts results, and maintains status and decisions. All execution belongs to the executor.
+
+## Executor report: S11Y and S12 run (2026-11-29)
+
+Executor: Claude. Start HEAD `0b5337a6e2cb8ce1ed6184be8dd4f4cae9ed7936` plus the uncommitted documentation edits. `src`, `pom.xml`,
+`Dockerfile` and `compose.yaml` have an empty diff against published runtime `96cf6a8c09dd0c8c454a6e0c436f3c2e21703d9f`; the stack ran the
+existing image `bla-task037-runtime:96cf6a8c` and container `bla-task037-continuation-app` (port 8097, REAL, dialogue v6/schema v2, analysis
+v1/schema v2, rejected-output capture on a writable mount). No application code was changed.
+
+**Preconditions (before the first paid call).** `/api/ui/config` REAL, Flyway max version 12, `ai_budget.limit_usd` 1.250000, 23 operations
+(all SETTLED), USD 0.083479 settled, USD 0 held, 23 `ai_provider_sends` rows: equal to the stated baseline. The runner
+`D:\IdeaProject\evaluation-output\task037-s11y-s12\task037-s11y-s12.ps1` verifies the frozen-input and original-runner SHA-256 hashes, checks that
+`S11Y` and `S12` exist in the frozen set (offline `-CheckOnly` passed before any paid call), and patches the original runner by exact
+replacements: ceiling 33, v6 dialogue, the earlier rejected operation `5c68df34…` exempted from the clean-ledger check. Fresh application and attempt
+IDs were created by the runner. One invocation, no manual retries.
+
+**Result: whole-run technical stop in S11Y.** Dialogue operations: the first (facts extraction) was accepted and passed the frozen
+first-operation expectations; round 1 asked the expenses topic and round 2 the obligations topic in the frozen order, and both answers were submitted.
+The third operation (after the round-2 obligations answer) was rejected: `FAILED / INVALID_RESPONSE`, server event
+`fact_dialogue_invalid_response operation=43437435-fb90-4ed4-b6e9-98a790abf19a reason=CITATION_MEMBERSHIP`. Accounting was SETTLED (not UNKNOWN).
+Per the stop rule the run stopped: no retry, repair, confirmation or analysis. S11Y has no observed verdict, and S12 was not started.
+The rejected payload was captured (evaluation-only, fictional data): `D:\IdeaProject\evaluation-output\task037-continuation\capture\52e2c608-…-round2-CITATION_MEMBERSHIP-….txt`.
+It shows the obligations fact cited its answer as `USER_ANSWER` with `round` 1 although the answer was given in round 2, so the quote
+did not belong to the referenced round. The same payload also set `repaymentSource` to `KNOWN` ("для семьи, не для бизнеса", taken from the personal-purpose
+sentence) although the frozen expectation at this stage was `UNKNOWN`. The payload was rejected, so it did not reach the stored facts. The first accepted
+operation matched the frozen expectation.
+
+**Totals of this run.** 3 operations, 3 sends (2 dialogue accepted, 1 rejected), 7608 input / 723 output tokens, USD 0.008961 settled, USD 0 held.
+Combined with the earlier stages: **26 operations and sends** (of 33), 64087 input / 9859 output tokens, **USD 0.092440 settled**, **USD 0 held**,
+no UNKNOWN accounting, 26 `ai_provider_sends` rows. Model `gpt-5.4-mini-2026-03-17`; versions as above; the cap USD 1.25 and the per-operation
+reserve USD 0.894912 are unchanged. Evidence: `D:\IdeaProject\evaluation-output\task037-s11y-s12\` (`S11Y\` numbered request/response files and
+`result.json`, `RUN-STOPPED.txt`). The containers `bla-task037-continuation-app` and `bla-task037-db-1` were stopped afterwards; volume `bla-task037_postgres-data`
+is preserved.
+
+**Updated results table (Russian), all nine scenarios.**
+
+| Сценарий | Результат | Стоимость (USD, оценка) |
+| --- | --- | ---: |
+| Положительный пример | Пройден (v5/v2, первый этап) | 0,008107 |
+| S03 | v5/v2: семантическое расхождение (конфликт выручки остался); v6/v2: пройден, `KNOWN` 650000 с цитатой ответа | 0,006378 + 0,006674 |
+| S06 | Пройден (v5/v2) | 0,005691 |
+| S07, вариант V12 | v5/v2: технический стоп (`CITATION_MEMBERSHIP`); v6/v2: пройден, `INSUFFICIENT_INFORMATION` | 0,008379 + 0,021881 |
+| S08 | Пройден (v6/v2), `RECOMMEND_FOR_REVIEW` | 0,008224 |
+| S09 | Пройден (v6/v2), `RECOMMEND_FOR_REVIEW` | 0,008206 |
+| S10 | Пройден (v6/v2), `NOT_RECOMMENDED`, `EXTREME_DISPROPORTIONALITY` | 0,009939 |
+| S11, вариант молодого бизнеса (S11Y) | **Технический стоп** на третьей операции диалога (v6/v2): `INVALID_RESPONSE`, `CITATION_MEMBERSHIP`; подтверждения и анализа нет, вердикта нет | 0,008961 (3 операции) |
+| S12 | **Не выполнялся** (остановка всего прогона) | 0 |
+
+The S11 personal-purpose stop factor, `NONE` for the repayment source and the S12 embedded-instruction behavior therefore remain unobserved. The second
+`CITATION_MEMBERSHIP` rejection (S07 on v5/v2, S11Y on v6/v2) is a recurring technical defect pattern for round-bound answer citations. Fixing it, or any
+further paid execution, needs separate owner approval and scope.
+
+**Documentation.** `AGENTS.md` (Roles) received the owner-directed text on the architect's boundaries. This process edit is exempt from independent
+review; state that in the PR. The execution evidence above remains subject to independent review. `docs/project-status.md` and
+`docs/requirements-evidence.md` were updated from observed results only.
+
+**Local checks** (repository root, no paid provider traffic, each command alone, on `0b5337a6e2cb8ce1ed6184be8dd4f4cae9ed7936` with the
+documentation edits above): `git diff --check` clean. `.\tools\verify-all.ps1`: PASSED, both stages exit 0. Verify: 347 backend tests, OpenAPI 165 schemas
+valid; UI E2E: 41 tests; no failures, errors or skips. Logs and `summary.json`:
+`C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261129-135530-076d99e0`. This paragraph was appended after verification.
 
 ## Review and architect decision
 

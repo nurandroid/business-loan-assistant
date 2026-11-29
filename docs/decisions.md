@@ -100,6 +100,17 @@ This document records the agreed decisions and why they were chosen. Product beh
 - **2026-11-29 — Carry the TASK-038 closeout in the TASK-037 continuation.**
   The owner directed the architect to record publication on the continuation
   branch so the live evaluation carries its verified runtime reference.
+- **2026-11-29 — Authorize the paid TASK-037 continuation.** The owner
+  confirmed the start on published runtime `96cf6a8c09dd0c8c454a6e0c436f3c2e21703d9f`
+  with dialogue v6/schema v2, rejected-output capture enabled, and the frozen
+  order S03, S07, S08–S12. Keep the existing model, stop rules, USD 1.25 total
+  cap, and ceiling of 33 operations including the initial nine. Report in
+  Russian. The continuation collects the remaining live acceptance evidence.
+- **2026-11-29 — Границы роли архитектора.** Архитектор не выполняет прогоны, скрипты, код, проверки и работу со стендом; всё выполнение — у исполнителя.
+  Причина — лимиты Codex владельца.
+- **2026-11-29 — Дозапуск TASK-037.** Владелец принял результаты продолжения
+  и поручил исполнителю дозапустить только S11Y и S12 в пределах прежних
+  лимитов и правил остановки, чтобы собрать недостающие наблюдения.
 - **The architect defines requirements, contracts, and task order.** This keeps each implementation task bounded and aligned with the agreed system design.
 - **An executor implements one bounded task on its own branch and performs the required checks.** The executor reports the resulting commit and evidence; work is not implicitly merged or published.
 - **The primary reviewer is Codex in a separate session, GPT-6.2 Sol, High, for every task.** The reviewer checks the exact commit and diff, reproduces checks where possible, and writes only the Git-ignored `.reviews/TASK-NNN-review.md`. The architect reads the report in the shared checkout.

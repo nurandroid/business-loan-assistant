@@ -2,11 +2,12 @@
 
 ## Active task — TASK-037
 
-- [TASK-037](tasks/TASK-037.md) stopped after nine operations. TASK-038 is
-  published and both merge-SHA jobs are green, so the approved continuation
-  can now proceed with
-  `gpt-5.4-mini-2026-03-17`, a USD 1.25 total application cap and a ceiling of
-  33 operations including the initial run. Stop rules remain in force.
+- [TASK-037](tasks/TASK-037.md) is paused after a second technical stop. On
+  the v6/v2 continuation S03, S07 and S08–S10 met their expectations. The
+  executor then ran `S11Y`; its third dialogue operation was rejected
+  (`INVALID_RESPONSE`, `CITATION_MEMBERSHIP`), so S11Y has no verdict and S12
+  was not run. The ledger records 26 operations, USD 0.092440 settled estimate
+  and USD 0 held. Any further paid execution needs separate owner authorization.
 - The continuation branch carries the TASK-036 and TASK-038 closeouts and
   the owner-approved rule for recording architect decisions.
 
