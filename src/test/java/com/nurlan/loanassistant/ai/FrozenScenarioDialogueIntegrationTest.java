@@ -328,6 +328,53 @@ class FrozenScenarioDialogueIntegrationTest {
         } finally { logger.detachAppender(appender); }
     }
 
+    /**
+     * Synthetic provider body whose output text ends in an unpaired UTF-16 code unit (U+D800, sent as a JSON escape). It cannot be
+     * saved as UTF-8 without substitution, so it is saved as raw UTF-16LE code units in a separately named artifact.
+     */
+    @Test void unpairedSurrogateOutputIsCapturedLosslesslyAndKeepsFailureAndAccounting() throws Exception {
+        var s03 = scenario("S03");
+        String expectedText = "{\"x\":" + '\ud800';
+        String body = "{\"id\":\"resp_test\",\"object\":\"response\",\"created_at\":1,\"model\":\"" + OpenAiFactDialogueAdapter.MODEL
+                + "\",\"status\":\"completed\",\"output\":[{\"id\":\"msg_test\",\"type\":\"message\",\"role\":\"assistant\","
+                + "\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],"
+                + "\"text\":\"{\\\"x\\\":\\ud800\"}]}]}";
+        // baseline: an ordinary rejection of the same attempt shape, for the accounting comparison
+        STUB.ok(badWire());
+        Outcome baseline = outcome(JSON.readTree(advanceRaw(start(s03)).body()));
+        try (var files = Files.list(CAPTURE_DIR)) { files.forEach(p -> p.toFile().delete()); }
+
+        STUB.plans.add(new OpenAiBusinessFactsExtractorTest.Plan(200, body, false));
+        int before = STUB.requests.size();
+        var response = advanceRaw(start(s03));
+        assertThat(STUB.requests.size() - before).isEqualTo(1);
+        Outcome outcome = outcome(JSON.readTree(response.body()));
+        assertThat(outcome.publicStatus()).isEqualTo("FAILED");
+        assertThat(outcome.code()).isEqualTo("INVALID_RESPONSE");
+        assertThat(outcome.sendsAndAccounting()).isEqualTo(baseline.sendsAndAccounting());
+        assertThat(outcome.ledger()).isEqualTo(baseline.ledger());
+        try (var files = Files.list(CAPTURE_DIR)) {
+            var list = files.toList();
+            assertThat(list).singleElement().satisfies(f -> {
+                String name = f.getFileName().toString();
+                assertThat(name).contains("-round0-JSON_SYNTAX-").endsWith(".utf16le.bin");
+                byte[] bytes = Files.readAllBytes(f);
+                assertThat(bytes).hasSize(expectedText.length() * 2);
+                var recovered = new StringBuilder();
+                for (int i = 0; i < bytes.length; i += 2) recovered.append((char) ((bytes[i] & 0xff) | ((bytes[i + 1] & 0xff) << 8)));
+                assertThat(recovered.toString()).isEqualTo(expectedText);
+                assertThat(recovered.charAt(recovered.length() - 1)).isEqualTo('\ud800');
+            });
+        }
+    }
+
+    @Test void wellFormedTextStaysPlainUtf8() {
+        assertThat(DialogueOutputCapture.hasUnpairedSurrogate("Выручка 😀 650000")).isFalse();
+        assertThat(DialogueOutputCapture.hasUnpairedSurrogate("a\uD83Db")).isTrue();
+        assertThat(DialogueOutputCapture.hasUnpairedSurrogate("\uDE00")).isTrue();
+        assertThat(DialogueOutputCapture.hasUnpairedSurrogate("end\uD800")).isTrue();
+    }
+
     HttpResponse<String> advanceRaw(String attempt) throws Exception {
         return send("POST", attempt + "/advance", "{\"expectedDataVersion\":1}");
     }

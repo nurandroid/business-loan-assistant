@@ -21,6 +21,8 @@ public class AiExtractionConfiguration {
             @Value("${loan.ai.evaluation-output.directory:}") String captureDirectory) {
         boolean real = "REAL".equals(mode);
         // Evaluation-only capture: explicit opt-in, REAL mode only; otherwise startup fails rather than silently ignoring it.
+        // Use only in the isolated fictional-data evaluation, with an access-restricted host directory or a dedicated
+        // evaluation mount outside Git: the application checks location and writability, not access restrictions.
         if (captureEnabled && !real) throw new IllegalStateException("Evaluation output capture requires REAL mode");
         if (!real) return new DemoFactDialogueAdapter();
         var capture = captureEnabled

@@ -55,16 +55,42 @@ public final class DialogueOutputCapture {
         return false;
     }
 
+    static boolean hasUnpairedSurrogate(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (Character.isHighSurrogate(ch)) {
+                if (i + 1 < text.length() && Character.isLowSurrogate(text.charAt(i + 1))) i++;
+                else return true;
+            } else if (Character.isLowSurrogate(ch)) return true;
+        }
+        return false;
+    }
+
+    /** Every UTF-16 code unit as two little-endian bytes, without a byte-order mark. */
+    static byte[] utf16le(String text) {
+        byte[] bytes = new byte[text.length() * 2];
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            bytes[2 * i] = (byte) ch;
+            bytes[2 * i + 1] = (byte) (ch >>> 8);
+        }
+        return bytes;
+    }
+
     /** Best effort; only trusted metadata is used in the file name and in the safe diagnostic. */
     void captureRejected(String text, FactDialogueInput input, DialogueValidationReason reason) {
         if (directory == null || text == null) return;
         try {
-            byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+            // Well-formed text is saved as plain UTF-8 (.txt). Text with an unpaired UTF-16 code unit cannot be encoded
+            // as UTF-8 without substitution, so it is saved as raw UTF-16LE code units (.utf16le.bin): reversible and
+            // clearly identified. Nothing is ever written in an altered form.
+            boolean raw = hasUnpairedSurrogate(text);
+            byte[] bytes = raw ? utf16le(text) : text.getBytes(StandardCharsets.UTF_8);
             if (bytes.length > MAX_BYTES) return;
             // The destination may have been replaced after startup: write only where it still resolves to the checked path.
             if (!directory.toRealPath().equals(directory)) throw new IOException("destination changed");
             String name = input.attemptId() + "-round" + input.expectedRound() + "-" + reason.name() + "-"
-                    + UUID.randomUUID() + ".txt";
+                    + UUID.randomUUID() + (raw ? ".utf16le.bin" : ".txt");
             Files.write(directory.resolve(name), bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
         } catch (IOException | RuntimeException failed) {
             // Safe metadata only: no path, no exception message, no payload.
