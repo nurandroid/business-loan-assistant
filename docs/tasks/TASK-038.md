@@ -196,3 +196,27 @@ and 41 browser tests. Logs: `%TEMP%\bla-verify-all\20261129-101238-aeb2fddf`.
 All provider checks were offline. Rerun the focused regressions and both
 gates on the next clean implementation commit. Return the exact HEAD and
 log references for independent review. TASK-037 remains paused.
+
+## Executor report — repeat-review correction
+
+Corrected implementation commit `a1b1d490332d9925ea4d78f3d4f1903b7a8cbffc`
+(based on `4732c836c99d02d47a11dd313128ba7b7583f95c`). Local stubs only; no paid calls.
+
+- **P2 — unpaired UTF-16.** `DialogueOutputCapture` saves well-formed text as UTF-8
+  `*.txt`. Text with an unpaired surrogate is saved as raw UTF-16LE code units in a
+  separately named `*.utf16le.bin` file (reversible, within the 2 MiB cap measured on
+  the written bytes). No altered artifact is ever written. Regression
+  (`FrozenScenarioDialogueIntegrationTest`): a loopback SDK response whose output text
+  ends in U+D800 reaches the validator, is rejected as `INVALID_RESPONSE`/`JSON_SYNTAX`,
+  sends=1, with `ai_extractions` accounting and `ai_provider_sends` ledger equal to an
+  ordinary rejected run, and the recovered code units equal the input.
+- **P3 — operating condition.** `docs/decisions.md` (next to the opt-in settings) and a
+  comment in `AiExtractionConfiguration` state that capture is for the isolated
+  fictional REAL evaluation with an access-restricted host directory or dedicated
+  evaluation mount outside Git; the application checks location and writability only.
+- **Results.** `git diff --check` clean; focused regressions passed;
+  `.\tools\verify-all.ps1` PASSED on the clean implementation commit: `verify` 344
+  tests, `ui-e2e` 41 tests, zero failures, errors or skips. Logs:
+  `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261129-105005-b34501b0`
+  (`verify.log`, `ui-e2e.log`, `summary.json`).
+- **Gaps.** Live v6 behavior remains unverified (TASK-037 continuation).
