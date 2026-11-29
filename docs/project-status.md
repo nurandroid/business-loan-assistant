@@ -54,8 +54,9 @@ Complete these stages in order:
 4. **TASK-036 and TASK-038 — complete.** V12 fact dialogue uses instruction
    v6 and schema v2 without provider fields `question` and `sufficient`.
    Pre-V12 compatibility is preserved. Rejected output capture is evaluation-only.
-5. **TASK-037 — active.** Resume the approved live scenarios within
-   the USD 1.25 total cap and 33-operation ceiling.
+5. **TASK-037 — paused.** S11Y and S12 are open (S11Y stopped technically,
+   S12 not run). Further analysis and any paid run need a separate task
+   decided by the owner; the old run scope is not a standing authorization.
 6. **Backup and recovery.** Document the backup, restore, and upgrade procedure.
    Verify recovery on an isolated database with fictional data.
 7. **Final demonstration.** Run the entrepreneur and manager workflow from a

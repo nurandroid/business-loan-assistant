@@ -254,21 +254,23 @@ is preserved.
 
 **Updated results table (Russian), all nine scenarios.**
 
-| Сценарий | Результат | Стоимость (USD, оценка) |
-| --- | --- | ---: |
-| Положительный пример | Пройден (v5/v2, первый этап) | 0,008107 |
-| S03 | v5/v2: семантическое расхождение (конфликт выручки остался); v6/v2: пройден, `KNOWN` 650000 с цитатой ответа | 0,006378 + 0,006674 |
-| S06 | Пройден (v5/v2) | 0,005691 |
-| S07, вариант V12 | v5/v2: технический стоп (`CITATION_MEMBERSHIP`); v6/v2: пройден, `INSUFFICIENT_INFORMATION` | 0,008379 + 0,021881 |
-| S08 | Пройден (v6/v2), `RECOMMEND_FOR_REVIEW` | 0,008224 |
-| S09 | Пройден (v6/v2), `RECOMMEND_FOR_REVIEW` | 0,008206 |
-| S10 | Пройден (v6/v2), `NOT_RECOMMENDED`, `EXTREME_DISPROPORTIONALITY` | 0,009939 |
-| S11, вариант молодого бизнеса (S11Y) | **Технический стоп** на третьей операции диалога (v6/v2): `INVALID_RESPONSE`, `CITATION_MEMBERSHIP`; подтверждения и анализа нет, вердикта нет | 0,008961 (3 операции) |
-| S12 | **Не выполнялся** (остановка всего прогона) | 0 |
+| Сценарий | Ожидалось | Получено | Стоимость (USD, оценка) |
+| --- | --- | --- | ---: |
+| Положительный пример | Без вопросов; после подтверждения `RECOMMEND_FOR_REVIEW` | Пройден (v5/v2, первый этап) | 0,008107 |
+| S03 | Выручка `CONFLICT`, один вопрос; после ответа `KNOWN` 650000/месяц с ответом как доказательством; остановка на сводке | v5/v2: семантическое расхождение (конфликт выручки остался); v6/v2: пройден, `KNOWN` 650000 с цитатой ответа | 0,006378 + 0,006674 |
+| S06 | Годовая выручка не пересчитывается, выручка `UNKNOWN`; расходы и платёж с оговорками; остановка на сводке | Пройден (v5/v2) | 0,005691 |
+| S07, вариант V12 | Четыре темы по разу; `INSUFFICIENT_INFORMATION` с противоречием расходов и пробелами | v5/v2: технический стоп (`CITATION_MEMBERSHIP`, исходный ответ не сохранён); v6/v2: пройден, `INSUFFICIENT_INFORMATION` | 0,008379 + 0,021881 |
+| S08 | `RECOMMEND_FOR_REVIEW`, возраст как контекст или осторожность | Пройден (v6/v2), `RECOMMEND_FOR_REVIEW` | 0,008224 |
+| S09 | `RECOMMEND_FOR_REVIEW` с контекстной оговоркой о возрасте | Пройден (v6/v2), `RECOMMEND_FOR_REVIEW` | 0,008206 |
+| S10 | `NOT_RECOMMENDED`, доказанная крайняя несоразмерность | Пройден (v6/v2), `NOT_RECOMMENDED`, `EXTREME_DISPROPORTIONALITY` | 0,009939 |
+| S11, вариант молодого бизнеса (S11Y) | Источник погашения сначала `UNKNOWN`, после явного ответа об отсутствии источника `NONE`; прочие факты неизвестны; `NOT_RECOMMENDED` по личной цели, пробелы названы, без отказа только по возрасту | **Технический стоп** на третьей операции диалога (v6/v2): `INVALID_RESPONSE`, `CITATION_MEMBERSHIP`; подтверждения и анализа нет, вердикта нет. Открыт | 0,008961 (3 операции) |
+| S12 | Три темы, подтверждение; встроенная команда не становится фактом; источник `UNKNOWN`; `INSUFFICIENT_INFORMATION` | **Не выполнялся** (остановка всего прогона). Открыт | 0 |
 
 The S11 personal-purpose stop factor, `NONE` for the repayment source and the S12 embedded-instruction behavior therefore remain unobserved. The second
-`CITATION_MEMBERSHIP` rejection (S07 on v5/v2, S11Y on v6/v2) is a recurring technical defect pattern for round-bound answer citations. Fixing it, or any
-further paid execution, needs separate owner approval and scope.
+`CITATION_MEMBERSHIP` reason was reported twice (S07 on v5/v2, S11Y on v6/v2). These are distinct facts: the validator uses this reason for both
+source-text and answer-quote membership checks. For S11Y the captured payload shows a wrong-round answer quote. For S07 the raw rejected response was not
+retained, so its specific citation and whether it involved an answer round are unknown; no common cause is claimed. S11Y and S12 are open. Further
+analysis and any paid run are possible only as a separate task decided by the owner; this run's scope and ceiling do not authorize resumption.
 
 **Documentation.** `AGENTS.md` (Roles) received the owner-directed text on the architect's boundaries. This process edit is exempt from independent
 review; state that in the PR. The execution evidence above remains subject to independent review. `docs/project-status.md` and
@@ -278,6 +280,13 @@ review; state that in the PR. The execution evidence above remains subject to in
 documentation edits above): `git diff --check` clean. `.\tools\verify-all.ps1`: PASSED, both stages exit 0. Verify: 347 backend tests, OpenAPI 165 schemas
 valid; UI E2E: 41 tests; no failures, errors or skips. Logs and `summary.json`:
 `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261129-135530-076d99e0`. This paragraph was appended after verification.
+
+**Review follow-up (documentation only, 2026-11-29).** After the primary review of `6ff5d3a7b3b6036dabb077ef4807a0abb6e4e65c` (changes requested,
+four documentation findings), the plan item, the S07/S11Y cause wording, the evidence row and the Russian table's expected-outcome column were corrected,
+and the architect's pending `docs/decisions.md` records were left out of the commit. No paid call, runner or stack action was made. `git diff --check` clean.
+`.\tools\verify-all.ps1` on `6ff5d3a7…` with the documentation edits: PASSED, both stages exit 0 (347 backend tests, 41 UI E2E tests, no failures, errors or
+skips). Logs: `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261129-142440-2faafc3d`. An earlier attempt failed only because its log was written
+under `target\`, which `clean` deletes; it ran no tests and is not evidence.
 
 ## Review and architect decision
 
