@@ -274,6 +274,42 @@ class DialogueConflictAndCaptureTest {
         assertThat(artifacts()).isEmpty();
     }
 
+    /** A write interrupted after some bytes leaves no final artifact and no temporary file; the failure and send count are unchanged. */
+    @Test void interruptedWriteLeavesNoFinalArtifactOrTemporaryFile() throws Exception {
+        var written = new java.util.concurrent.atomic.AtomicInteger();
+        var capture = DialogueOutputCapture.enabled(dir, (temp, bytes) -> {
+            Files.write(temp, java.util.Arrays.copyOf(bytes, bytes.length / 2));
+            written.set(bytes.length / 2);
+            assertThat(Files.exists(temp)).isTrue();
+            throw new java.io.IOException("disk full " + PAYLOAD);
+        });
+        var failed = rejected(rejectedWire(), s03(), adapter(capture));
+        var baseline = rejected(rejectedWire(), s03(), adapter());
+        assertThat(written.get()).isPositive();
+        assertThat(failed.reason()).isEqualTo(baseline.reason()).isEqualTo(DialogueValidationReason.CITATION_MEMBERSHIP);
+        assertThat(failed.metadata().sends()).isEqualTo(baseline.metadata().sends()).isEqualTo(1);
+        assertThat(failed.toString()).doesNotContain(PAYLOAD);
+        assertThat(artifacts()).isEmpty();
+    }
+
+    @Test void successfulWriteLeavesOnlyTheFinalArtifact() throws Exception {
+        var capture = DialogueOutputCapture.enabled(dir);
+        rejected(rejectedWire(), s03(), adapter(capture));
+        assertThat(artifacts()).singleElement().satisfies(f -> assertThat(f.getFileName().toString()).doesNotStartWith(".").endsWith(".txt"));
+    }
+
+    /** The same per-file byte cap applies to the raw UTF-16LE format. */
+    @Test void rawUtf16FormatIsBoundedByTheSameByteCap() throws Exception {
+        var capture = DialogueOutputCapture.enabled(dir);
+        var meta = new ExtractionMetadata("m", "v6", "v2", Duration.ZERO, 1, null, null);
+        String over = "y".repeat(DialogueOutputCapture.MAX_BYTES / 2) + "\ud800";   // (MAX/2 + 1) units = MAX + 2 bytes
+        assertThatThrownBy(() -> FactDialogueResponseValidator.validate(over, s03(), meta, capture)).isInstanceOf(ExtractionException.class);
+        assertThat(artifacts()).isEmpty();
+        String fits = "y".repeat(1000) + "\ud800";
+        assertThatThrownBy(() -> FactDialogueResponseValidator.validate(fits, s03(), meta, capture)).isInstanceOf(ExtractionException.class);
+        assertThat(artifacts()).singleElement().satisfies(f -> assertThat(Files.size(f)).isEqualTo(2002));
+    }
+
     /** A link or junction whose target lies inside a Git checkout is refused; the decision uses the real destination. */
     @Test void linkedDestinationInsideACheckoutIsRefused() throws Exception {
         Path checkout = Files.createDirectory(dir.resolve("checkout2"));

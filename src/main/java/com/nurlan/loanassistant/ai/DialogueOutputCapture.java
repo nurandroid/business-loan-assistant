@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.UUID;
 
@@ -18,15 +19,29 @@ import java.util.UUID;
  * the validation outcome. Responses rejected before output text reaches the validator are outside this class.
  */
 public final class DialogueOutputCapture {
-    /** The existing raw HTTP response limit; the UTF-8 size of the saved text never exceeds it. */
+    /** The existing raw HTTP response limit; the bytes written per file, in either format, never exceed it. */
     static final int MAX_BYTES = 2097152;
     private static final Logger LOG = LoggerFactory.getLogger(DialogueOutputCapture.class);
     private static final DialogueOutputCapture DISABLED = new DialogueOutputCapture(null);
 
     /** The resolved (real) destination: symbolic links and junctions are already followed. */
     private final Path directory;
+    private final TempWriter writer;
 
-    private DialogueOutputCapture(Path directory) { this.directory = directory; }
+    /** Writes and closes the temporary file; a seam so a regression can fail after some bytes are written. */
+    interface TempWriter { void write(Path temp, byte[] bytes) throws IOException; }
+
+    private static final TempWriter FILE_WRITER = (temp, bytes) ->
+            Files.write(temp, bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+
+    private DialogueOutputCapture(Path directory) { this(directory, FILE_WRITER); }
+
+    private DialogueOutputCapture(Path directory, TempWriter writer) { this.directory = directory; this.writer = writer; }
+
+    /** Test seam: as {@link #enabled(Path)} with a replacement temporary-file writer. */
+    static DialogueOutputCapture enabled(Path configured, TempWriter writer) {
+        return new DialogueOutputCapture(enabled(configured).directory, writer);
+    }
 
     public static DialogueOutputCapture disabled() { return DISABLED; }
 
@@ -91,7 +106,16 @@ public final class DialogueOutputCapture {
             if (!directory.toRealPath().equals(directory)) throw new IOException("destination changed");
             String name = input.attemptId() + "-round" + input.expectedRound() + "-" + reason.name() + "-"
                     + UUID.randomUUID() + (raw ? ".utf16le.bin" : ".txt");
-            Files.write(directory.resolve(name), bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            // Write and close a temporary file in the validated directory, then rename it atomically: an interrupted
+            // write never leaves an incomplete file under a final capture name.
+            Path temp = directory.resolve(".capture-" + UUID.randomUUID() + ".tmp");
+            try {
+                writer.write(temp, bytes);
+                Files.move(temp, directory.resolve(name), StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException | RuntimeException failed) {
+                try { Files.deleteIfExists(temp); } catch (IOException | RuntimeException ignored) { /* best effort */ }
+                throw failed;
+            }
         } catch (IOException | RuntimeException failed) {
             // Safe metadata only: no path, no exception message, no payload.
             LOG.warn("Evaluation output capture failed for attempt {} round {} reason {}",
