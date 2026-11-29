@@ -131,3 +131,41 @@ Rerun the focused regressions and full local gates on the corrected
 implementation. Return the exact HEAD, check results and log paths for
 independent repeat review. TASK-037 remains paused pending publication and
 green merge-SHA CI.
+
+## Executor report — correction round
+
+Corrected implementation commit `50d7b225c34f1654c097499af312a2ff8f3717e8`
+(based on `334d00fc81d18d119ea60061bb78b9851347105b`). Local stubs only; no paid calls.
+
+- **Capture coverage.** `FactDialogueResponseValidator` now captures the `CAPACITY`
+  envelope as well as every `Rejected` reason; the original kind and reason are
+  unchanged. The bound is the UTF-8 size of the text, at most 2,097,152 bytes (the
+  raw response limit), so `TEXT_BOUNDS` text above 262,144 units that fits the bound is
+  saved. Tests: capacity envelope and `TEXT_BOUNDS` captured through the adapter; text
+  above the byte bound (ASCII and multi-byte) and an HTTP body above 2 MiB create no
+  artifact.
+- **Destination.** `DialogueOutputCapture.enabled` resolves `toRealPath()` before the
+  Git-ancestry, directory and writability checks and keeps the real path; each write
+  re-resolves and refuses a changed destination. A symlink or junction into a
+  checkout is refused (test creates a symlink, else an NTFS junction, in an isolated
+  temp directory); a link to a directory outside Git is accepted.
+- **Instruction v6** (still unpublished, edited in place): the inability rule applies
+  only to genuinely missing information; with two incompatible claims already present,
+  "cannot say which is right / keep both" keeps `CONFLICT` with both original
+  citations and adds no candidate.
+- **Frozen inputs.** `src/test/resources/task038/frozen-scenarios.json` holds S03 and
+  S07V12 copied unchanged from the TASK-037 frozen file (CI has no evaluation-output
+  folder). `FrozenScenarioDialogueIntegrationTest` drives the real HTTP service and
+  production adapter with loopback responses: S03 (CONFLICT, one revenue question,
+  explicit answer, KNOWN 650000 citing the answer; first operation unchanged), S07V12
+  (four topics asked once in order, revenue answer before the expense answer, five
+  operations, expense CONFLICT with both original citations, no USER_ANSWER
+  candidate), and an enabled-capture write failure compared with a successful write:
+  same public failure, `ai_extractions` row (status, error code, sends, accounting,
+  reservation) and `ai_provider_sends` ledger; payload absent from API and logs.
+- **Results.** `git diff --check` clean. Focused run (conflict/capture, frozen
+  integration, adapter, S12, upgrade, race tests) passed. `.\tools\verify-all.ps1`
+  PASSED on this tree: `verify` 342 tests, `ui-e2e` 41 tests, zero failures, errors
+  or skips. Logs: `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261129-095355-828e810d`
+  (`verify.log`, `ui-e2e.log`, `summary.json`).
+- **Gaps.** Live v6 behavior remains unverified (TASK-037 continuation).
