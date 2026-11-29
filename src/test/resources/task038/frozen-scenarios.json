@@ -1,0 +1,46 @@
+{
+  "note": "Fictional data only. S03 and S07V12 copied unchanged from the TASK-037 frozen scenarios so TASK-038 tests run in CI without the evaluation-output folder.",
+  "scenarios": [
+    {
+      "id": "S03",
+      "title": "Revenue stated as two conflicting values; entrepreneur resolves it",
+      "application": {
+        "businessName": "ООО «Кофе-Тест»",
+        "industry": "Общественное питание",
+        "businessAgeMonths": 24,
+        "requestedAmount": 700000,
+        "termMonths": 18,
+        "loanPurpose": "Закупка кофемашины и расходных материалов",
+        "businessDescription": "Кофейня работает два года. В заявке на аренду указана выручка за июнь 2026 года 800000 рублей в месяц. В управленческой справке за тот же месяц выручка за июнь 2026 года составляет 650000 рублей в месяц. Расходы 420000 рублей в месяц. Платежей по кредитам нет, никаких обязательств нет. Погашение — из выручки кофейни."
+      },
+      "askedTopics": ["MONTHLY_REVENUE"],
+      "answers": {"MONTHLY_REVENUE": "Верная цифра — 650000 рублей в месяц за июнь, в заявке на аренду была ошибка."},
+      "expectAfterFirst": {"MONTHLY_REVENUE": ["CONFLICT", null, null], "OPERATING_EXPENSES": ["KNOWN", 420000, "MONTH"], "EXISTING_OBLIGATION_PAYMENTS": ["NONE", null, null], "REPAYMENT_SOURCE": ["KNOWN"]},
+      "expectFinal": {"MONTHLY_REVENUE": ["KNOWN", 650000, "MONTH"], "OPERATING_EXPENSES": ["KNOWN", 420000, "MONTH"], "EXISTING_OBLIGATION_PAYMENTS": ["NONE", null, null], "REPAYMENT_SOURCE": ["KNOWN"]},
+      "plannedOperations": {"dialogue": 2}
+    },
+    {
+      "id": "S07V12",
+      "title": "V12 variant: conflicting monthly expenses left unresolved; four topics asked once",
+      "application": {
+        "businessName": "ИП «Мастерская Тест-07»",
+        "industry": "Изготовление мебели на заказ",
+        "businessAgeMonths": 14,
+        "requestedAmount": 450000,
+        "termMonths": 12,
+        "loanPurpose": "Закупка материалов для изготовления мебели",
+        "businessDescription": "Небольшая мастерская по изготовлению мебели на заказ. Заказы поступают нерегулярно. В справке бухгалтера расходы за месяц указаны 200000 рублей в месяц, а в моей тетради за тот же месяц расходы составляют 260000 рублей в месяц. Остальных цифр по доходам и обязательствам я сейчас назвать не могу."
+      },
+      "askedTopics": ["MONTHLY_REVENUE", "OPERATING_EXPENSES", "EXISTING_OBLIGATION_PAYMENTS", "REPAYMENT_SOURCE"],
+      "answers": {
+        "MONTHLY_REVENUE": "Выручку по месяцам я не считал, назвать её не могу.",
+        "OPERATING_EXPENSES": "Какая из двух цифр по расходам верная, я сейчас сказать не могу, оставьте обе.",
+        "EXISTING_OBLIGATION_PAYMENTS": "Не помню, есть ли у меня действующие платежи по кредитам; документов под рукой нет.",
+        "REPAYMENT_SOURCE": "Пока не решил, за счёт чего буду погашать кредит."
+      },
+      "expectAfterFirst": {"MONTHLY_REVENUE": ["UNKNOWN", null, null], "OPERATING_EXPENSES": ["CONFLICT", null, null], "EXISTING_OBLIGATION_PAYMENTS": ["UNKNOWN", null, null], "REPAYMENT_SOURCE": ["UNKNOWN"]},
+      "expectFinal": {"MONTHLY_REVENUE": ["UNKNOWN", null, null], "OPERATING_EXPENSES": ["CONFLICT", null, null], "EXISTING_OBLIGATION_PAYMENTS": ["UNKNOWN", null, null], "REPAYMENT_SOURCE": ["UNKNOWN"]},
+      "plannedOperations": {"dialogue": 5}
+    }
+  ]
+}

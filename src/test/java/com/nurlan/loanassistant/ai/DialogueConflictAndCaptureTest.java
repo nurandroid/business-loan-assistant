@@ -225,12 +225,83 @@ class DialogueConflictAndCaptureTest {
         } finally { logger.detachAppender(appender); }
     }
 
-    @Test void oversizeOutputIsNotWritten() throws Exception {
+    /** Text above the validator's 262144-unit limit that still fits the approved byte bound reaches capture, reason intact. */
+    @Test void textBoundsRejectionWithinTheByteBoundIsCapturedThroughTheAdapter() throws Exception {
         var capture = DialogueOutputCapture.enabled(dir);
-        String huge = "x".repeat(DialogueOutputCapture.MAX_CHARS + 1);
+        String longText = "x".repeat(262145);
+        stub.ok(longText);
+        var thrown = org.junit.jupiter.api.Assertions.assertThrows(ExtractionException.class, () -> adapter(capture).process(s03()));
+        assertThat(thrown.kind()).isEqualTo(ExtractionException.Kind.INVALID_RESPONSE);
+        assertThat(thrown.reason()).isEqualTo(DialogueValidationReason.TEXT_BOUNDS);
+        assertThat(thrown.metadata().sends()).isEqualTo(1);
+        assertThat(artifacts()).singleElement().satisfies(file -> {
+            assertThat(file.getFileName().toString()).contains("-TEXT_BOUNDS-");
+            assertThat(Files.readString(file, StandardCharsets.UTF_8)).isEqualTo(longText);
+        });
+    }
+
+    @Test void capacityEnvelopeIsCapturedAndKeepsItsReason() throws Exception {
+        var capture = DialogueOutputCapture.enabled(dir);
+        var wire = OpenAiBusinessFactsExtractorTest.JSON.createObjectNode().put("capacityExceeded", true);
+        wire.putNull("result");
+        stub.ok(wire.toString());
+        var thrown = org.junit.jupiter.api.Assertions.assertThrows(ExtractionException.class, () -> adapter(capture).process(s03()));
+        assertThat(thrown.kind()).isEqualTo(ExtractionException.Kind.INVALID_RESPONSE);
+        assertThat(thrown.reason()).isEqualTo(DialogueValidationReason.CAPACITY);
+        assertThat(artifacts()).singleElement().satisfies(file -> {
+            assertThat(file.getFileName().toString()).contains("-CAPACITY-");
+            assertThat(Files.readString(file, StandardCharsets.UTF_8)).isEqualTo(wire.toString());
+        });
+    }
+
+    /** Beyond the byte bound nothing is written; this is separate from an oversized HTTP response, which never reaches validation. */
+    @Test void outputAboveTheByteBoundAndOversizedHttpResponsesCreateNoArtifact() throws Exception {
+        var capture = DialogueOutputCapture.enabled(dir);
+        String huge = "x".repeat(DialogueOutputCapture.MAX_BYTES + 1);
         assertThatThrownBy(() -> FactDialogueResponseValidator.validate(huge, s03(),
+                new ExtractionMetadata("m", "v6", "v2", Duration.ZERO, 1, null, null), capture))
+                .isInstanceOfSatisfying(ExtractionException.class, e -> assertThat(e.reason()).isEqualTo(DialogueValidationReason.TEXT_BOUNDS));
+        // multi-byte text: the byte size, not the character count, is bounded
+        String wide = "я".repeat(DialogueOutputCapture.MAX_BYTES / 2 + 1);
+        assertThatThrownBy(() -> FactDialogueResponseValidator.validate(wide, s03(),
                 new ExtractionMetadata("m", "v6", "v2", Duration.ZERO, 1, null, null), capture)).isInstanceOf(ExtractionException.class);
         assertThat(artifacts()).isEmpty();
+        // raw HTTP body above 2 MiB is rejected by the transport before any output text exists
+        stub.ok("y".repeat(DialogueOutputCapture.MAX_BYTES + 1024));
+        int before = stub.requests.size();
+        assertThatThrownBy(() -> adapter(capture).process(s03())).isInstanceOf(ExtractionException.class);
+        assertThat(stub.requests.size()).isEqualTo(before + 1);
+        assertThat(artifacts()).isEmpty();
+    }
+
+    /** A link or junction whose target lies inside a Git checkout is refused; the decision uses the real destination. */
+    @Test void linkedDestinationInsideACheckoutIsRefused() throws Exception {
+        Path checkout = Files.createDirectory(dir.resolve("checkout2"));
+        Files.createDirectory(checkout.resolve(".git"));
+        Path target = Files.createDirectory(checkout.resolve("captured"));
+        Path outside = Files.createDirectory(dir.resolve("outside"));
+        Path link = outside.resolve("link");
+        boolean linked = false;
+        try { Files.createSymbolicLink(link, target); linked = true; }
+        catch (java.io.IOException | UnsupportedOperationException | SecurityException noPrivilege) { /* try a junction */ }
+        if (!linked && System.getProperty("os.name").toLowerCase().contains("win")) {
+            Process p = new ProcessBuilder("cmd", "/c", "mklink", "/J", link.toString(), target.toString()).redirectErrorStream(true).start();
+            p.getInputStream().readAllBytes();
+            linked = p.waitFor() == 0 && Files.isDirectory(link);
+        }
+        Assertions.assertTrue(linked, "neither a symbolic link nor a junction could be created in the isolated test directory");
+        assertThat(link.toRealPath()).isEqualTo(target.toRealPath());
+        assertThatThrownBy(() -> DialogueOutputCapture.enabled(link)).isInstanceOf(IllegalStateException.class)
+                .hasMessageNotContaining(link.toString()).hasMessageNotContaining(target.toString());
+        // a link to a directory outside any checkout is accepted and writes to the resolved destination
+        Path safe = Files.createDirectory(dir.resolve("safe-target"));
+        Path safeLink = outside.resolve("safe-link");
+        if (Files.isSymbolicLink(link)) Files.createSymbolicLink(safeLink, safe);
+        else {
+            Process p = new ProcessBuilder("cmd", "/c", "mklink", "/J", safeLink.toString(), safe.toString()).redirectErrorStream(true).start();
+            p.getInputStream().readAllBytes(); p.waitFor();
+        }
+        assertThat(DialogueOutputCapture.enabled(safeLink).isEnabled()).isTrue();
     }
 
     @Test void captureConfigurationIsRestricted() throws Exception {

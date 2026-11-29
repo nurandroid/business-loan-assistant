@@ -80,7 +80,10 @@ final class FactDialogueResponseValidator {
             if(sufficient) for(State state:List.of(revenue.state(),expenses.state(),obligations.state(),source.state()))
                 require(SUFFICIENT_WITH_CONFLICT, state!=State.CONFLICT);
             return new FactDialogueResult(new FactModelResult(new BusinessFacts(revenue,expenses,obligations,source),question,sufficient),metadata);
-        } catch (ExtractionException safe) { throw safe;
+        } catch (ExtractionException safe) {
+            // The capacity envelope is an INVALID_RESPONSE that reached validation: captured like any other rejection.
+            if (safe.kind() == ExtractionException.Kind.INVALID_RESPONSE) capture.captureRejected(json, input, safe.reason());
+            throw safe;
         } catch (Rejected rejected) {
             capture.captureRejected(json, input, rejected.reason);
             throw ExtractionException.invalidDialogue(metadata, rejected.reason);
