@@ -99,4 +99,35 @@ No REVIEW.txt (not requested for this task).
 
 ## Review and architect decision
 
-Pending independent review.
+**Changes requested (2026-11-29).** Independent primary review of
+`d5335ac1bc65b73d71868012a213eea0f167a3bf`, report
+[`.reviews/TASK-038-review.md`](../../.reviews/TASK-038-review.md).
+The reviewer ran `git diff --check` and 57 focused tests successfully and
+inspected the full-gate logs from `6d4fcaa05350710ea6a5084cf1b67353c0e41aaa`
+(336 verify tests and 41 browser tests). All provider checks used local stubs.
+
+- **P2 — capture coverage.** Capture the explicit capacity envelope and
+  validator-level oversized text when the HTTP body passed the transport
+  bound. Apply the agreed byte bound for capture. Preserve the original
+  `INVALID_RESPONSE` reason, including `CAPACITY` and `TEXT_BOUNDS`, and
+  distinguish these tests from oversize HTTP rejection before validation.
+- **P2 — output destination.** Resolve the actual output location before
+  validating Git ancestry and writing. Reject destinations inside a checkout,
+  including paths reached through symlinks or junctions. Cover a linked
+  destination in an isolated test directory and document the restricted
+  directory or mount required for evaluation.
+- **P2 — S07 instruction.** State explicitly that inability to choose between
+  two existing incompatible claims preserves `CONFLICT` and both original
+  citations. Scope the inability-to-answer `UNKNOWN` rule to missing
+  information without an existing conflict.
+- **P3 — frozen evidence.** Use the frozen S03 and S07V12 descriptions and
+  answers. Drive the real service through initial and post-answer operations
+  using loopback responses. Verify persisted transitions, citations and
+  preceding operation history, including the S07 revenue answer before the
+  expense answer. Verify the public failure and durable accounting when
+  enabled capture cannot write.
+
+Rerun the focused regressions and full local gates on the corrected
+implementation. Return the exact HEAD, check results and log paths for
+independent repeat review. TASK-037 remains paused pending publication and
+green merge-SHA CI.
