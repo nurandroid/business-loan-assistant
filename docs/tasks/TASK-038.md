@@ -220,3 +220,28 @@ Corrected implementation commit `a1b1d490332d9925ea4d78f3d4f1903b7a8cbffc`
   `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261129-105005-b34501b0`
   (`verify.log`, `ui-e2e.log`, `summary.json`).
 - **Gaps.** Live v6 behavior remains unverified (TASK-037 continuation).
+
+### Review of the second correction and architect decision (2026-11-29)
+
+**Changes requested** on `210e6ed9a11acd5395c2946f24924e436bd5b668`.
+The [independent review](../../.reviews/TASK-038-review.md) confirmed lossless
+recovery of the unpaired code unit and the restricted-directory requirement.
+The architect keeps the remaining correction within the capture boundary
+and its operating documentation.
+
+- **P2 — publish complete artifacts only.** Write and close a temporary
+  file in the validated destination directory before atomically renaming it
+  to the final capture name. If writing or atomic publication fails, the
+  final name must not appear. Attempt temporary-file cleanup and preserve
+  the original validation failure, send count and accounting. Test failure
+  after some bytes have been written and verify that no final artifact exists.
+- **P3 — document one byte cap for both formats.** Describe UTF-8 `*.txt`
+  and raw UTF-16LE code units `*.utf16le.bin` together. Apply the common cap
+  of 2,097,152 written bytes per artifact to either format.
+
+The reviewer reproduced `git diff --check` and 18 focused tests and inspected
+the executor's successful gates on clean `a1b1d490332d9925ea4d78f3d4f1903b7a8cbffc`
+(344 verify tests and 41 browser tests). The intervening commit contains only
+the executor report. All provider checks used local stubs. Run focused checks
+and both full local gates on the corrected implementation and return its
+exact HEAD and log references for repeat review. TASK-037 remains paused.
