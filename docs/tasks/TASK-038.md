@@ -270,3 +270,20 @@ Corrected implementation commit `4af9ce4c3725cf039bc7463aa7dc5718fba5ed56`
   `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261129-111713-a6a7747d`
   (`verify.log`, `ui-e2e.log`, `summary.json`). Live v6 behavior remains unverified
   (TASK-037 continuation).
+
+### Final review and architect acceptance (2026-11-29)
+
+- **Primary review: PASS** on `bb36b038e9595b0106a3cfc738a67acdd553b4eb`.
+  The final static review closed P3. The documentation now gives the two
+  capture formats and the same 2 MiB limit per file. The preceding review
+  at `cf8a5c799188fc3bd53c06e1ab302c8bb24ee6fc` closed P2 and reproduced
+  68 focused tests, including interruption after a partial temporary write.
+  See [the independent report](../../.reviews/TASK-038-review.md).
+- Both full local gates passed on clean implementation
+  `4af9ce4c3725cf039bc7463aa7dc5718fba5ed56` (347 verify tests and 41 browser
+  tests). The reviewed HEAD adds only the executor report and capture
+  documentation relative to that implementation. `git diff --check` passed.
+- **Architect decision: accepted.** The offline evidence and final review
+  meet the correction and capture criteria. Live v6 behavior remains to be
+  checked in TASK-037. Publication awaits owner approval of the exact final
+  HEAD. Resume TASK-037 after green merge-SHA CI.
