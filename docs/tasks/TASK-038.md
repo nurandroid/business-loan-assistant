@@ -169,3 +169,30 @@ Corrected implementation commit `50d7b225c34f1654c097499af312a2ff8f3717e8`
   or skips. Logs: `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261129-095355-828e810d`
   (`verify.log`, `ui-e2e.log`, `summary.json`).
 - **Gaps.** Live v6 behavior remains unverified (TASK-037 continuation).
+
+### Repeat review and architect decision (2026-11-29)
+
+**Changes requested** on `dcdfc0cbf609bcadc62b4cf608179fe95f424a4b`.
+The [independent repeat review](../../.reviews/TASK-038-review.md) closed
+the four original findings and reported two remaining issues.
+
+- **P2 — preserve rejected text losslessly.** The SDK can expose a Java string
+  with an unpaired UTF-16 code unit. Capture currently replaces it with `?`
+  during UTF-8 encoding. Keep the existing UTF-8 artifact for representable
+  text. For unpaired code units, use a reversible, clearly identified encoding
+  if it fits the existing byte cap. If exact retention fails, treat it as a
+  capture failure and produce no altered artifact. Preserve the original
+  validation reason, send count and accounting. Add a synthetic SDK or loopback
+  regression that compares the recovered UTF-16 code units with the original,
+  and verifies the byte bound and absence of partial or altered output.
+- **P3 — document the destination.** Next to the opt-in settings in
+  `docs/decisions.md`, require an access-restricted host directory or
+  dedicated evaluation mount outside Git for the isolated fictional REAL run.
+
+The reviewer ran `git diff --check` and 63 focused tests. The executor's
+correction-round logs describe a dirty tree at `334d00f`, so the reviewer
+reran the full gate on clean `dcdfc0c`. Both stages passed: 342 verify tests
+and 41 browser tests. Logs: `%TEMP%\bla-verify-all\20261129-101238-aeb2fddf`.
+All provider checks were offline. Rerun the focused regressions and both
+gates on the next clean implementation commit. Return the exact HEAD and
+log references for independent review. TASK-037 remains paused.
