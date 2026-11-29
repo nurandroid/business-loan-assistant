@@ -245,3 +245,28 @@ the executor's successful gates on clean `a1b1d490332d9925ea4d78f3d4f1903b7a8cbf
 the executor report. All provider checks used local stubs. Run focused checks
 and both full local gates on the corrected implementation and return its
 exact HEAD and log references for repeat review. TASK-037 remains paused.
+
+## Executor report — atomic capture write
+
+Corrected implementation commit `4af9ce4c3725cf039bc7463aa7dc5718fba5ed56`
+(based on `bc5c242c39235f335f1a9187483a514f11b0c77e`). Local stubs only; no paid calls.
+
+- **P2 — atomic write.** `DialogueOutputCapture` writes and closes a temporary
+  `.capture-*.tmp` file in the validated real directory, then renames it atomically to
+  the final name. On a write or rename failure it removes the temporary file (best
+  effort), leaves no final artifact, logs only safe metadata and keeps the original
+  validation failure. Regression `interruptedWriteLeavesNoFinalArtifactOrTemporaryFile`
+  fails after half the bytes are written: same reason as an uncaptured run,
+  sends=1, no final or temporary file, payload absent from the exception. The earlier
+  integration test still compares public failure, `ai_extractions` and the send ledger
+  for a failed write.
+- **P3 — formats.** `docs/decisions.md` documents UTF-8 `*.txt` and raw UTF-16LE
+  `*.utf16le.bin` together with the 2,097,152-byte per-file cap on written bytes in
+  either format; a regression covers the cap for the raw format (over the cap: no
+  file; just within: exactly 2 bytes per code unit).
+- **Results.** `git diff --check` clean; focused regressions passed;
+  `.\tools\verify-all.ps1` PASSED on the clean implementation commit: `verify` 347
+  tests, `ui-e2e` 41 tests, zero failures, errors or skips. Logs:
+  `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261129-111713-a6a7747d`
+  (`verify.log`, `ui-e2e.log`, `summary.json`). Live v6 behavior remains unverified
+  (TASK-037 continuation).
