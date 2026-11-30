@@ -154,4 +154,17 @@ rehearsal. README uses a generic `bla-demo` project name; the rehearsal used
 
 ## Review and architect decision
 
-Pending.
+**Accepted by the architect on 2026-11-30.** The final independent review
+approved `0f9497f0068c1a489e1b1784171d5dfc7babf696` and closed the remaining
+Compose isolation finding. See `.reviews/TASK-043-review.md`.
+
+The README and recording script reflect the verified workflow and evidence.
+The saved rehearsal and screenshots show all three verdicts and the manager
+flow. The documented Compose invocations select `-f compose.yaml` and the
+explicit `bla-demo` or `bla-local` project. The launch blocks force DEMO
+mode. The configuration evidence and saved rehearsal support acceptance.
+The final follow-up checked the documentation and configuration evidence.
+It did not rerun the full suite or the browser rehearsal. Recording the video
+remains the owner's step.
+
+The executor publishes after owner approval of the exact acceptance HEAD.
