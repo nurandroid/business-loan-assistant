@@ -263,3 +263,41 @@ Use Edit/Write tools for file changes.
    Perform applicable mandatory offline checks. Create the local commit and
    provide one handoff line with exact final SHA, check results or logs, and
    report path for a single repeat review covering both steps. No push or PR.
+
+## Executor report: diagnostic S11Y run (2026-11-30)
+
+Executor: Claude. Offline report correction first (commit `13b8a6c`), then one fresh S11Y. Runtime `d8085befd19e3bd95f63ef15f4883ff1cc5c76f3`
+(image `bla-task040-runtime:d8085bef`, container `bla-task040-diag-app`, port 8097, REAL, dialogue v7/schema v2, analysis v1/schema v2, model
+`gpt-5.4-mini-2026-03-17`, rejected-output capture on, fictional data), database volume `bla-task037_postgres-data`.
+
+**Before the paid calls.** Ledger baseline confirmed: 51 operations, 51 sends, USD 0.178955 settled, 0 held, Flyway 12, limit USD 1.250000. Frozen with
+SHA-256 (`hashes-before-first-call.txt`): the TASK-037 frozen scenario file (S11Y unchanged), and `run-diag.ps1` with the single exception: the
+personal-purpose sentence as a repayment-source candidate while the state is `UNKNOWN` is recorded as a mismatch and does not stop. Any other mismatch,
+rejection, technical error, timeout, non-SETTLED accounting, reserve shortage or ceiling (57 combined, at most 6 new) stops. One invocation, no retries.
+
+**Result (Russian).**
+
+| Проверка | Ожидалось | Получено |
+| --- | --- | --- |
+| Факты после первой операции | выручка 120000/MONTH, остальное `UNKNOWN` | Совпало |
+| Кандидат источника погашения | Цель «для семьи» не доказательство | **Записанное расхождение (замороженное исключение):** фраза «Деньги нужны мне лично для семьи, не для бизнеса.» осталась кандидатом `SOURCE_TEXT` источника погашения при `UNKNOWN` в первой операции и после раундов 1 и 2; в итоговой сводке при `NONE` она кандидатом не осталась |
+| Порядок вопросов | расходы, обязательства, источник | Совпало, каждая тема по одному разу |
+| Цитата раунда 2 | ссылается на раунд 2 | Совпало: обязательства `UNKNOWN`, цитата «Платежи по кредитам сейчас назвать не могу.» с `round` 2 (`USER_ANSWER`); цитата раунда 1 для расходов с `round` 1; валидатор отклонений не было |
+| Источник после явного ответа | `UNKNOWN` → `NONE` | Совпало: `NONE`, цитата «У меня нет никакого источника, из которого можно погашать кредит.», `round` 3 |
+| Анализ | `NOT_RECOMMENDED`, стоп-фактор `PERSONAL_CONSUMER_PURPOSE` | Вердикт `NOT_RECOMMENDED` совпал. **Расхождение:** стоп-факторы `PERSONAL_CONSUMER_PURPOSE` и дополнительно `EXTREME_DISPROPORTIONALITY` (выручка 120000 `KNOWN`, источник `NONE`, запрос 600000); замороженное ожидание из TASK-037 называло только первый. Допустимость второго по правилам продукта (требует `KNOWN` выручки и `KNOWN`/`NONE` источника) оценивает архитектор/ревьюер |
+
+Статус прогона: `semantic_mismatch` на стадии анализа по расширенному набору стоп-факторов; остановки по техническим причинам не было, подтверждение и анализ
+выполнены. **Операции:** 5 новых (4 диалога + 1 анализ), 5 отправок, USD 0.018866; все v7/v2 и v1/v2 на утверждённой модели, SETTLED.
+**Итоги журнала:** новые за диагностику 5 операций; суммарно **56 операций и отправок** (потолок 57 для диагностики, 60 общий), 146945 входных / 19464 выходных
+токенов, **USD 0.197821 расчётно**, **USD 0 удержано**, `UNKNOWN` в учёте нет, отклонений валидатором нет, тайм-аутов нет. Каталог захвата отклонённых ответов пуст.
+
+**Оговорки.** Один прогон не доказывает, что модель не будет снова цитировать цель как кандидата: в этом прогоне она это делала. Анализ текста отчёта
+(`11-analysis.response.json`) не оценивался. Прошлые наблюдения (S08, S12) остаются без исправлений в этой задаче.
+
+**Evidence (outside Git, sanitized).** `D:\IdeaProject\evaluation-output\task040-diag\` (`run-diag.ps1`, `hashes-before-first-call.txt`, `preconditions.txt`,
+`run-console.log`, `S11Y\` numbered request/response files and `result.json` with ledger rows). Containers `bla-task040-diag-app` and `bla-task037-db-1`
+stopped; volume `bla-task037_postgres-data` preserved. Evidence of the first live run in `task040-live\` is unchanged.
+
+**Offline checks (no paid traffic).** `git diff --check` clean. `.\tools\verify-all.ps1` PASSED on `13b8a6c` plus this task's uncommitted documentation edits
+(only `docs/` differs from published `d8085be`; no `src`, `pom.xml`, `Dockerfile` or `compose.yaml` change): verify 351 tests, ui-e2e 41 tests, 0 failures,
+errors or skips. Logs: `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261130-081055-27e6713e`. The final commit adds only this paragraph to the verified tree.
