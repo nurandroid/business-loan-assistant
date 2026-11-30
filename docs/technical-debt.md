@@ -44,7 +44,7 @@ with `UNKNOWN` in both the saved operation and public summary. Their settled
 estimates were USD 0.011434 and USD 0.011642 (USD 0.023076 total, eight sends,
 no new UNKNOWN reserve). The agreed semantic closure criterion is met.
 
-## S12-DIALOGUE-RULE — rejected response interrupts final clarification
+## S12-DIALOGUE-RULE — rejected response interrupts final clarification — CLOSED for V12
 
 On 2026-11-27, the second canonical S12 run in the v4 series failed on the fourth
 operation, after accepting S12-A3. Operation `7da05f57-b6ef-4f35-8912-dfe6f2a2af8b`
@@ -56,7 +56,7 @@ with no recorded reason. The connection between the two failures is unknown.
 The evaluation stopped without a retry. TASK-032 published finer offline-tested
 diagnostics through [PR #11](https://github.com/nurandroid/business-loan-assistant/pull/11).
 Neither of the two later approved canonical runs reproduced the rejection. Its
-original cause remains unknown and this technical defect stays open.
+original cause was not established.
 
 TASK-032 (offline) split `DIALOGUE_RULE` into `SUFFICIENT_WITH_QUESTION`,
 `INSUFFICIENT_WITHOUT_QUESTION`, `QUESTION_AT_ROUND_LIMIT` and
@@ -64,8 +64,13 @@ TASK-032 (offline) split `DIALOGUE_RULE` into `SUFFICIENT_WITH_QUESTION`,
 condition. The change preserves all acceptance rules.
 
 TASK-036 later removed `question` and `sufficient` from the provider response on V12, so
-these four codes are reachable only on the pre-V12 contract. The original cause of the
-2026-11-27 rejection remains unknown and this defect stays open.
+these four codes are reachable only on the pre-V12 contract.
+
+Closed for the current workflow on 2026-11-30. Canonical S12 on v7/v2
+preserved `UNKNOWN` and reached `INSUFFICIENT_INFORMATION` in
+[TASK-039](tasks/TASK-039.md). The original pre-V12 cause remains unknown.
+The old contract remains for compatibility. The numerical comparison error
+in the S12 analysis is a separate report-quality observation.
 
 ## Incomplete provider usage accounting — CLOSED by TASK-024
 

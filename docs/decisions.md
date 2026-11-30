@@ -194,6 +194,30 @@ This document records the agreed decisions and why they were chosen. Product beh
   При публикации указать это в PR. Сохранение имени соответствует правилу
   сохранять существующие ветки и позволяет однозначно связать отчёт
   с уже проверенным коммитом.
+- **2026-11-30 — TASK-039 закрыта с зафиксированными расхождениями.**
+  Живой этап опубликован через
+  [PR #20](https://github.com/nurandroid/business-loan-assistant/pull/20),
+  merge `324bbc6c95d159bf0690da2e20adff09d9fea4d0`. По отчёту о публикации
+  оба чека PR и [CI на merge SHA](https://github.com/nurandroid/business-loan-assistant/actions/runs/46367745688)
+  зелёные. Независимое ревью и приёмка подтвердили достаточность отчёта
+  об оценке с сохранением расхождений S11Y и ограничений остальных наблюдений.
+  Итоговый журнал: 56 операций, USD 0.197821 расчётно, USD 0 удержано.
+- **2026-11-30 — S12-DIALOGUE-RULE закрыт для актуального пути.**
+  В TASK-036 схема V12 убрала поля провайдера `question` и `sufficient`,
+  к которым относились старые проверки. В TASK-039 канонический S12
+  на v7/v2 дошёл до анализа с `INSUFFICIENT_INFORMATION` и сохранил
+  источник `UNKNOWN`. Этого достаточно для закрытия как снятого с
+  актуального пути. Причина исходного отказа v4/v1 неизвестна, исправление
+  старого контракта не подтверждено. Ошибка сравнения сумм в отчёте S12
+  сохраняется как отдельное наблюдение.
+- **2026-11-30 — Номер TASK-040 пропущен**, поскольку `task/040-live-v7-evaluation` уже использована для живого этапа TASK-039.
+- **2026-11-30 — Владелец одобрил TASK-041.** Документируем резервное
+  копирование, восстановление и обновление схемы и проверяем их на одной
+  изолированной вымышленной базе. Это закрывает пробел в доказательствах
+  восстановления без риска для DEMO и пилота. Записи о закрытии TASK-039
+  и S12-DIALOGUE-RULE входят в ветку TASK-041. N+1 и палитру вынесли
+  в отдельную небольшую задачу перед финальной демонстрацией, чтобы
+  ограничить TASK-041 проверкой восстановления.
 - **The architect defines requirements, contracts, and task order.** This keeps each implementation task bounded and aligned with the agreed system design.
 - **An executor implements one bounded task on its own branch and performs the required checks.** The executor reports the resulting commit and evidence; work is not implicitly merged or published.
 - **The primary reviewer is Codex in a separate session, GPT-6.2 Sol, High, for every task.** The reviewer checks the exact commit and diff, reproduces checks where possible, and writes only the Git-ignored `.reviews/TASK-NNN-review.md`. The architect reads the report in the shared checkout.

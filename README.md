@@ -121,6 +121,8 @@ docker compose down --volumes
 
 Removing the volume permanently deletes its database contents.
 
+For backup, restore into a new empty volume, schema upgrade and returning to the previous version, see [database recovery](docs/database-recovery.md).
+
 ## Run tests
 
 The foundation and HTTP integration tests start real PostgreSQL containers through Testcontainers, so Docker must be available.

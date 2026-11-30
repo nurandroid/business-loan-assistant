@@ -1,6 +1,7 @@
 # TASK-039 — Correct dialogue citation and repayment-source extraction
 
-**Owner-approved and ready for offline implementation on 2026-11-29.**
+**Closed on 2026-11-30 with live evaluation discrepancies recorded.**
+Owner approved offline implementation on 2026-11-29.
 Complexity M, medium risk. Branch `task/039-dialogue-citation-and-source`,
 based on `origin/main` at `086382f63c0fc1f48a661f2700c152483d53f921`.
 Carry the TASK-037 closeout records with this branch.
@@ -326,4 +327,9 @@ USD 0.197821 settled estimate and USD 0 held.
 The final review reproduced `git diff --check` on the documentation delta.
 The earlier executor verification recorded 351 backend and 41 browser tests;
 full verification was not repeated for the final documentation delta.
-Publication awaits owner approval of the exact acceptance HEAD.
+Published through [PR #20](https://github.com/nurandroid/business-loan-assistant/pull/20)
+from approved HEAD `942a14bbf0b8e3f306521379e84dbe786c025231` on
+`task/040-live-v7-evaluation`. The publication report confirms both PR
+checks passed, ordinary merge `324bbc6c95d159bf0690da2e20adff09d9fea4d0`,
+and green `verify` and `ui-e2e` on that SHA in
+[main CI](https://github.com/nurandroid/business-loan-assistant/actions/runs/46367745688).

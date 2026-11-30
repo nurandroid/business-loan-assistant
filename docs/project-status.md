@@ -1,14 +1,25 @@
 # Project Status
 
-## Active task — TASK-039
+## Active task — TASK-041
 
-- [TASK-039](tasks/TASK-039.md): the offline v7 stage was published through
-  [PR #19](https://github.com/nurandroid/business-loan-assistant/pull/19).
-  The live-stage report on `task/040-live-v7-evaluation` requires review
-  corrections. The owner approved one diagnostic S11Y run after the offline
-  report correction. Submit both results on one final SHA for repeat review.
+- [TASK-041](tasks/TASK-041.md) is owner-approved and ready on
+  `task/041-database-recovery`. Document and rehearse backup, restore, and
+  schema upgrade on an isolated fictional database. The DEMO and pilot
+  environments remain protected.
 
-## Latest completed task — TASK-037
+## Latest completed task — TASK-039
+
+- [TASK-039](tasks/TASK-039.md) closed with recorded discrepancies. The
+  offline v7 stage was published through
+  [PR #19](https://github.com/nurandroid/business-loan-assistant/pull/19)
+  and the live stage through
+  [PR #20](https://github.com/nurandroid/business-loan-assistant/pull/20).
+  The publication report confirms both jobs passed on the
+  [main merge SHA](https://github.com/nurandroid/business-loan-assistant/actions/runs/46367745688)
+  `324bbc6c95d159bf0690da2e20adff09d9fea4d0`. The combined ledger ended at
+  56 operations, USD 0.197821 settled estimate and USD 0 held.
+
+## Previous completed task — TASK-037
 
 - [TASK-037](tasks/TASK-037.md) closed through
   [PR #18](https://github.com/nurandroid/business-loan-assistant/pull/18).
@@ -20,7 +31,8 @@
   was not run. The ledger records 26 operations, USD 0.092440 settled estimate
   and USD 0 held. Any further paid execution needs separate owner authorization.
 - The PR records the independent-review exemption for the owner-directed
-  role edit in `AGENTS.md`. S11Y and S12 remain open.
+  role edit in `AGENTS.md`. S11Y and S12 were left open at this closeout.
+  See TASK-039 for subsequent results.
 
 ## Previous completed task — TASK-038
 
@@ -62,15 +74,19 @@ Complete these stages in order:
    Assign one status: `confirmed` (подтверждено), `partial` (частично), or
    `unconfirmed` (не подтверждено). The resulting table is the basis for final
    acceptance and determines which verification gaps remain.
-4. **TASK-036 and TASK-038 — complete.** V12 fact dialogue uses instruction
+4. **TASK-036 and TASK-038 — complete.** V12 fact dialogue used instruction
    v6 and schema v2 without provider fields `question` and `sufficient`.
    Pre-V12 compatibility is preserved. Rejected output capture is evaluation-only.
-5. **TASK-037 — complete.** S11Y and S12 are open (S11Y stopped technically,
-   S12 not run). Further analysis and any paid run need a separate task
-   decided by the owner; the old run scope is not a standing authorization.
-6. **Backup and recovery.** Document the backup, restore, and upgrade procedure.
-   Verify recovery on an isolated database with fictional data.
-7. **Final demonstration.** Run the entrepreneur and manager workflow from a
+5. **TASK-037 — complete.** S11Y and S12 were left open at closeout and
+   were covered in TASK-039.
+6. **TASK-039 — complete.** V12 uses v7/v2. The live evaluation is published
+   with the S11Y semantic mismatches and other limitations recorded in the task.
+7. **TASK-041 — active.** Document backup, restore, and schema upgrade.
+   Verify them on an isolated database with fictional data.
+8. **Deferred technical debt.** Plan a separate small task for N+1 reads in
+   fact-attempt listing and the unified interface palette before the final
+   demonstration. Both are outside TASK-041.
+9. **Final demonstration.** Run the entrepreneur and manager workflow from a
    clean start. Update README, prepare screenshots and a short video, distinguish
    DEMO from REAL in the presentation, and check the result against the table.
 
@@ -85,7 +101,8 @@ Complete these stages in order:
 - [TASK-030-S12](technical-debt.md#task-030-s12--undetermined-repayment-source-saved-as-none--closed)
   is closed. Both separately approved canonical v4 follow-up runs reached the
   summary with `UNKNOWN` in the saved operation and the public summary.
-  The separate `S12-DIALOGUE-RULE` technical defect stays open.
+  The separate `S12-DIALOGUE-RULE` item was closed for V12 after S12
+  completed on v7/v2 in TASK-039. The original pre-V12 cause remains unknown.
 - The [engineering standard v1.2](AI-Assisted-Engineering-Standard.md) and the
   [TASK-030-S12 defect](technical-debt.md) were published through PR #9.
 
