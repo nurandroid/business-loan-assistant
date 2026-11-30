@@ -94,6 +94,9 @@ verification used only loopback/test adapters. See [decisions](decisions.md) and
 
 ## N+1 reads in fact-attempt listing
 
+**Resolved in TASK-042:** `FactAttemptRepository.list` now uses four SELECT statements regardless of the number of attempts
+(attempts, dialogues, operation histories, confirmations), covered by `FactAttemptListQueryCountIntegrationTest`. The text below is the historical description.
+
 `FactAttemptRepository.list` loads the attempts of an application with one query and
 then calls `map` for each row. `map` issues a dialogue query and an operation-history
 query per attempt and, for a CONFIRMED attempt, one more confirmation query. The number of
@@ -104,6 +107,9 @@ table for all attempts of the application) that keeps every response contract, o
 saved representation unchanged.
 
 ## Unified interface color palette
+
+**Resolved in TASK-042:** all concrete colors are defined in one custom-property block of `styles.css`; contrast and screenshots are recorded in the TASK-042 report.
+The text below is the historical description.
 
 The web interface uses colors that evolved task by task. Deferred task: unify the palette
 to dark green, white `#FFFFFF`, dark gray and neutral shades, without changing the
