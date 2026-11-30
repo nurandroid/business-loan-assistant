@@ -44,12 +44,14 @@ not a bank decision and no real lending happens.
 ```powershell
 $env:LOAN_AI_MODE = 'DEMO'                  # force DEMO even if OPENAI_API_KEY is set
 $env:APP_PORT = '8094'
-docker compose -p bla-demo down --volumes   # only the project named bla-demo
-docker compose -p bla-demo up --build -d
+docker compose -f compose.yaml -p bla-demo down --volumes   # only the project named bla-demo
+docker compose -f compose.yaml -p bla-demo up --build -d
 ```
 
-Always pass `-p <name>`: the name selects the Compose project, so these commands cannot
-touch any other project or volume. Choose a name and a free port of your own.
+Run these from the repository root. Always pass both `-f compose.yaml` and `-p <name>`:
+they take the file and the project name from the command line, not from an inherited
+`COMPOSE_FILE` or `COMPOSE_PROJECT_NAME`, so the commands cannot touch any other project
+or volume. Choose a name and a free port of your own.
 
 Open <http://localhost:8094> once `/actuator/health` reports `UP`. Details are in the
 [DEMO walkthrough](docs/demo-web.md); the recording plan is the
@@ -89,7 +91,7 @@ needs no API key. Roles in the web interface are educational: there is no authen
 ```powershell
 $env:LOAN_AI_MODE = 'DEMO'
 $env:APP_PORT = '8096'
-docker compose -p bla-local up --build -d
+docker compose -f compose.yaml -p bla-local up --build -d
 ```
 
 The application listens on `127.0.0.1:$APP_PORT` (default 8080 if unset); pick a free
@@ -99,8 +101,8 @@ not published on the host. Check readiness with `/actuator/health`, which must r
 `"status":"UP"`.
 
 ```powershell
-docker compose -p bla-local down            # keeps the named database volume
-docker compose -p bla-local down --volumes  # permanently deletes this project's database
+docker compose -f compose.yaml -p bla-local down            # keeps the named database volume
+docker compose -f compose.yaml -p bla-local down --volumes  # permanently deletes this project's database
 ```
 
 A different project name (`-p`) means a different database. Copy `.env.example` to

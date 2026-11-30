@@ -126,6 +126,27 @@ were not touched.
 No command was executed against Docker in this round. `git diff --check` is run before
 the commit.
 
+**Review corrections after d3b6f45 (docs only; verify-all not repeated).**
+1. Every `docker compose up/down` in README.md and `docs/demo-web.md` now has
+   `-f compose.yaml -p <name>`; README says to run from the repository root and why.
+   `docs/demo/video-script.md` has no compose commands and says so.
+2. Checked with `docker compose -f compose.yaml -p <name> config --format json` only
+   (no `up`/`down`, no containers started; output filtered to project, volume names,
+   `LOAN_AI_MODE`, port, so no secrets were printed). Spoiled environment:
+   `COMPOSE_FILE` pointing to a decoy file, `COMPOSE_PROJECT_NAME=bla-task023`,
+   `LOAN_AI_MODE=REAL` and a dummy `OPENAI_API_KEY`. Test dotenv: a scratch copy of
+   `compose.yaml` with `.env` holding `LOAN_AI_MODE=REAL` and `APP_PORT=8092`; also the
+   repo root with its real `.env` (not read or shown). Results, all four cases (demo and
+   local blocks, scratch and repo root): project `bla-demo` / `bla-local`, volume only
+   `bla-demo_postgres-data` / `bla-local_postgres-data`, `LOAN_AI_MODE=DEMO`, port 8094 /
+   8096 as set by the block. Control without `-f`: the decoy file was selected, which
+   confirms the reviewer's finding and the need for `-f`. The `down` commands use the
+   same `-f`/`-p` pair, so they resolve to the same project; they were not executed.
+   No `bla-demo` or `bla-local` containers exist.
+3. Video script step 9 cue now states what the list shows with default filters
+   (current application data and active confirmations, any review state).
+8092, `bla-task023` and 8093 were not touched.
+
 **Deviations and gaps.** Screenshots were taken by script, not by hand. No video was
 recorded (owner's step). The demo stack on port 8094 is left running for the owner's
 rehearsal. README uses a generic `bla-demo` project name; the rehearsal used

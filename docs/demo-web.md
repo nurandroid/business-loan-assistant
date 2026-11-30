@@ -12,8 +12,8 @@ See [the correction contract](api/fact-corrections.md).
 
 
 Start a separate DEMO project, for example
-`$env:LOAN_AI_MODE='DEMO'; $env:APP_PORT='8094'; docker compose -p bla-demo up --build -d`
-(always pass `-p`; see the README), then open http://localhost:8094. No API key is needed. This is a fictional preliminary review,
+`$env:LOAN_AI_MODE='DEMO'; $env:APP_PORT='8094'; docker compose -f compose.yaml -p bla-demo up --build -d`
+(from the repository root; always pass `-f` and `-p`; see the README), then open http://localhost:8094. No API key is needed. This is a fictional preliminary review,
 not a bank decision. Use the default product `working-capital-demo-v1`, 18% annual.
 
 The start form offers two DEMO examples: **Быстрый пример: пекарня** (this section) and
