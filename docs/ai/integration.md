@@ -545,15 +545,19 @@ and hand the collected facts to the person for review (TASK-023); it is not a
 financial-sufficiency claim. A provider may return true with UNKNOWN facts, but
 not with CONFLICT. Before round five, the raw proposal pairs true with a null
 question and false with a question; at five its question is always null.
-**Current state (TASK-036): the provider contract depends on the storage generation.
-On a database at V12 or later, new REAL operations use `fact-dialogue-instruction-v6.txt`
-(TASK-038; v5 stays as a historical file) and `fact-dialogue-schema-v2.json` (provider
-format name `fact_dialogue_v2`) and record instructionVersion `v6` with schemaVersion `v2`.
+**Current state: the provider contract depends on the storage generation.**
+On a database at V12 or later, new REAL operations use `fact-dialogue-instruction-v7.txt`
+(TASK-039; v5 and v6 stay as historical files) and `fact-dialogue-schema-v2.json` (provider
+format name `fact_dialogue_v2`) and record instructionVersion `v7` with schemaVersion `v2`.
 v6 resolves a conflict only on an explicit same-fact, same-period correction that disavows the
-other claim, and requires exact contiguous citations. Before V12 (no topic storage) new REAL
+other claim, and requires exact contiguous citations. v7 instructs the model to select the answer
+that supports the fact in its question context, copy that entry's `number` to the candidate's
+`round`, and check the quote within that entry's `answer`. Loan purpose alone leaves the
+repayment source `UNKNOWN`. Explicit absence of a repayment source still supports `NONE`.
+Java checks exact quote membership in the referenced answer. Before V12 (no topic storage) new REAL
 operations keep `fact-dialogue-instruction-v4.txt` with schema `v1` (`fact_dialogue_v1`),
 recorded as `v4`/`v1`. New DEMO operations keep `v1`/`v1`; historical v1/v2/v3/v4 rows keep
-their recorded versions and are never rewritten.** The server chooses the contract
+their recorded versions and are never rewritten. The server chooses the contract
 (`FactDialogueContract`, from the same topic-column boundary that already enables planning);
 it is not sent to the provider and is not a public setting.
 **V12 contract (facts only).** A successful provider `result` contains only `facts`, with
@@ -575,9 +579,12 @@ to its result is ignored on V12 and revalidated as facts only.
 **Pre-V12 contract.** The four dialogue-rule validation codes (`SUFFICIENT_WITH_QUESTION`,
 `INSUFFICIENT_WITHOUT_QUESTION`, `QUESTION_AT_ROUND_LIMIT`, `SUFFICIENT_WITH_CONFLICT`) and the
 v4/v1 provider contract remain for databases below V12. They cannot occur for a V12
-operation. TASK-036 adds no live provider validation: v5/v2 (now v6/v2) is verified only against a loopback
-stub, and the model's compliance with the new instruction is a separate, owner-approved live
-evaluation.
+operation.
+
+**Verification.** TASK-036 verified v5/v2 against a loopback stub. [TASK-037](../tasks/TASK-037.md)
+records subsequent live runs with v5/v2 and v6/v2. v7/v2 has offline evidence only. Live
+evaluation of v7 requires separate owner approval.
+
 **TASK-027 orchestration (history).** Under the v4/v1 envelope the provider returned its
 validated facts plus question/sufficient suggestions (v3/v1 when TASK-027 was written);
 `FactAdvanceService` did not publish those two suggestions either: the planner chose the fixed
@@ -590,7 +597,7 @@ The following TASK-023 paragraph is history and is superseded for new REAL opera
 when the person says the information is unknown and repeating the question would add
 nothing; it is not a rule that any unknown fact ends the dialogue. The v1 file is kept
 as history; stored operations keep their recorded version. At TASK-023 new REAL
-operations recorded `v2` (now `v5` on V12, `v4` before it, see above); new DEMO operations (no model is
+operations recorded `v2`; new DEMO operations (no model is
 called) keep `v1`.
 
 Separate limits: 16 candidates/fact (64 total), quote/string values 256 UTF-16,

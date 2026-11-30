@@ -495,7 +495,7 @@ class OpenAiFactDialogueAdapterTest {
   assertThat(thrown).isNotNull();
   assertThat(stub.requests.size()).isEqualTo(before+1);
   assertThat(thrown.getCause()).isNull(); assertThat(thrown.getSuppressed()).isEmpty();
-  assertThat(thrown.metadata().instructionVersion()).isEqualTo("v6"); assertThat(thrown.metadata().schemaVersion()).isEqualTo("v2");
+  assertThat(thrown.metadata().instructionVersion()).isEqualTo("v7"); assertThat(thrown.metadata().schemaVersion()).isEqualTo("v2");
   assertThat(thrown.toString()).doesNotContain(PRIVATE);
   return thrown;
  }
@@ -506,12 +506,12 @@ class OpenAiFactDialogueAdapterTest {
  }
 
  @Test void factsOnlyContractSelectsInstructionV5AndSchemaV2AndLeavesThePreV12RequestAlone() throws Exception {
-  String v4=res("fact-dialogue-instruction-v4.txt"),v5=res("fact-dialogue-instruction-v6.txt");
+  String v4=res("fact-dialogue-instruction-v4.txt"),v5=res("fact-dialogue-instruction-v7.txt");
   var legacy=OpenAiBusinessFactsExtractorTest.JSON.readTree(res("fact-dialogue-schema-v1.json"));
   var factsOnly=OpenAiBusinessFactsExtractorTest.JSON.readTree(res("fact-dialogue-schema-v2.json"));
   assertThat(FactDialogueContract.QUESTION_AND_READINESS.instructionVersion()).isEqualTo("v4");
   assertThat(FactDialogueContract.QUESTION_AND_READINESS.schemaVersion()).isEqualTo("v1");
-  assertThat(FactDialogueContract.FACTS_ONLY.instructionVersion()).isEqualTo("v6");
+  assertThat(FactDialogueContract.FACTS_ONLY.instructionVersion()).isEqualTo("v7");
   assertThat(FactDialogueContract.FACTS_ONLY.schemaVersion()).isEqualTo("v2");
   // the new schema differs from v1 only by dropping question and sufficient from the successful result
   var v2Result=factsOnly.at("/properties/result/anyOf/1");
@@ -530,7 +530,7 @@ class OpenAiFactDialogueAdapterTest {
 
   stub.ok(factsOnlyWire().toString());
   var result=adapter().process(factsOnlyInput(0));
-  assertThat(result.metadata().instructionVersion()).isEqualTo("v6");assertThat(result.metadata().schemaVersion()).isEqualTo("v2");
+  assertThat(result.metadata().instructionVersion()).isEqualTo("v7");assertThat(result.metadata().schemaVersion()).isEqualTo("v2");
   assertThat(result.result().question()).isNull();assertThat(result.result().sufficient()).isFalse();
   var req=stub.requests.getFirst();
   assertThat(req.path("instructions").asText()).isEqualTo(v5);

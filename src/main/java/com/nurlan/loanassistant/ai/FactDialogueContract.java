@@ -14,7 +14,7 @@ public enum FactDialogueContract {
      * V12 and later: the provider returns only the four facts with evidence. Java selects the topic, the fixed
      * question wording and the move to the summary (ClarificationPlanner).
      */
-    FACTS_ONLY("v6", "v2", "fact-dialogue-instruction-v6.txt", "fact-dialogue-schema-v2.json", "fact_dialogue_v2");
+    FACTS_ONLY("v7", "v2", "fact-dialogue-instruction-v7.txt", "fact-dialogue-schema-v2.json", "fact_dialogue_v2");
 
     private final String instructionVersion;
     private final String schemaVersion;

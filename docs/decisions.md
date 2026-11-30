@@ -111,6 +111,29 @@ This document records the agreed decisions and why they were chosen. Product beh
 - **2026-11-29 — Дозапуск TASK-037.** Владелец принял результаты продолжения
   и поручил исполнителю дозапустить только S11Y и S12 в пределах прежних
   лимитов и правил остановки, чтобы собрать недостающие наблюдения.
+- **2026-11-29 — TASK-037 закрыта с открытыми случаями.** Опубликована через
+  [PR #18](https://github.com/nurandroid/business-loan-assistant/pull/18), merge
+  `086382f63c0fc1f48a661f2700c152483d53f921`. Владелец подтвердил зелёные
+  `verify` и `ui-e2e` на merge SHA в `main` и отметку в PR об освобождении
+  правки роли в `AGENTS.md` от независимого ревью. S11Y остановился на
+  третьей операции (`INVALID_RESPONSE/CITATION_MEMBERSHIP`), S12 не
+  запускался. Учтено 26 из 33 операций, USD 0.092440 расчётных расходов,
+  USD 0 удержаний. Оба случая остаются открытыми, поскольку ожидаемые
+  исходы не наблюдались.
+- **2026-11-29 — Владелец одобрил только офлайн-этап TASK-039.**
+  Разобрать привязку цитаты к раунду и ошибочный `KNOWN` в S11Y.
+  Начать с точечной правки инструкции. Java менять только при воспроизводимом
+  дефекте проверки, сохранив отклонение цитат из чужого раунда. Такой порядок
+  ограничивает изменения диагностированными причинами и сохраняет защиту
+  привязки доказательств. Записи о закрытии TASK-037 входят в ветку TASK-039.
+- **2026-11-29 — Рамки платного этапа TASK-039 приняты как черновик.**
+  Владелец отложил разрешение на запуск до результатов офлайн-этапа.
+  Черновик: S11Y → S12, 10 новых операций, 36 суммарно и USD 1.25 суммарно
+  с учётом USD 0.092440 расходов и удержаний, прежние правила остановки.
+  Если инструкция изменится, до отдельного одобрения оценить необходимость
+  одного или двух живых регрессионных сценариев, включая S07 как кандидата,
+  и обосновать итоговый потолок. Оценка нужна из-за возможного влияния
+  правки на ранее пройденные диалоги.
 - **The architect defines requirements, contracts, and task order.** This keeps each implementation task bounded and aligned with the agreed system design.
 - **An executor implements one bounded task on its own branch and performs the required checks.** The executor reports the resulting commit and evidence; work is not implicitly merged or published.
 - **The primary reviewer is Codex in a separate session, GPT-6.2 Sol, High, for every task.** The reviewer checks the exact commit and diff, reproduces checks where possible, and writes only the Git-ignored `.reviews/TASK-NNN-review.md`. The architect reads the report in the shared checkout.

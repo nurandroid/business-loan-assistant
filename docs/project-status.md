@@ -1,17 +1,27 @@
 # Project Status
 
-## Active task — TASK-037
+## Active task — TASK-039
 
-- [TASK-037](tasks/TASK-037.md) is paused after a second technical stop. On
+- [TASK-039](tasks/TASK-039.md) is owner-approved and ready for the offline
+  stage on `task/039-dialogue-citation-and-source`. Diagnose the S11Y citation
+  and repayment-source issues, make a minimal correction, and verify offline.
+  A paid run requires separate owner approval.
+
+## Latest completed task — TASK-037
+
+- [TASK-037](tasks/TASK-037.md) closed through
+  [PR #18](https://github.com/nurandroid/business-loan-assistant/pull/18).
+  The owner confirmed `verify` and `ui-e2e` passed on main merge SHA
+  `086382f63c0fc1f48a661f2700c152483d53f921`. On
   the v6/v2 continuation S03, S07 and S08–S10 met their expectations. The
   executor then ran `S11Y`; its third dialogue operation was rejected
   (`INVALID_RESPONSE`, `CITATION_MEMBERSHIP`), so S11Y has no verdict and S12
   was not run. The ledger records 26 operations, USD 0.092440 settled estimate
   and USD 0 held. Any further paid execution needs separate owner authorization.
-- The continuation branch carries the TASK-036 and TASK-038 closeouts and
-  the owner-approved rule for recording architect decisions.
+- The PR records the independent-review exemption for the owner-directed
+  role edit in `AGENTS.md`. S11Y and S12 remain open.
 
-## Latest completed task — TASK-038
+## Previous completed task — TASK-038
 
 - [TASK-038](tasks/TASK-038.md) closed through
   [PR #17](https://github.com/nurandroid/business-loan-assistant/pull/17).
@@ -54,7 +64,7 @@ Complete these stages in order:
 4. **TASK-036 and TASK-038 — complete.** V12 fact dialogue uses instruction
    v6 and schema v2 without provider fields `question` and `sufficient`.
    Pre-V12 compatibility is preserved. Rejected output capture is evaluation-only.
-5. **TASK-037 — paused.** S11Y and S12 are open (S11Y stopped technically,
+5. **TASK-037 — complete.** S11Y and S12 are open (S11Y stopped technically,
    S12 not run). Further analysis and any paid run need a separate task
    decided by the owner; the old run scope is not a standing authorization.
 6. **Backup and recovery.** Document the backup, restore, and upgrade procedure.

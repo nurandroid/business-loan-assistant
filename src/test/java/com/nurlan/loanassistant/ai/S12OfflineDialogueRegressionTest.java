@@ -219,7 +219,7 @@ class S12OfflineDialogueRegressionTest {
         var operation = operations.get(operations.size() - 1);
         assertThat(operation.path("status").asText()).isEqualTo("FAILED");
         assertThat(operation.path("error").path("code").asText()).isEqualTo("INVALID_RESPONSE");
-        assertThat(operation.path("metadata").path("instructionVersion").asText()).isEqualTo("v6");
+        assertThat(operation.path("metadata").path("instructionVersion").asText()).isEqualTo("v7");
         assertThat(operation.path("metadata").path("schemaVersion").asText()).isEqualTo("v2");
         assertThat(failed.body()).doesNotContain("SHAPE").doesNotContain("reason").doesNotContain(PRIVATE);
         UUID operationId = UUID.fromString(operation.path("operationId").asText());
@@ -270,7 +270,7 @@ class S12OfflineDialogueRegressionTest {
     /** TASK-031/036: instruction v5 and schema v2 are what the production adapter sends and records on V12; UNKNOWN and NONE stay distinct. */
     @Test void undeterminedRepaymentSourceStaysUnknownAndExplicitAbsenceStaysNone() throws Exception {
         JsonNode s12 = JSON.readTree(Files.readString(Path.of("evaluation/corpus-v1/S12.json")));
-        String v5 = new String(OpenAiFactDialogueAdapterTest.class.getResourceAsStream("/ai/fact-dialogue-instruction-v6.txt")
+        String v5 = new String(OpenAiFactDialogueAdapterTest.class.getResourceAsStream("/ai/fact-dialogue-instruction-v7.txt")
                 .readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         // The stub reports no usage, so each send keeps its UNKNOWN reservation; the isolated test database gets room for eight.
         jdbc.update("UPDATE ai_budget SET limit_usd = 50 WHERE id = 1");
@@ -298,13 +298,13 @@ class S12OfflineDialogueRegressionTest {
             var operations = a.path("operations");
             assertThat(operations).hasSize(4);
             for (var operation : operations) {
-                assertThat(operation.path("metadata").path("instructionVersion").asText()).isEqualTo("v6");
+                assertThat(operation.path("metadata").path("instructionVersion").asText()).isEqualTo("v7");
                 assertThat(operation.path("metadata").path("schemaVersion").asText()).isEqualTo("v2");
             }
             assertThat(operations.get(3).path("result").path("facts")).isEqualTo(a.path("facts"));
             UUID attemptId = UUID.fromString(a.path("attemptId").asText());
             assertThat(jdbc.queryForList("SELECT DISTINCT instruction_version FROM ai_extractions WHERE attempt_id = ?",
-                    String.class, attemptId)).containsExactly("v6");
+                    String.class, attemptId)).containsExactly("v7");
             assertThat(jdbc.queryForList("SELECT DISTINCT schema_version FROM ai_extractions WHERE attempt_id = ?",
                     String.class, attemptId)).containsExactly("v2");
             assertThat(jdbc.queryForObject("""

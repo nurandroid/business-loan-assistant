@@ -1,6 +1,6 @@
 # TASK-037 — Final live evaluation of the V12 workflow
 
-**Paused after the continuation's technical stop.** Initial run approved on 2026-11-28.
+**Closed on 2026-11-29 with S11Y and S12 open.** Initial run approved on 2026-11-28.
 The owner approved a continuation after TASK-038 is published.
 Complexity M, medium risk. Branch `task/037-final-live-evaluation`.
 Published runtime base `2476fdebd79088d8ace396c7b1062cfbec603881`.
@@ -299,6 +299,7 @@ before a verdict, and S12 was not run. Both remain open. The final review
 reproduced `git diff --check`. The most recent full run was on the earlier
 documentation tree (347 backend and 41 browser tests).
 
-The owner-directed role edit in `AGENTS.md` is exempt from independent review.
-Record that exemption in the PR. Publication awaits owner approval of the
-exact HEAD containing this acceptance record.
+Published through [PR #18](https://github.com/nurandroid/business-loan-assistant/pull/18)
+at merge SHA `086382f63c0fc1f48a661f2700c152483d53f921`. The owner confirmed
+that `verify` and `ui-e2e` passed on that SHA in `main` and that the PR records
+the independent-review exemption for the owner-directed role edit in `AGENTS.md`.
