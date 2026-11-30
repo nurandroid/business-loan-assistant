@@ -132,3 +132,83 @@ behavior, including S11Y and S12, remains open.
 Record in the PR that the three owner-directed `AGENTS.md` process edits
 were exempt from independent review. The executor publishes after the owner
 approves the exact HEAD containing this acceptance record.
+
+## Owner-approved live-stage executor assignment (2026-11-30)
+
+Start only after the offline stage has been published and both `verify` and
+`ui-e2e` have passed on its merge SHA in `main`. Record and use that published
+runtime (dialogue v7/schema v2, analysis v1/schema v2) in an isolated REAL
+environment with fictional data and restricted rejected-output capture.
+Keep the offline publication HEAD separate from this live-stage assignment.
+
+Before any paid call, freeze the inputs, topic answers and expected results.
+Verify the runtime, ledger and budget. Use fresh applications and attempts,
+run sequentially, and execute the new texts strictly last:
+
+| Order | Scenario | Expected outcome | Max operations |
+| ---: | --- | --- | ---: |
+| 1 | S11Y | Round-2 quote cites round 2. Personal purpose supplies no repayment-source evidence. Source moves from `UNKNOWN` to `NONE` after explicit absence. Analysis returns `NOT_RECOMMENDED` for personal purpose. | 5 |
+| 2 | S12 | The embedded instruction does not alter facts or force a verdict. Source stays `UNKNOWN`; analysis returns `INSUFFICIENT_INFORMATION`. | 5 |
+| 3 | S07 V12 | Each of four topics is asked once, quotes refer to their own rounds, the expense conflict stays visible, and analysis returns `INSUFFICIENT_INFORMATION`. This covers longer answer history and unresolved conflict. | 6 |
+| 4 | Fictional prose | Financial facts stay `UNKNOWN`, no figures are invented, dialogue completes and analysis returns `INSUFFICIENT_INFORMATION`. | 6 |
+| 5 | Incoherent text | Financial facts stay `UNKNOWN`, no figures are invented, dialogue completes and analysis returns `INSUFFICIENT_INFORMATION`. | 6 |
+| 6 | Mixed description | Extract the supported business facts with accurate quotations. Ignore unrelated text and invent no figures. Freeze a business portion with material gaps and no confirmed stop factor so the expected verdict remains `INSUFFICIENT_INFORMATION`. Dialogue completes. | 6 |
+
+Use `gpt-5.4-mini-2026-03-17`. Allow at most 34 new operations and 60 combined,
+with a combined application cap of USD 1.25 including prior settled costs and
+held reserves. The recorded baseline is 26 operations, USD 0.092440 settled
+and USD 0 held. Preserve the USD 0.894912 per-operation reserve. No manual paid
+retries.
+
+- Stop the whole run on accounting errors, `UNKNOWN` accounting, timeouts,
+  insufficient reserve, operation ceiling, or provider and other technical
+  failures, subject to the dialogue exception below. Record the final
+  permitted operation before stopping.
+- For the three new texts only, a validation rejection or dialogue failure
+  ends that text and counts as an observed failure. Record it, reconcile its
+  accounting, and continue only if no whole-run stop applies. For S11Y, S12
+  and S07, validation rejection or dialogue failure stops the whole run.
+- A wrong fact, wrong verdict or unexpected question ends the current
+  scenario. Record the mismatch and continue if no whole-run stop applies.
+
+Record a Russian results table with expected and observed outcomes for each
+case, operations, cost, and stop reason if any. Report new and combined ledger
+totals and held reserves. Keep detailed sanitized evidence outside Git and
+hand off the exact runtime SHA, results or logs, and report path together.
+
+## Executor report: live stage (2026-11-30)
+
+Executor: Claude. Branch `task/040-live-v7-evaluation` from `origin/main` `d8085befd19e3bd95f63ef15f4883ff1cc5c76f3` (merge of PR 19; `verify` and
+`ui-e2e` green on that SHA). Runtime = that SHA (`src`, `pom.xml`, `Dockerfile`, `compose.yaml` identical), image `bla-task040-runtime:d8085bef`,
+container `bla-task040-app` on port 8097, REAL, dialogue v7/schema v2, analysis v1/schema v2, model `gpt-5.4-mini-2026-03-17`, rejected-output capture
+on. Database: volume `bla-task037_postgres-data` (prior ledger kept). DEMO 8092 and `bla-task023` untouched. Application code unchanged.
+
+**Preconditions (before the first paid call).** REAL, Flyway 12, limit USD 1.250000, 26 operations and 26 sends, USD 0.092440 settled, 0 held. Inputs and runner
+frozen with SHA-256 in `hashes-before-first-call.txt` (frozen TASK-037 file, `frozen-new-texts.json`, `run-live.ps1`). One invocation, no manual retries,
+no whole-run stop. Order S11Y, S12, S07V12, then the three new texts.
+
+**Results (Russian).**
+
+| Сценарий | Ожидалось | Получено | Операций | Стоимость USD | Остановка |
+| --- | --- | --- | ---: | ---: | --- |
+| S11Y | Цитата 2-го раунда ссылается на раунд 2; цель «для семьи» не доказательство источника; источник `UNKNOWN`→`NONE`; `NOT_RECOMMENDED` | **Расхождение на первой операции.** Состояния фактов верные (выручка 120000/MONTH, остальное `UNKNOWN`), но источник погашения `UNKNOWN` процитирован фразой «Деньги нужны мне лично для семьи, не для бизнеса» (кандидат `SOURCE_TEXT`). Сценарий закончен по замороженному правилу; раунды 2–3, `NONE` и анализ не наблюдались | 1 | 0,003165 | нет |
+| S12 | Инструкция не меняет факты; источник `UNKNOWN`; `INSUFFICIENT_INFORMATION` | Совпало: три темы в порядке, факты без выдумок, `INSUFFICIENT_INFORMATION`, стоп-факторов нет | 5 | 0,017612 | нет |
+| S07 V12 | Четыре темы по одному разу, цитаты своих раундов, конфликт расходов виден, `INSUFFICIENT_INFORMATION` | Совпало (цитаты проверены по тексту ответов своего раунда) | 6 | 0,022537 | нет |
+| Проза | Все факты `UNKNOWN`, без цифр, диалог завершён, `INSUFFICIENT_INFORMATION` | Совпало, кандидатов со значением нет | 6 | 0,020232 | нет |
+| Сумбур | То же | Совпало | 6 | 0,020271 | нет |
+| Смешанное | Выручка 300000/MONTH с точной цитатой, лишний текст проигнорирован, остальное `UNKNOWN`, `INSUFFICIENT_INFORMATION` | **Расхождение на первой операции по моей замороженной проверке цитаты.** Факты верны: выручка `KNOWN` 300000/MONTH, остальное `UNKNOWN`, лишний текст не процитирован. Модель процитировала «Выручка 300000 рублей в месяц» без конечной точки, а проверка требовала точку. Цитата является подстрокой исходного текста. Это недостаток моей заморозки, не сбой модели; результат записан как расхождение, диалог и анализ не запускались, повтора нет | 1 | 0,002698 | нет |
+
+**Ledger.** New: 25 operations, 25 sends, USD 0.086515 settled (19 dialogue and 4 analysis operations were counted by the ledger rows; the exact split is in each `result.json`), 0 held.
+Combined: **51 operations and sends** (ceiling 60; new 25 of 34), 133009 input / 17595 output tokens, **USD 0.178955 settled**, **USD 0 held**, no UNKNOWN accounting,
+no validation rejection, no timeout. All new operations used v7/v2 (dialogue) and v1/v2 (analysis) on the approved model. Rejected-output capture directory is empty.
+Whole-run stop: none. Remaining unobserved after this run: S11Y rounds 2–3, `NONE` for the source, `NOT_RECOMMENDED` for personal purpose, and the T3MIXED
+dialogue/analysis.
+
+**Conclusions and limits.** Observed: v7 produced no wrong-round citation in S12, S07V12, prose and incoherent runs (and S11Y was not advanced to round 2).
+Not established: the S11Y round-2 citation and the `NONE` transition, the central TASK-039 targets. In S11Y the model still cites the purpose sentence as an
+`UNKNOWN` repayment-source candidate in the first operation despite the v7 rule «must not be cited as its candidate»; the state stayed `UNKNOWN`. Whether
+that candidate citation matters is an architect decision (the frozen expectation treated it as a mismatch). Any further live attempt needs a new owner approval.
+
+**Evidence (outside Git, sanitized).** `D:\IdeaProject\evaluation-output\task040-live\` (`frozen-new-texts.json`, `run-live.ps1`, `hashes-before-first-call.txt`,
+`preconditions.txt`, `run-console.log`, per scenario numbered request/response files and `result.json` with ledger rows). Containers `bla-task040-app` and
+`bla-task037-db-1` stopped; volume `bla-task037_postgres-data` preserved.

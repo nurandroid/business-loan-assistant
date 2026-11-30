@@ -134,6 +134,27 @@ This document records the agreed decisions and why they were chosen. Product beh
   одного или двух живых регрессионных сценариев, включая S07 как кандидата,
   и обосновать итоговый потолок. Оценка нужна из-за возможного влияния
   правки на ранее пройденные диалоги.
+- **2026-11-30 — Приёмка офлайн-этапа TASK-039.** Независимое повторное
+  ревью `a42d13ed6c8a95b4968f3b361e090bd985cfc1b4` закрыло три замечания
+  без новых. Принята точечная правка инструкции v7/v2 с сохранением
+  проверки цитат Java. По логам исполнителя прошли 351 серверный и 41
+  браузерный тест. Это основание принять офлайн-этап. Для публикации
+  требуется одобрение владельцем точного итогового HEAD. Три процессные
+  правки в `AGENTS.md` освобождены владельцем от независимого ревью.
+- **2026-11-30 — Владелец одобрил живой этап TASK-039 после публикации
+  офлайн-этапа.** Порядок S11Y → S12 → S07 → проза → сумбурный текст →
+  смешанное описание ставит обязательные и регрессионный сценарии перед
+  новыми входами. В трёх новых случаях отклонение валидатором или сбой
+  диалога завершает только текущий текст с записью результата, чтобы
+  сохранить независимые наблюдения по остальным. Ошибки учёта, тайм-аут,
+  `UNKNOWN` в учёте, нехватка резерва и потолок останавливают весь прогон.
+  Для смешанного текста подтверждённые факты деловой части должны быть
+  извлечены с цитатами, а посторонняя часть проигнорирована. Это проверяет
+  сохранение полезных данных, а ожидание всех `UNKNOWN` относится только
+  к прозе и сумбурному тексту. Модель `gpt-5.4-mini-2026-03-17`, максимум
+  34 новые операции и 60 суммарно, USD 1.25 суммарно с учётом USD 0.092440
+  прежних расходов и удержаний. Исполнитель замораживает входы и ожидания
+  до первого платного вызова. Ручных платных повторов нет.
 - **The architect defines requirements, contracts, and task order.** This keeps each implementation task bounded and aligned with the agreed system design.
 - **An executor implements one bounded task on its own branch and performs the required checks.** The executor reports the resulting commit and evidence; work is not implicitly merged or published.
 - **The primary reviewer is Codex in a separate session, GPT-6.2 Sol, High, for every task.** The reviewer checks the exact commit and diff, reproduces checks where possible, and writes only the Git-ignored `.reviews/TASK-NNN-review.md`. The architect reads the report in the shared checkout.
