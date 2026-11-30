@@ -92,6 +92,26 @@ were not touched.
 `docs/requirements-evidence.md`, TASK-039 and AI integration. Partial/unconfirmed rows
 (budget total, manual scenarios) are described as such. No table row changed.
 
+**Owner corrections after b872554 (docs only; verify-all not repeated).**
+1. README: top part through «Кратко по-русски» kept in meaning. The stale per-task
+   sections (TASK-007/009/012/017/018/019 and others) were removed and replaced with
+   short current sections: Requirements, Run (default 8080, `APP_PORT`), Tests
+   (`verify-all`, `ui-e2e`, CI), REAL mode and budget (link to AI integration),
+   Database recovery (link) and Project documentation (key documents only). Facts were
+   taken from the removed README text, development.md and AI integration.
+2. Corpus claim checked: the corpus has exactly 12 scenarios (`evaluation/corpus-v1`,
+   `S01`–`S12`; semantic-evaluation.md). But the documents do not show that live runs
+   covered all 12 (TASK-039 records unobserved stages). The README now says the corpus
+   defines 12 scenarios and live runs covered it only in part.
+3. All 10 screenshots were opened and inspected at full size: 01–10 rendered correctly,
+   with the expected text and verdicts and no cropping or error screens. None was
+   re-taken. Note: 01–03 and 09 show the entrepreneur form/dialogue; 09 also lists
+   previous applications in the history block.
+4. Video script cues are English (unchanged).
+5. Stack `bla-task043` was stopped with `docker compose -p bla-task043 stop`; port 8094
+   is free, volume `bla-task043_postgres-data` kept. `bla-task023` (8092) is untouched.
+   `git diff --check` is run before the commit.
+
 **Deviations and gaps.** Screenshots were taken by script, not by hand. No video was
 recorded (owner's step). The demo stack on port 8094 is left running for the owner's
 rehearsal. README uses a generic `bla-demo` project name; the rehearsal used
