@@ -198,7 +198,7 @@ no whole-run stop. Order S11Y, S12, S07V12, then the three new texts.
 | Сумбур | То же | Совпало | 6 | 0,020271 | нет |
 | Смешанное | Выручка 300000/MONTH с точной цитатой, лишний текст проигнорирован, остальное `UNKNOWN`, `INSUFFICIENT_INFORMATION` | **Расхождение на первой операции по моей замороженной проверке цитаты.** Факты верны: выручка `KNOWN` 300000/MONTH, остальное `UNKNOWN`, лишний текст не процитирован. Модель процитировала «Выручка 300000 рублей в месяц» без конечной точки, а проверка требовала точку. Цитата является подстрокой исходного текста. Это недостаток моей заморозки, не сбой модели; результат записан как расхождение, диалог и анализ не запускались, повтора нет | 1 | 0,002698 | нет |
 
-**Ledger.** New: 25 operations, 25 sends, USD 0.086515 settled (19 dialogue and 4 analysis operations were counted by the ledger rows; the exact split is in each `result.json`), 0 held.
+**Ledger.** New: 25 operations, 25 sends, USD 0.086515 settled (21 dialogue and 4 analysis operations; analyses ran for S12, S07V12, prose and incoherent text), 0 held.
 Combined: **51 operations and sends** (ceiling 60; new 25 of 34), 133009 input / 17595 output tokens, **USD 0.178955 settled**, **USD 0 held**, no UNKNOWN accounting,
 no validation rejection, no timeout. All new operations used v7/v2 (dialogue) and v1/v2 (analysis) on the approved model. Rejected-output capture directory is empty.
 Whole-run stop: none. Remaining unobserved after this run: S11Y rounds 2–3, `NONE` for the source, `NOT_RECOMMENDED` for personal purpose, and the T3MIXED
