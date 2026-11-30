@@ -1,5 +1,73 @@
 # Business Loan Assistant
 
+A fictional, educational assistant for small-business loan applications. An
+entrepreneur describes the business, an AI helper proposes structured facts, the
+entrepreneur confirms them, and a manager reviews a **preliminary** opinion. It is
+not a bank decision and no real lending happens.
+
+## Why this project is interesting
+
+- **AI proposes, Java verifies.** The model proposes each fact together with a
+  quotation. Java checks every quotation against its declared source: the
+  application text or a specific answer round. An invented quotation is rejected.
+  This does *not* prove the fact is right: a real quotation can still be attached to
+  the wrong fact. That was observed in the live evaluation
+  ([TASK-039](docs/tasks/TASK-039.md)), so a person confirms every fact.
+- **Money and schedules are never AI output.** Java computes the annuity schedule and
+  saves it; the AI report only refers to it. An `UNKNOWN` required fact can never
+  produce `RECOMMEND_FOR_REVIEW`.
+- **Paid calls are bounded.** A durable local budget (default USD 5) is reserved before
+  any provider send. If the outcome of a send is unknown, the reserve is kept. Normal
+  startup and CI make no paid calls. See [AI integration](docs/ai/integration.md).
+- **The real model was evaluated, with honest results.** A 12-scenario corpus was run
+  against the real model, including a text with unrelated content. The runs ended at 56
+  operations and USD 0.197821 settled *estimate* (not a provider invoice). They recorded
+  mismatches, such as a wrong-fact citation and an extra stop factor. They did not show
+  that every scenario passes. See [TASK-039](docs/tasks/TASK-039.md), the
+  [evaluation guide](docs/ai/semantic-evaluation.md) and the
+  [requirements evidence table](docs/requirements-evidence.md).
+- **Roles under owner control.** An architect plans and accepts, an executor implements,
+  independent reviewers read the final diff, and the owner approves publication. See the
+  [engineering standard](docs/AI-Assisted-Engineering-Standard.md) and [AGENTS](AGENTS.md).
+
+### DEMO versus REAL
+
+- **DEMO** (default, no key): answers and analyses are *prepared fixtures* that match
+  exact inputs. Nothing is interpreted and no model is called.
+- **REAL** calls OpenAI only on explicit actions and is never used by the demo below.
+  Observations of REAL behavior exist only in the evaluation records linked above.
+- Every verdict is a **preliminary** opinion, not an approval or refusal.
+
+### Clean-start DEMO (about 5 minutes)
+
+```powershell
+docker compose -p bla-demo down --volumes   # only your own demo project
+$env:APP_PORT = '8094'
+docker compose -p bla-demo up --build -d
+```
+
+Open <http://localhost:8094> once `/actuator/health` reports `UP`. Details are in the
+[DEMO walkthrough](docs/demo-web.md); the recording plan is the
+[video script](docs/demo/video-script.md).
+
+| Verdict | Route (DEMO) | Screenshot |
+| --- | --- | --- |
+| `RECOMMEND_FOR_REVIEW` | **Быстрый пример: пекарня** → assistant → confirm → result; then manager takes and closes | [04](docs/demo/screenshots/04-verdict-recommend.png), [06](docs/demo/screenshots/06-manager-detail-closed.png) |
+| `INSUFFICIENT_INFORMATION` | **Полный пример: мастерская** → answer «Не знаю» → confirm → result | [08](docs/demo/screenshots/08-verdict-insufficient.png) |
+| `NOT_RECOMMENDED` | Bakery example, but change *Цель кредита* to `Личный отпуск` before continuing | [10](docs/demo/screenshots/10-verdict-not-recommended.png) |
+
+Manager list at 1360 px: [05](docs/demo/screenshots/05-manager-list-1360.png).
+
+### Кратко по-русски
+
+Это учебный помощник по заявкам малого бизнеса. ИИ предлагает факты с цитатами, а Java
+проверяет, что цитата действительно есть в указанном тексте или ответе; выдуманную цитату
+система отклоняет, но настоящая цитата всё же может относиться не к тому факту, поэтому
+факты подтверждает человек. Расчёт графика платежей делает Java. Платные вызовы ограничены
+бюджетом. В режиме DEMO используются подготовленные ответы без модели; результат всегда
+предварительный и не является решением банка. Запуск: команды выше, затем
+[сценарий показа](docs/demo/video-script.md).
+
 ## Web interface (TASK-019)
 
 Run `docker compose up --build -d`, then open [http://localhost:8080](http://localhost:8080).

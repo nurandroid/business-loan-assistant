@@ -133,6 +133,24 @@ What the DEMO does and does not do:
   an interpretation of new text; REAL never falls back to DEMO.
 - Two applications of the workshop run independently of each other and of the bakery.
 
+## Three-verdict demonstration (TASK-043)
+
+All three verdicts are reachable in the UI from a clean DEMO. See the
+[video script](demo/video-script.md) and [screenshots](demo/screenshots/).
+
+| Verdict | Route |
+| --- | --- |
+| `RECOMMEND_FOR_REVIEW` | Bakery example (above), with manager TAKE and CLOSE. |
+| `INSUFFICIENT_INFORMATION` | Workshop example, steps 1–4 above. |
+| `NOT_RECOMMENDED` | Bakery example with *Цель кредита* changed to `Личный отпуск`; the dialogue and facts are the bakery ones. |
+
+The existing prepared `NOT_RECOMMENDED` records (`personal`, `disproportionate`) require
+application text that the DEMO dialogue never accepts, so they cannot be reached from the
+UI. TASK-043 added one record, `task043-bakery-personal-purpose` (stop factor
+`PERSONAL_CONSUMER_PURPOSE`), keyed on the bakery application with that purpose. Other
+purposes of the bakery remain `DEMO_UNSUPPORTED_INPUT`. These are prepared fixtures, not
+REAL observations.
+
 ### Ending the clarification and the saved `sufficient` flag
 
 On a database at V12 or later the server decides when the clarification ends: after every

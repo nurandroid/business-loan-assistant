@@ -48,7 +48,54 @@ or editing by the executor.
 
 ## Executor report
 
-Pending.
+**Tested revision.** Base `83d8accf5be3472bf0644ea0fa1f4113697d3a87` plus the
+uncommitted changes below, which were then committed unchanged. The final commit SHA is
+given in the handoff message (a commit cannot contain its own SHA).
+
+**Changed files.** `README.md` (new top sections, English plus short Russian);
+`docs/demo-web.md` (three-verdict section); `docs/demo/video-script.md`;
+`docs/demo/screenshots/01…10 *.png`; `src/main/resources/ai/credit-analysis-demo-v1.json`
+(one added record); `AnalysisResponseValidatorTest.java` (record count 10 → 11).
+
+**Finding on NOT_RECOMMENDED.** The existing prepared `personal` and `disproportionate`
+records need application text that the DEMO dialogue never accepts, so they are
+unreachable from the UI. One DEMO record was added,
+`task043-bakery-personal-purpose` (bakery application with purpose `Личный отпуск`,
+stop factor `PERSONAL_CONSUMER_PURPOSE`). No matcher, provider or analysis-logic change.
+
+**Rehearsal.** Isolated Compose project `bla-task043` on port 8094, volume
+`bla-task043_postgres-data` removed and recreated before the final run, so it ran from an
+empty database. Driven in headless Chrome at 1360 px (CDP script kept outside the
+repository). Observed in the UI: bakery → `Рекомендуется к рассмотрению` (payment
+55 008,00 RUB); workshop → `Недостаточно информации`; bakery with purpose
+`Личный отпуск` → `Не рекомендуется`. Manager flow on the bakery: TAKE, then CLOSE with
+comment; the list shows `Рассмотрение завершено`; the entrepreneur sees the comment after
+**Обновить статус рассмотрения**. The manager list shows all three verdicts.
+
+**Reproducible steps.** README "Clean-start DEMO" and the table in
+`docs/demo-web.md`; recording plan in `docs/demo/video-script.md`.
+
+**Screenshots** (`docs/demo/screenshots/`, 1360 px wide; result pages are full-page):
+01 form, 02 question, 03 facts, 04 recommend, 05 manager list, 06 manager detail closed,
+07 entrepreneur closing comment, 08 insufficient, 09 personal-purpose form,
+10 not recommended. Only the 1360 px manager list is used. I opened 05, 06 and 10 and saw
+them render correctly; 01–04, 07–09 were captured but not individually opened.
+
+**Checks.** `.\tools\verify-all.ps1` PASSED: verify 352 tests, 0 failures/errors/skips,
+OpenAPI stage passed; ui-e2e 41 tests, 0 failures/errors/skips. Working tree was DIRTY
+(the uncommitted changes above). Logs:
+`C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261130-192749-1901ddfd`
+(`summary.json`). No paid AI calls. Ports 8092/8093, project `bla-task023` and its volume
+were not touched.
+
+**Requirements evidence check.** The README claims were taken from
+`docs/requirements-evidence.md`, TASK-039 and AI integration. Partial/unconfirmed rows
+(budget total, manual scenarios) are described as such. No table row changed.
+
+**Deviations and gaps.** Screenshots were taken by script, not by hand. No video was
+recorded (owner's step). The demo stack on port 8094 is left running for the owner's
+rehearsal. README uses a generic `bla-demo` project name; the rehearsal used
+`bla-task043`. No external review package.
 
 ## Review and architect decision
 

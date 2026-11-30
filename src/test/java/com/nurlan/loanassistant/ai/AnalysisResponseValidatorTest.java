@@ -104,9 +104,9 @@ class AnalysisResponseValidatorTest {
         assertThat(demo.analyze(input(bakery)).report().verdict()).isEqualTo(AnalysisReport.Verdict.RECOMMEND_FOR_REVIEW);
         ObjectNode mixed=bakery.deepCopy();mixed.set("application",unknown.get("application").deepCopy());assertThat(demo.supports(input(mixed))).isFalse();
         ObjectNode mixed2=known.deepCopy();mixed2.set("facts",bakery.get("facts").deepCopy());assertThat(demo.supports(input(mixed2))).isFalse();
-        // every record keeps a unique selector (application + canonical facts); ten records after TASK-023
+        // every record keeps a unique selector (application + canonical facts); eleven records after TASK-043
         var seen=new HashSet<String>();for(var f:fixtures())assertThat(seen.add(f.get("application").toString()+f.get("facts"))).isTrue();
-        assertThat(fixtures().size()).isEqualTo(10);
+        assertThat(fixtures().size()).isEqualTo(11);
     }
     @Test void everyUnknownConflictMustBeReferencedEvenWithStopFactor()throws Exception {
         var personal=fixtures().get(3);var input=input(personal);var facts=(ObjectNode)input.confirmation().facts();
