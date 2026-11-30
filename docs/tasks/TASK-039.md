@@ -304,3 +304,26 @@ stopped; volume `bla-task037_postgres-data` preserved. Evidence of the first liv
 **Offline checks (no paid traffic).** `git diff --check` clean. `.\tools\verify-all.ps1` PASSED on `13b8a6c` plus this task's uncommitted documentation edits
 (only `docs/` differs from published `d8085be`; no `src`, `pom.xml`, `Dockerfile` or `compose.yaml` change): verify 351 tests, ui-e2e 41 tests, 0 failures,
 errors or skips. Logs: `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261130-081055-27e6713e`. The final commit adds only this paragraph to the verified tree.
+
+## Live-stage review and architect decision
+
+**Accepted on 2026-11-30 as a completed evaluation with recorded
+discrepancies.** The independent final review of
+`21c1df90843fcbc3f74968f34d85d379276d3d43` closed both remaining findings
+with no new findings. See `.reviews/TASK-039-review.md`, final report
+correction review (line 388). The report distinguishes scenario stops from
+a whole-run stop and preserves the frozen S11Y expectations.
+
+The diagnostic run confirmed the round-2 citation, the transition from
+`UNKNOWN` to `NONE`, and `NOT_RECOMMENDED` supported by
+`PERSONAL_CONSUMER_PURPOSE`. The recurring purpose citation under `UNKNOWN`
+and the additional, inconsistently justified `EXTREME_DISPROPORTIONALITY`
+remain recorded mismatches. The mixed-text extraction was observed; its
+remaining dialogue and verdict were unobserved. The S12 comparison error
+remains a report-quality observation. The ledger ended at 56 operations,
+USD 0.197821 settled estimate and USD 0 held.
+
+The final review reproduced `git diff --check` on the documentation delta.
+The earlier executor verification recorded 351 backend and 41 browser tests;
+full verification was not repeated for the final documentation delta.
+Publication awaits owner approval of the exact acceptance HEAD.
