@@ -11,8 +11,9 @@ teaching scenario was added by TASK-023 (see "Guided workshop scenario" below).
 See [the correction contract](api/fact-corrections.md).
 
 
-Start with `docker compose up --build -d` in DEMO (the default), then open
-http://localhost:8080. No API key is needed. This is a fictional preliminary review,
+Start a separate DEMO project, for example
+`$env:LOAN_AI_MODE='DEMO'; $env:APP_PORT='8094'; docker compose -f compose.yaml -p bla-demo up --build -d`
+(from the repository root; always pass `-f` and `-p`; see the README), then open http://localhost:8094. No API key is needed. This is a fictional preliminary review,
 not a bank decision. Use the default product `working-capital-demo-v1`, 18% annual.
 
 The start form offers two DEMO examples: **Быстрый пример: пекарня** (this section) and
@@ -132,6 +133,24 @@ What the DEMO does and does not do:
   (`DEMO_UNSUPPORTED_INPUT`, rejected before any reservation). It is not a score and not
   an interpretation of new text; REAL never falls back to DEMO.
 - Two applications of the workshop run independently of each other and of the bakery.
+
+## Three-verdict demonstration (TASK-043)
+
+All three verdicts are reachable in the UI from a clean DEMO. See the
+[video script](demo/video-script.md) and [screenshots](demo/screenshots/).
+
+| Verdict | Route |
+| --- | --- |
+| `RECOMMEND_FOR_REVIEW` | Bakery example (above), with manager TAKE and CLOSE. |
+| `INSUFFICIENT_INFORMATION` | Workshop example, steps 1–4 above. |
+| `NOT_RECOMMENDED` | Bakery example with *Цель кредита* changed to `Личный отпуск`; the dialogue and facts are the bakery ones. |
+
+The existing prepared `NOT_RECOMMENDED` records (`personal`, `disproportionate`) require
+application text that the DEMO dialogue never accepts, so they cannot be reached from the
+UI. TASK-043 added one record, `task043-bakery-personal-purpose` (stop factor
+`PERSONAL_CONSUMER_PURPOSE`), keyed on the bakery application with that purpose. Other
+purposes of the bakery remain `DEMO_UNSUPPORTED_INPUT`. These are prepared fixtures, not
+REAL observations.
 
 ### Ending the clarification and the saved `sufficient` flag
 

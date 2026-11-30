@@ -797,5 +797,86 @@
     }
   },
   "name": "task023-workshop-known-payment-50000"
+},
+{
+  "loanTerms": {
+    "maxAmount": 5000000,
+    "annualRatePercent": 18,
+    "calculationVersion": "annuity-monthly-v1",
+    "paymentFrequency": "MONTHLY",
+    "productVersion": "working-capital-demo-v1",
+    "maxTermMonths": 36,
+    "minAmount": 300000,
+    "repaymentType": "ANNUITY",
+    "currency": "RUB",
+    "minTermMonths": 6
+  },
+  "wire": {
+    "report": {
+      "verdict": "NOT_RECOMMENDED",
+      "summary": "В этом учебном примере заявленная цель является личной, а не деловой.",
+      "rationale": "Сведения о выручке, расходах, платежах и источнике погашения подтверждены, но цель кредита «Личный отпуск» не относится к потребностям бизнеса. Это подготовленный учебный пример, а не решение банка.",
+      "positiveFactors": [
+        {
+          "inputRefs": [
+            "/confirmation/facts/repaymentSource",
+            "/repaymentPlan"
+          ],
+          "text": "Источник погашения указан, а график платежей рассчитан сервером."
+        }
+      ],
+      "riskFactors": [],
+      "contradictions": [],
+      "missingInformation": [],
+      "stopFactors": [
+        {
+          "text": "Личный отпуск не является деловой целью кредита.",
+          "kind": "PERSONAL_CONSUMER_PURPOSE",
+          "inputRefs": [
+            "/application/loanPurpose"
+          ]
+        }
+      ],
+      "limitations": [
+        "Это подготовленный учебный анализ, а не реальный вызов LLM. Предварительное мнение не является решением банка. Достоверность сведений не проверялась во внешних источниках."
+      ]
+    },
+    "capacityExceeded": false
+  },
+  "application": {
+    "businessName": "Учебная пекарня",
+    "industry": "Производство продуктов",
+    "businessAgeMonths": 18,
+    "requestedAmount": 600000.0,
+    "termMonths": 12,
+    "loanPurpose": "Личный отпуск",
+    "businessDescription": "Выручка 900000 рублей в месяц. Расходы 600000 рублей в месяц. Платежи 50000 рублей в месяц."
+  },
+  "facts": {
+    "monthlyRevenue": {
+      "conflictDescription": null,
+      "state": "KNOWN",
+      "period": "MONTH",
+      "value": 900000
+    },
+    "operatingExpenses": {
+      "conflictDescription": null,
+      "state": "KNOWN",
+      "period": "MONTH",
+      "value": 600000
+    },
+    "existingObligationPayments": {
+      "conflictDescription": null,
+      "state": "KNOWN",
+      "period": "MONTH",
+      "value": 50000
+    },
+    "repaymentSource": {
+      "conflictDescription": null,
+      "state": "KNOWN",
+      "value": "бизнес"
+    }
+  },
+  "name": "task043-bakery-personal-purpose"
 }
 ]

@@ -1,6 +1,7 @@
 # TASK-042 — Fact-attempt reads and interface palette
 
-**Owner-approved and ready on 2026-11-30.** Size S. Branch
+**Closed on 2026-11-30.** Owner approved implementation on 2026-11-30.
+Size S. Branch
 `task/042-attempt-reads-and-palette`, based on `origin/main` at
 `cbd8f60ab4e3e39f9e7b63cf6b62c65d38f74734`. Carry the TASK-041 closeout
 records in this branch.
@@ -119,4 +120,7 @@ demonstration, decide whether to fix it or omit that screen at narrow widths.
 The executor's earlier full verification reported 352 backend and 41
 browser tests passed. The follow-up review used valid saved viewport
 evidence and a documentation diff check. It did not rerun the full suite.
-Publication awaits owner approval of the exact acceptance HEAD.
+Published through [PR #22](https://github.com/nurandroid/business-loan-assistant/pull/22)
+at merge SHA `eb896fc3ffe25e3f154faffdea9874b84fef79f4`. The owner confirmed
+`verify` and `ui-e2e` passed on that SHA in
+[main CI](https://github.com/nurandroid/business-loan-assistant/actions/runs/46433627871).

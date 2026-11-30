@@ -233,6 +233,23 @@ This document records the agreed decisions and why they were chosen. Product beh
   Это уменьшит число запросов и упростит смену палитры перед демонстрацией
   при сохранении поведения UI. Записи о закрытии TASK-041 входят в ветку
   TASK-042.
+- **2026-11-30 — TASK-042 закрыта.** Опубликована через
+  [PR #22](https://github.com/nurandroid/business-loan-assistant/pull/22),
+  merge `eb896fc3ffe25e3f154faffdea9874b84fef79f4`. Владелец подтвердил
+  `verify` и `ui-e2e` на [этом SHA в main](https://github.com/nurandroid/business-loan-assistant/actions/runs/46433627871).
+  N+1 и палитра закрыты по результатам теста, ревью и просмотра снимков
+  владельцем. Существующий перенос названия в списке менеджера остаётся
+  отдельным неблокирующим пунктом. Записи о закрытии и обновление реестра
+  техдолга входят в следующую ветку.
+- **2026-11-30 — Владелец одобрил TASK-043 (S).** Готовим README на
+  английском с коротким разделом на русском, DEMO-данные, скриншоты и
+  сценарий видео для работодателя. Владелец записывает видео. Показываем
+  три вердикта, сначала проверяем существующий маршрут к
+  `NOT_RECOMMENDED`, список менеджера показываем только на 1360 px.
+  Это даёт воспроизводимый показ без правки узкой таблицы. В начале README
+  объясняем проверку цитат, бюджет, результаты живой оценки и роли агентов
+  под контролем владельца. Используем только подтверждённые факты, чтобы
+  границы проверки и наблюдавшиеся расхождения были понятны.
 - **The architect defines requirements, contracts, and task order.** This keeps each implementation task bounded and aligned with the agreed system design.
 - **An executor implements one bounded task on its own branch and performs the required checks.** The executor reports the resulting commit and evidence; work is not implicitly merged or published.
 - **The primary reviewer is Codex in a separate session, GPT-6.2 Sol, High, for every task.** The reviewer checks the exact commit and diff, reproduces checks where possible, and writes only the Git-ignored `.reviews/TASK-NNN-review.md`. The architect reads the report in the shared checkout.

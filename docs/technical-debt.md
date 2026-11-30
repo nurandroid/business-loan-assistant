@@ -92,27 +92,30 @@ provider invoices or a billing API, and no paid REAL evaluation was run; local
 verification used only loopback/test adapters. See [decisions](decisions.md) and
 [integration](ai/integration.md).
 
-## N+1 reads in fact-attempt listing
+## N+1 reads in fact-attempt listing — CLOSED
 
-**Resolved in TASK-042:** `FactAttemptRepository.list` now uses four SELECT statements regardless of the number of attempts
-(attempts, dialogues, operation histories, confirmations), covered by `FactAttemptListQueryCountIntegrationTest`. The text below is the historical description.
+**Closed by architect acceptance of [TASK-042](tasks/TASK-042.md) on
+2026-11-30.** `FactAttemptRepository.list` batches related reads and uses at
+most four SELECTs. `FactAttemptListQueryCountIntegrationTest` measured four
+with one confirmed attempt and four with five attempts, three confirmed.
 
-`FactAttemptRepository.list` loads the attempts of an application with one query and
-then calls `map` for each row. `map` issues a dialogue query and an operation-history
-query per attempt and, for a CONFIRMED attempt, one more confirmation query. The number of
-queries is therefore `1 + 2N + C` for N attempts, C of them confirmed. This was
-confirmed in TASK-023 review; it is an older condition, not introduced by TASK-023, and
-has not been changed. Remove it in a separate future task with batched reads (one query per
-table for all attempts of the application) that keeps every response contract, ordering and
-saved representation unchanged.
+Historically, the list used `1 + 2N + C` SELECTs for N attempts, C of them
+confirmed. TASK-023 review identified the earlier behavior.
 
-## Unified interface color palette
+## Unified interface color palette — CLOSED
 
-**Resolved in TASK-042:** all concrete colors are defined in one custom-property block of `styles.css`; contrast and screenshots are recorded in the TASK-042 report.
-The text below is the historical description.
+**Closed by architect acceptance of [TASK-042](tasks/TASK-042.md) on
+2026-11-30.** All concrete colors are defined in one custom-property block of
+`styles.css`. Semantic colors and contrast are documented in the report,
+and the owner approved the 1360 px screenshots.
 
-The web interface uses colors that evolved task by task. Deferred task: unify the palette
-to dark green, white `#FFFFFF`, dark gray and neutral shades, without changing the
-structure, layout or behavior of the interface (colors and contrast only, with a check of
-the contrast of text, links, badges and the DEMO hints on 1360/390/320 px). The palette is
-deliberately not changed now, including in TASK-023.
+Palette unification was originally deferred in TASK-023.
+
+## Business-name wrapping in the manager list on narrow screens
+
+**Open, non-blocking.** At 390 and 320 px the first column can wrap the linked
+business name within words, sometimes leaving a single letter on a line.
+The behavior predates [TASK-042](tasks/TASK-042.md) and was confirmed during
+its review. The full link and the review route remain available. Before the
+final demonstration, the owner chose to show this screen only at 1360 px
+in TASK-043. The narrow-screen wrapping remains open.
