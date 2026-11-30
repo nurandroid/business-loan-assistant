@@ -2,10 +2,11 @@
 
 ## Active task — TASK-039
 
-- [TASK-039](tasks/TASK-039.md) is owner-approved and ready for the offline
-  stage on `task/039-dialogue-citation-and-source`. Diagnose the S11Y citation
-  and repayment-source issues, make a minimal correction, and verify offline.
-  A paid run requires separate owner approval.
+- [TASK-039](tasks/TASK-039.md): the offline v7 stage was published through
+  [PR #19](https://github.com/nurandroid/business-loan-assistant/pull/19).
+  The live-stage report on `task/040-live-v7-evaluation` requires review
+  corrections. The owner approved one diagnostic S11Y run after the offline
+  report correction. Submit both results on one final SHA for repeat review.
 
 ## Latest completed task — TASK-037
 
