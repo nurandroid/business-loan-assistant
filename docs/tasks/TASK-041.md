@@ -1,6 +1,7 @@
 # TASK-041 — Database backup, restore, and schema upgrade
 
-**Owner-approved and ready on 2026-11-30.** Size M, medium risk.
+**Closed on 2026-11-30.** Owner approved implementation on 2026-11-30.
+Size M, medium risk.
 Branch `task/041-database-recovery`, based on `origin/main` at
 `324bbc6c95d159bf0690da2e20adff09d9fea4d0`. Carry the TASK-039 and
 S12-DIALOGUE-RULE closeout records in this branch.
@@ -166,4 +167,7 @@ This editorial note requires no executor correction. Review used the
 saved evidence and recorded static checks. The full verification suite
 and rehearsal were not repeated in the final review.
 
-Publication awaits owner approval of the exact acceptance HEAD.
+Published through [PR #21](https://github.com/nurandroid/business-loan-assistant/pull/21)
+at merge SHA `cbd8f60ab4e3e39f9e7b63cf6b62c65d38f74734`. The owner confirmed
+`verify` and `ui-e2e` passed on that SHA in
+[main CI](https://github.com/nurandroid/business-loan-assistant/actions/runs/46397215670).

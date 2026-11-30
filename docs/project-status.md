@@ -1,13 +1,22 @@
 # Project Status
 
-## Active task — TASK-041
+## Active task — TASK-042
 
-- [TASK-041](tasks/TASK-041.md) is owner-approved and ready on
-  `task/041-database-recovery`. Document and rehearse backup, restore, and
-  schema upgrade on an isolated fictional database. The DEMO and pilot
-  environments remain protected.
+- [TASK-042](tasks/TASK-042.md) is owner-approved and ready on
+  `task/042-attempt-reads-and-palette`. Batch fact-attempt listing reads
+  and centralize the UI palette before the final demonstration.
 
-## Latest completed task — TASK-039
+## Latest completed task — TASK-041
+
+- [TASK-041](tasks/TASK-041.md) closed through
+  [PR #21](https://github.com/nurandroid/business-loan-assistant/pull/21).
+  The owner confirmed green `verify` and `ui-e2e` on merge SHA
+  `cbd8f60ab4e3e39f9e7b63cf6b62c65d38f74734` in
+  [main CI](https://github.com/nurandroid/business-loan-assistant/actions/runs/46397215670).
+  The fifth backup, restore, and schema upgrade rehearsal passed all 37
+  checks. The recorded protected inventories were unchanged.
+
+## Previous completed task — TASK-039
 
 - [TASK-039](tasks/TASK-039.md) closed with recorded discrepancies. The
   offline v7 stage was published through
@@ -81,11 +90,10 @@ Complete these stages in order:
    were covered in TASK-039.
 6. **TASK-039 — complete.** V12 uses v7/v2. The live evaluation is published
    with the S11Y semantic mismatches and other limitations recorded in the task.
-7. **TASK-041 — active.** Document backup, restore, and schema upgrade.
-   Verify them on an isolated database with fictional data.
-8. **Deferred technical debt.** Plan a separate small task for N+1 reads in
-   fact-attempt listing and the unified interface palette before the final
-   demonstration. Both are outside TASK-041.
+7. **TASK-041 — complete.** Documented backup, restore, and schema upgrade,
+   and verified them on an isolated database with fictional data.
+8. **TASK-042 — active.** Resolve N+1 reads in fact-attempt listing and
+   unify the interface palette before the final demonstration.
 9. **Final demonstration.** Run the entrepreneur and manager workflow from a
    clean start. Update README, prepare screenshots and a short video, distinguish
    DEMO from REAL in the presentation, and check the result against the table.

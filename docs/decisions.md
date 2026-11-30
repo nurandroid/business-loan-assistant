@@ -218,6 +218,21 @@ This document records the agreed decisions and why they were chosen. Product beh
   и S12-DIALOGUE-RULE входят в ветку TASK-041. N+1 и палитру вынесли
   в отдельную небольшую задачу перед финальной демонстрацией, чтобы
   ограничить TASK-041 проверкой восстановления.
+- **2026-11-30 — TASK-041 закрыта.** Опубликована через
+  [PR #21](https://github.com/nurandroid/business-loan-assistant/pull/21),
+  merge `cbd8f60ab4e3e39f9e7b63cf6b62c65d38f74734`. Владелец сообщил,
+  что `verify` и `ui-e2e` прошли на
+  [этом SHA в main](https://github.com/nurandroid/business-loan-assistant/actions/runs/46397215670).
+  Основание закрытия — пятая репетиция восстановления и обновления
+  (37 проверок, 0 провалов) и независимое ревью безопасной очистки.
+- **2026-11-30 — Владелец одобрил TASK-042 (S).** Пакетно читать историю
+  попыток и проверить постоянное число запросов. Собрать значения цветов
+  в одном блоке CSS-переменных, сохранив смысловые цвета статусов,
+  предупреждений и ошибок и контраст текста по WCAG AA. Снимки ключевых
+  экранов до и после на 1360 px сохранить вне Git для просмотра владельцем.
+  Это уменьшит число запросов и упростит смену палитры перед демонстрацией
+  при сохранении поведения UI. Записи о закрытии TASK-041 входят в ветку
+  TASK-042.
 - **The architect defines requirements, contracts, and task order.** This keeps each implementation task bounded and aligned with the agreed system design.
 - **An executor implements one bounded task on its own branch and performs the required checks.** The executor reports the resulting commit and evidence; work is not implicitly merged or published.
 - **The primary reviewer is Codex in a separate session, GPT-6.2 Sol, High, for every task.** The reviewer checks the exact commit and diff, reproduces checks where possible, and writes only the Git-ignored `.reviews/TASK-NNN-review.md`. The architect reads the report in the shared checkout.
