@@ -148,4 +148,22 @@ Evidence: `D:\IdeaProject\evaluation-output\task041-rehearsal-5\`, `task041-rehe
 
 ## Review and architect decision
 
-Pending.
+**Accepted by the architect on 2026-11-30.** The independent reviewer
+approved `4750b005e53c48e35e2320184503e5c309a36ffb` and closed the
+remaining findings. See `.reviews/TASK-041-review.md`.
+
+The fifth rehearsal is the acceptance evidence: 37 checks passed, zero
+failed. It demonstrated restore into a fresh volume, the V11-to-V12
+migration, preservation of the application and its history, and return
+to the old version using the pre-upgrade backup. The cleanup evidence
+shows that `-Cleanup` removes rehearsal resources only after ownership is
+confirmed by `bla.rehearsal=task041` and refuses removal if any candidate
+lacks it. The recorded protected inventories were unchanged.
+
+The historical report paragraph that calls the fourth rehearsal the
+counted run refers to the previous script. The fifth run supersedes it.
+This editorial note requires no executor correction. Review used the
+saved evidence and recorded static checks. The full verification suite
+and rehearsal were not repeated in the final review.
+
+Publication awaits owner approval of the exact acceptance HEAD.
