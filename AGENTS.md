@@ -41,6 +41,8 @@ The architect never runs evaluations, runners, scripts, verification, code, or t
     final diff and reproduces checks where possible. The reviewer's only authored
     file is `.reviews/TASK-NNN-review.md`, ignored by Git. Record the verdict,
     reviewed SHA, findings with file locations, checks reproduced and limits.
+    The reviewer does not run the full verification suite (verify-all, ui-e2e, Docker). The reviewer relies on the executor's logs and evidence, reads the code and documents, and runs only targeted tests when there is a specific doubt. Reason: the reviewer uses the strongest model, and its limits are spent on judgement, not on repeating executor checks.
+    The reviewer never edits repository files; it writes only to .reviews/. All fixes go back to the executor.
   - **Scope reviewer** is recommended for M/L tasks and checks unnecessary
     classes, dependencies, wrappers, duplicate tests and missed reuse. If the
     review is skipped, the architect records that in the TASK.
@@ -51,6 +53,7 @@ The architect never runs evaluations, runners, scripts, verification, code, or t
 
 ## Rules
 
+- Every owner message starts with its addressee (ДЛЯ АРХИТЕКТОРА / ДЛЯ ИСПОЛНИТЕЛЯ / ДЛЯ РЕВЬЮЕРА). If a message is addressed to another role, do nothing and reply only that it was misrouted.
 - Work in the existing `D:\IdeaProject\business-loan-assistant` checkout. Do not
   create source copies or worktrees, delete existing data, or use `reset --hard`.
   Preserve unrelated/uncommitted work and historical instructions.

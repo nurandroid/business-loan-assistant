@@ -83,21 +83,21 @@ class DialogueConflictAndCaptureTest {
         return thrown;
     }
 
-    @Test void instructionV6IsSentWithSchemaV2AndTheV5FileStaysHistorical() throws Exception {
+    @Test void instructionV7IsSentWithSchemaV2AndTheV5FileStaysHistorical() throws Exception {
         assertThat(FactDialogueContract.FACTS_ONLY.instructionVersion()).isEqualTo("v7");
         assertThat(FactDialogueContract.FACTS_ONLY.schemaVersion()).isEqualTo("v2");
         assertThat(FactDialogueContract.QUESTION_AND_READINESS.instructionVersion()).isEqualTo("v4");
         assertThat(FactDialogueContract.QUESTION_AND_READINESS.schemaVersion()).isEqualTo("v1");
         String v5 = OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v5.txt");
-        String v6 = OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v7.txt");
-        assertThat(v6).isNotEqualTo(v5).contains("disavows the conflicting claim").contains("exact contiguous substring")
+        String v7 = OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v7.txt");
+        assertThat(v7).isNotEqualTo(v5).contains("disavows the conflicting claim").contains("exact contiguous substring")
                 .contains("empty candidate list").contains("never add question or sufficient fields")
                 .doesNotContain("conservatively retain both in CONFLICT");
         var result = run(withRevenue(revenueConflict()), s07());
         assertThat(result.metadata().instructionVersion()).isEqualTo("v7");
         assertThat(result.metadata().schemaVersion()).isEqualTo("v2");
         var req = stub.requests.getFirst();
-        assertThat(req.path("instructions").asText()).isEqualTo(v6);
+        assertThat(req.path("instructions").asText()).isEqualTo(v7);
         assertThat(req.path("text").path("format").path("name").asText()).isEqualTo("fact_dialogue_v2");
     }
 
@@ -153,10 +153,9 @@ class DialogueConflictAndCaptureTest {
 
     /**
      * TASK-039. The rejected S11Y payload cited the round-2 answer with round 1. These supplied responses establish the
-     * application side only: the wrong round stays rejected, the correct round is accepted, and the instruction names the
-     * field mapping and the loan-purpose rule. They do not show how the live model follows the instruction.
+     * application side: the wrong round stays rejected and the correct round is accepted.
      */
-    @Test void s11yRoundTwoAnswerQuoteNeedsRoundTwoAndPurposeIsNamedAsNotASource() throws Exception {
+    @Test void s11yRoundTwoAnswerQuoteNeedsRoundTwo() throws Exception {
         var wrong = rejected(withFact(OpenAiBusinessFactsExtractorTest.factsOnlyResponse(), "existingObligationPayments", s11yObligations(1)),
                 s11yRoundTwo(), adapter());
         assertThat(wrong.reason()).isEqualTo(DialogueValidationReason.CITATION_MEMBERSHIP);
@@ -164,17 +163,74 @@ class DialogueConflictAndCaptureTest {
         assertThat(right.result().facts().existingObligationPayments().state()).isEqualTo(BusinessFacts.State.UNKNOWN);
         assertThat(right.result().facts().existingObligationPayments().candidates()).singleElement()
                 .satisfies(c -> assertThat(c.round()).isEqualTo(2));
+    }
+
+    @Test void purposeAloneLeavesRepaymentUnknownAndAnExplicitAnswerSupportsNone() throws Exception {
+        var beforeAbsence = s11yRoundTwo();
+        var unknown = run(OpenAiBusinessFactsExtractorTest.factsOnlyResponse(), beforeAbsence).result().facts().repaymentSource();
+        assertThat(unknown.state()).isEqualTo(BusinessFacts.State.UNKNOWN);
+        assertThat(unknown.value()).isNull();
+        assertThat(unknown.candidates()).isEmpty();
+
+        String noSource = "Источника для погашения нет.";
+        var history = List.of(beforeAbsence.history().get(0), beforeAbsence.history().get(1),
+                new FactDialogueInput.Round(3, "Из чего вы планируете погашать кредит?", noSource));
+        var afterAbsence = new FactDialogueInput(beforeAbsence.attemptId(), beforeAbsence.dataVersion(),
+                beforeAbsence.businessDescription(), 3, history, beforeAbsence.contract());
+        var noneProposal = OpenAiBusinessFactsExtractorTest.unknown(false).put("state", "NONE");
+        noneProposal.withArray("candidates").add(cand("USER_ANSWER", 3, null, null, noSource));
+        var none = run(withFact(OpenAiBusinessFactsExtractorTest.factsOnlyResponse(), "repaymentSource", noneProposal),
+                afterAbsence).result().facts().repaymentSource();
+        assertThat(none.state()).isEqualTo(BusinessFacts.State.NONE);
+        assertThat(none.value()).isNull();
+        assertThat(none.candidates()).singleElement().satisfies(c -> {
+            assertThat(c.origin()).isEqualTo(BusinessFacts.Origin.USER_ANSWER);
+            assertThat(c.round()).isEqualTo(3);
+            assertThat(c.quote()).isEqualTo(noSource);
+            assertThat(c.submittedValue()).isNull();
+            assertThat(c.period()).isNull();
+        });
+
+        String instructions = stub.requests.getLast().path("instructions").asText();
+        assertThat(instructions).contains("supplies no repayment-source evidence and must not be cited as a repayment-source candidate")
+                .contains("use UNKNOWN if the description and accepted answers give no other information about repayment")
+                .contains("an explicit answer that no repayment source exists, which supports NONE");
+    }
+
+    @Test void javaChecksPurposeQuoteMembershipWithoutInferringItsMeaning() throws Exception {
         // Java checks only that the quote exists in the description; it cannot tell that a purpose statement is no
         // repayment source. That distinction rests on the instruction (and a later live check).
         var purposeAsSource = OpenAiBusinessFactsExtractorTest.unknown(false).put("state", "KNOWN").put("value", "для семьи, не для бизнеса");
         purposeAsSource.withArray("candidates").add(cand("SOURCE_TEXT", null, "для семьи, не для бизнеса", null, S11Y_PURPOSE));
         var accepted = run(withFact(OpenAiBusinessFactsExtractorTest.factsOnlyResponse(), "repaymentSource", purposeAsSource), s11yRoundTwo());
         assertThat(accepted.result().facts().repaymentSource().state()).isEqualTo(BusinessFacts.State.KNOWN);
-        String v7 = OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v7.txt");
-        assertThat(v7).contains("carries its number in the field \"number\"").contains("never another one")
-                .contains("describes the purpose of the loan, not where repayment will come from")
-                .contains("must not be cited as a candidate of the repayment source");
-        assertThat(OpenAiFactDialogueAdapterTest.res("fact-dialogue-instruction-v6.txt")).doesNotContain("purpose of the loan");
+    }
+
+    @Test void identicalAnswersCanCiteTheirOwnRoundsForDifferentFacts() throws Exception {
+        String answer = "Не знаю.";
+        var history = List.of(new FactDialogueInput.Round(1, "Каковы операционные расходы?", answer),
+                new FactDialogueInput.Round(2, "Из чего вы планируете погашать кредит?", answer));
+        var input = new FactDialogueInput(OpenAiBusinessFactsExtractorTest.ATTEMPT, 7, "Занимаюсь уборкой офисов.",
+                2, history, FactDialogueContract.FACTS_ONLY);
+        var expenses = OpenAiBusinessFactsExtractorTest.unknown(true);
+        expenses.withArray("candidates").add(cand("USER_ANSWER", 1, null, null, answer));
+        var repayment = OpenAiBusinessFactsExtractorTest.unknown(false);
+        repayment.withArray("candidates").add(cand("USER_ANSWER", 2, null, null, answer));
+        var wire = withFact(OpenAiBusinessFactsExtractorTest.factsOnlyResponse(), "operatingExpenses", expenses);
+        withFact(wire, "repaymentSource", repayment);
+        var facts = run(wire, input).result().facts();
+        assertThat(facts.operatingExpenses().candidates()).singleElement().satisfies(c -> {
+            assertThat(c.round()).isEqualTo(1);
+            assertThat(c.quote()).isEqualTo(answer);
+        });
+        assertThat(facts.repaymentSource().candidates()).singleElement().satisfies(c -> {
+            assertThat(c.round()).isEqualTo(2);
+            assertThat(c.quote()).isEqualTo(answer);
+        });
+
+        String instructions = stub.requests.getFirst().path("instructions").asText();
+        assertThat(instructions).contains("select the history entry whose answer supports the fact in the context of its question, even when the same text appears in other rounds")
+                .contains("Copy that entry's \"number\" into the candidate's \"round\" and check that the quote is an exact substring of that entry's \"answer\"");
     }
 
     @Test void citationsMustBeExactAndTiedToTheirOwnSource() throws Exception {

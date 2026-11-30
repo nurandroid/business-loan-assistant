@@ -94,6 +94,30 @@ Verified on start HEAD `1bc5bd1…` plus the uncommitted changes of this task; t
 - The TASK-037 ceiling (26 of 33 operations used, USD 0.092440 settled, USD 0 held) is not a standing authorization; a new scope, ceiling and stop
   rules are needed. One-case run: 5 operations; S11Y + S07: 11; with S12: 16.
 
+**Review follow-up (2026-11-30).** The primary review of `104ba80e7f1457acc10002de5baee1858dd0fd9c` (`.reviews/TASK-039-review.md`) requested changes:
+1. *P2: the purpose rule could keep the repayment source `UNKNOWN` even after an explicit answer that must give `NONE`.* v7 now says purpose-only wording
+   is no repayment-source evidence and is not cited as a candidate, `UNKNOWN` applies only if nothing else concerns repayment, and normal rules (including
+   `NONE` for an explicit absence answer) apply to any repayment evidence. Test `purposeAloneLeavesRepaymentUnknownAndAnExplicitAnswerSupportsNone`
+   covers UNKNOWN before and NONE after the answer «Источника для погашения нет.» (round 3).
+2. *P3: round binding was ambiguous when identical answer text occurs in several rounds.* v7 now has the model pick the history entry whose answer supports
+   the fact in the context of its question, copy that entry's `number` into `round` and check the quote inside that answer. Test
+   `identicalAnswersCanCiteTheirOwnRoundsForDifferentFacts` covers «Не знаю.» in rounds 1 and 2 for different facts. Java validation is unchanged.
+3. *P3: `docs/ai/integration.md` still described v6 as current.* The current-state paragraph describes v7; the TASK-036 stub-only limitation is marked
+   historical; the verification paragraph states that v5/v2 and v6/v2 have live records in TASK-037 and v7/v2 has offline evidence only, and that live
+   evaluation of v7 needs separate owner approval.
+
+**Provenance.** The staged changes for these three findings were prepared by the reviewer, because an owner message meant for the executor was sent to the
+reviewer by mistake. The executor re-checked them against the findings (the index changes only `docs/ai/integration.md`, the two v7 passages and
+`DialogueConflictAndCaptureTest`), accepted them and answers for them.
+
+**Process edits.** The owner directed these `AGENTS.md` edits (process documents, no independent review needed; to be stated in the PR): reviewer does not
+run the full verification suite; reviewer never edits repository files and writes only to `.reviews/`; every owner message starts with its addressee and a
+misrouted message gets only a misrouting reply.
+
+**Checks (repository root, no paid traffic).** `git diff --check` clean. `.\tools\verify-all.ps1` PASSED on the tree of this commit before committing
+(base `104ba80` plus these changes): secret-filter 99, packaging 31, Maven 351 tests, OpenAPI 165 schemas valid, UI E2E 41 tests, no failures, errors or
+skips. Logs: `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261130-055601-4dc8a347`.
+
 ## Review and architect decision
 
 Pending.
