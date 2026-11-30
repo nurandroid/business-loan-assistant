@@ -120,4 +120,15 @@ skips. Logs: `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261130-055601
 
 ## Review and architect decision
 
-Pending.
+**Offline stage accepted by the architect on 2026-11-30.** The independent
+repeat review in `.reviews/TASK-039-review.md` approved
+`a42d13ed6c8a95b4968f3b361e090bd985cfc1b4`: all three findings are resolved,
+with no new findings. The v7/v2 changes address the identified instruction
+ambiguities, and Java still rejects wrong-round citations. The executor's
+verification logs record 351 backend and 41 browser tests passed on the
+pre-commit tree reported for that HEAD. No paid calls were made. Live v7
+behavior, including S11Y and S12, remains open.
+
+Record in the PR that the three owner-directed `AGENTS.md` process edits
+were exempt from independent review. The executor publishes after the owner
+approves the exact HEAD containing this acceptance record.
