@@ -7,14 +7,15 @@ not a bank decision and no real lending happens.
 
 ## Why this project is interesting
 
-- **AI proposes, Java verifies.** The model proposes each fact together with a
-  quotation. Java checks every quotation against its declared source: the
-  application text or a specific answer round. An invented quotation is rejected.
+- **AI proposes, Java verifies.** The model proposes facts, including monetary ones,
+  with quotations. Java checks every quotation that is provided (an `UNKNOWN` fact may
+  have none) against its declared source: the application text or a specific answer
+  round. An invented quotation is rejected.
   This does *not* prove the fact is right: a real quotation can still be attached to
   the wrong fact. That was observed in the live evaluation
   ([TASK-039](docs/tasks/TASK-039.md)), so a person confirms every fact.
-- **Money and schedules are never AI output.** Java computes the annuity schedule and
-  saves it; the AI report only refers to it. An `UNKNOWN` required fact can never
+- **The loan schedule is not AI output.** Java computes the annuity schedule of the new
+  loan and saves it; the AI report only refers to it. An `UNKNOWN` required fact can never
   produce `RECOMMEND_FOR_REVIEW`.
 - **Paid calls are bounded.** A durable local budget (default USD 5) is reserved before
   any provider send. If the outcome of a send is unknown, the reserve is kept. Normal
@@ -41,10 +42,14 @@ not a bank decision and no real lending happens.
 ### Clean-start DEMO (about 5 minutes)
 
 ```powershell
-docker compose -p bla-demo down --volumes   # only your own demo project
+$env:LOAN_AI_MODE = 'DEMO'                  # force DEMO even if OPENAI_API_KEY is set
 $env:APP_PORT = '8094'
+docker compose -p bla-demo down --volumes   # only the project named bla-demo
 docker compose -p bla-demo up --build -d
 ```
+
+Always pass `-p <name>`: the name selects the Compose project, so these commands cannot
+touch any other project or volume. Choose a name and a free port of your own.
 
 Open <http://localhost:8094> once `/actuator/health` reports `UP`. Details are in the
 [DEMO walkthrough](docs/demo-web.md); the recording plan is the
@@ -60,10 +65,11 @@ Manager list at 1360 px: [05](docs/demo/screenshots/05-manager-list-1360.png).
 
 ### Кратко по-русски
 
-Это учебный помощник по заявкам малого бизнеса. ИИ предлагает факты с цитатами, а Java
-проверяет, что цитата действительно есть в указанном тексте или ответе; выдуманную цитату
-система отклоняет, но настоящая цитата всё же может относиться не к тому факту, поэтому
-факты подтверждает человек. Расчёт графика платежей делает Java. Платные вызовы ограничены
+Это учебный помощник по заявкам малого бизнеса. ИИ предлагает факты, в том числе денежные, с
+цитатами, а Java проверяет каждую предоставленную цитату (у неизвестного факта её может
+не быть) по указанному тексту или ответу; выдуманную цитату система отклоняет, но
+настоящая цитата всё же может относиться не к тому факту, поэтому факты подтверждает
+человек. График платежей нового кредита рассчитывает Java. Платные вызовы ограничены
 бюджетом. В режиме DEMO используются подготовленные ответы без модели; результат всегда
 предварительный и не является решением банка. Запуск: команды выше, затем
 [сценарий показа](docs/demo/video-script.md).
@@ -81,21 +87,23 @@ needs no API key. Roles in the web interface are educational: there is no authen
 ## Run
 
 ```powershell
-docker compose up --build -d
+$env:LOAN_AI_MODE = 'DEMO'
+$env:APP_PORT = '8096'
+docker compose -p bla-local up --build -d
 ```
 
-The application listens on `127.0.0.1:8080` by default; set `APP_PORT` to use another
-port (the clean-start example above uses 8094). Spring Boot serves the Russian web
+The application listens on `127.0.0.1:$APP_PORT` (default 8080 if unset); pick a free
+port. Spring Boot serves the Russian web
 interface and the REST API on the same origin; no Node/npm is needed. PostgreSQL is
 not published on the host. Check readiness with `/actuator/health`, which must report
 `"status":"UP"`.
 
 ```powershell
-docker compose down            # keeps the named database volume
-docker compose down --volumes  # permanently deletes the database of this project
+docker compose -p bla-local down            # keeps the named database volume
+docker compose -p bla-local down --volumes  # permanently deletes this project's database
 ```
 
-Use a separate project name (`-p`) for a separate database. Copy `.env.example` to
+A different project name (`-p`) means a different database. Copy `.env.example` to
 `.env` for local settings; `.env` is ignored by Git.
 
 ## Tests

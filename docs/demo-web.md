@@ -11,8 +11,9 @@ teaching scenario was added by TASK-023 (see "Guided workshop scenario" below).
 See [the correction contract](api/fact-corrections.md).
 
 
-Start with `docker compose up --build -d` in DEMO (the default), then open
-http://localhost:8080. No API key is needed. This is a fictional preliminary review,
+Start a separate DEMO project, for example
+`$env:LOAN_AI_MODE='DEMO'; $env:APP_PORT='8094'; docker compose -p bla-demo up --build -d`
+(always pass `-p`; see the README), then open http://localhost:8094. No API key is needed. This is a fictional preliminary review,
 not a bank decision. Use the default product `working-capital-demo-v1`, 18% annual.
 
 The start form offers two DEMO examples: **Быстрый пример: пекарня** (this section) and

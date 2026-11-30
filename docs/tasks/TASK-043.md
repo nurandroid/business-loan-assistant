@@ -112,6 +112,20 @@ were not touched.
    is free, volume `bla-task043_postgres-data` kept. `bla-task023` (8092) is untouched.
    `git diff --check` is run before the commit.
 
+**Review corrections after 79b8f00 (docs only; verify-all not repeated).**
+1. Every `docker compose` command in README, `docs/demo-web.md` now passes an explicit
+   `-p` (`bla-demo` for the demo, `bla-local` for the general run), so none can reach
+   `bla-task023` or the 8093 pilot. The clean-start block and the Run block set
+   `LOAN_AI_MODE=DEMO`; `docs/demo/video-script.md` states the same. The Run block no
+   longer uses the default 8080 (it sets `APP_PORT`). No compose commands exist elsewhere
+   in `docs/demo/`.
+2. README wording: the model proposes facts including monetary ones; Java checks every
+   quotation that is provided (an `UNKNOWN` fact may have none); Java computes the
+   schedule of the *new loan*. The Russian section matches.
+3. Video script step 9 now includes **← К списку**.
+No command was executed against Docker in this round. `git diff --check` is run before
+the commit.
+
 **Deviations and gaps.** Screenshots were taken by script, not by hand. No video was
 recorded (owner's step). The demo stack on port 8094 is left running for the owner's
 rehearsal. README uses a generic `bla-demo` project name; the rehearsal used
