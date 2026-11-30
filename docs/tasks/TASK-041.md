@@ -67,7 +67,7 @@ identical). After that I ran `.\tools\rehearse-database-recovery.ps1 -Cleanup`: 
 volumes; afterwards no `bla-task041` container, volume or network existed and `bla-task023`, its volume `bla-task023_postgres-data` and the pilot were untouched.
 So no rehearsal volume or container is kept; the evidence is in the directory below.
 
-**Rehearsal result (fourth run, counted: final script, from empty state): 34 checks, 0 failed.** Control application `a9c787b3-e1b2-42e3-928a-752f4fdb951e` (bakery DEMO route),
+**Rehearsal result (fourth run; superseded by the fifth run in the second follow-up below, kept as history): 34 checks, 0 failed.** Control application `a9c787b3-e1b2-42e3-928a-752f4fdb951e` (bakery DEMO route),
 analysis `fd16b27e-219e-447e-9b51-fdfd469ee220` (`RECOMMEND_FOR_REVIEW`), manager TAKE `77f52606-…` and CLOSE `ca8568a0-…`.
 - Backup: `pg_dump -Fc` after the source application was verified `exited` and no other database session existed; 104751 bytes, SHA-256
   `BBEA51134AFB4E6213834BC230B915E7C63D3F0B685341139277081217681106`.
@@ -109,6 +109,42 @@ and `task041-collision-tests\`.
 **Limits.** One fictional control application on one PostgreSQL major version; no scheduling, remote storage or PostgreSQL major upgrade. The old application's
 writes on an upgraded database and the log line «no migration to apply» on rollback were not separately asserted (history equality was). The interrupted-run case was
 exercised only as preflight collisions and by the final `finally` stop (which stopped the three database containers), not by killing a run midway.
+
+### Second review follow-up (review of `29e4827`, 2026-11-30)
+
+**Finding 1 (P1, cleanup ownership).** `-Cleanup` is now the only removal path. It collects every container, volume and network that has a reserved name or
+the Compose project label of `bla-task041-src/-rst/-rbk`, requires the ownership label `bla.rehearsal=task041` on **each**, and otherwise removes nothing and names
+the offending resources (an inspection failure also aborts). It removes containers, then networks, then volumes by ID or name; it never calls `compose down` and takes
+no project name from its caller. Because ownership must exist on Compose-created resources, the rehearsal now writes an override file
+(`compose-owner-labels.yaml` in the evidence directory; `compose.yaml` is unchanged) that labels the database container, the volume and the network, and checks the
+labels after each `compose up` (`owned=3/3`). The run preflight also aborts on resources carrying a reserved Compose project label under any other name.
+`docs/database-recovery.md` section 5 now contains no manual removal command, only the description of `-Cleanup`. Creation changed, so the counted rehearsal was repeated.
+
+**Counted run (fifth, final script, from empty state): 37 checks, 0 failed.** Control application `e2f5339b-cbd6-4f5e-aa72-17d8189a08f1`, analysis
+`a6d33e25-f81f-4651-b481-e960fd8630b3` (`RECOMMEND_FOR_REVIEW`); backup 104751 bytes, SHA-256
+`D09D7F94BD3DE1E3BADDFA379CE19599E16B499EE1A8B397852E1FCF6DF9ACD7`. Same results as the fourth run (restore equal to source, old application on the restored database equal to the
+baseline byte for byte before the upgrade, exactly version 12 applied with the 11 old history rows unchanged, 12 API files byte-identical after the upgrade and after
+the rollback, `fact_questions.topic` the only added column), plus three label checks (`owned=3/3` for each project) and the protected inventory unchanged.
+**Containers at the end (observed, `final-state.txt`):** none running; all eight rehearsal containers `exited` (five applications stopped by checked stops, three databases
+stopped by the final step by ID, each logged with the observed state `exited`). Then `-Cleanup` removed the 8 containers, 3 networks and 3 volumes; nothing named
+`bla-task041` remained and the protected inventory was identical before and after (`task041-collision-tests-2\cleanup-after-run5.txt`).
+
+**Focused checks without the application (finding 4; DB, volume and network only, `task041-collision-tests-2\`).**
+(a) Rehearsal-labelled database container, volume and network in two projects (no application): `-Cleanup` removed all six resources, none left, protected inventory unchanged
+(`cleanup-owned.txt`). (b) A Compose project under the reserved name `bla-task041-rst` without labels (database, volume, network) next to a labelled project: `-Cleanup` refused
+and named the unlabelled container, volume and network, removed nothing (2 containers, 2 volumes, 2 networks before and after, exit code 1), the protected inventory before
+and after the refusal was identical, and the rehearsal's own preflight aborted and created no evidence directory (`cleanup-foreign.txt`, `cleanup-foreign-final.txt`). I then
+removed those two test fixtures myself by their literal project names. In all runs `bla-task023-app-1` and `bla-task023-db-1` stayed running and the protected inventory
+(`bla-task023*`, pilot, default project, containers publishing 8092/8093, volume creation times) did not change.
+
+**Finding 2 (P2, manual rollback order).** Section 4 now runs the three «nothing exists» listings of section 2 first, then database start, creation-time, empty-database and restore
+with all section 2 checks, then starts the old revision, and shows `Capture-Baseline` and `Compare-Baseline` after the application is ready.
+**Finding 3 (P2, stop messages).** The `finally` block checks the exit code and observed state of every stop, logs `FAILED to stop` otherwise, records the abort reason in a
+`catch`, and writes the observed container states to `final-state.txt`; the final summary uses the observed running list.
+
+**Checks.** `git diff --check` clean (LF/CRLF notice only). `verify-all` not repeated, as directed: no application code, migration, `pom.xml`, `Dockerfile` or `compose.yaml`
+change; the last full run is recorded above. Not tested: a run killed midway (only its resulting states: owned resources without an application, foreign resources).
+Evidence: `D:\IdeaProject\evaluation-output\task041-rehearsal-5\`, `task041-rehearsal-5.console.log`, `task041-collision-tests-2\`. The final SHA is in the handoff line.
 
 ## Review and architect decision
 

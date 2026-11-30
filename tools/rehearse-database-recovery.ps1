@@ -39,19 +39,52 @@ function Native([string]$what, [scriptblock]$cmd) {
     return $out
 }
 
-# ---- scoped cleanup (also usable after an interrupted run) -----------------------------------------------------------------
+function Protected-Inventory() {
+    $rows = @(Native 'protected containers' { docker ps -a --no-trunc --format '{{.ID}} {{.Names}} {{.State}}' --filter 'name=bla-task023' --filter 'name=bla-task026' --filter 'name=business-loan-assistant' })
+    $rows += @(Native 'protected publishers' { docker ps -a --no-trunc --format '{{.ID}} {{.Names}} {{.State}}' --filter 'publish=8092' --filter 'publish=8093' })
+    $vols = @(Native 'protected volumes' { docker volume ls -q --filter 'name=bla-task023' --filter 'name=bla-task026' --filter 'name=business-loan-assistant' })
+    $vols = @($vols | ForEach-Object { "$_ " + (Native 'volume inspect' { docker volume inspect -f '{{.CreatedAt}}' $_ }).Trim() })
+    return (@($rows + $vols | Where-Object { $_ } | Sort-Object -Unique) -join "`n")
+}
+
+# ---- scoped cleanup: the ONLY removal path (also after an interrupted run) --------------------------------------------------
+# Every container, volume and network that carries a reserved rehearsal name or a reserved Compose project label must ALSO carry the
+# rehearsal ownership label. If one does not, or one cannot be inspected, nothing at all is removed. No `compose down` is used.
 if ($Cleanup) {
-    foreach ($name in $AppContainers) {
-        $ids = @(Native "inspect $name" { docker ps -a -q --filter "name=^/$name$" --filter "label=$OwnerLabel" })
-        $any = @(Native "list $name" { docker ps -a -q --filter "name=^/$name$" })
-        if ($any.Count -ne $ids.Count) { throw "Container named $name exists without the rehearsal ownership label; not removing it." }
-        foreach ($id in $ids) { Native "rm $name" { docker rm -f $id } | Out-Null; Write-Host "removed container $name ($id)" }
-    }
+    $before = Protected-Inventory
+    Write-Host "Protected inventory before cleanup:`n$before"
+    $candC = @(); $candV = @(); $candN = @()
+    $candC += @(Native 'list containers by name' { docker ps -a -q --filter 'name=bla-task041' })
+    $candV += @(Native 'list volumes by name' { docker volume ls -q --filter 'name=bla-task041' })
+    $candN += @(Native 'list networks by name' { docker network ls -q --filter 'name=bla-task041' })
     foreach ($p in $Projects) {
-        # The project name is a literal of this script; `down` only touches containers, network and volumes carrying that exact Compose project label.
-        Native "compose down $p" { docker compose -f $ComposeFile -p $p down --volumes } | Out-Null
-        Write-Host "removed project $p with its volume"
+        $lab = "label=com.docker.compose.project=$p"
+        $candC += @(Native "list containers of $p" { docker ps -a -q --filter $lab })
+        $candV += @(Native "list volumes of $p" { docker volume ls -q --filter $lab })
+        $candN += @(Native "list networks of $p" { docker network ls -q --filter $lab })
     }
+    $ownC = @(Native 'owned containers' { docker ps -a -q --filter "label=$OwnerLabel" })
+    $ownV = @(Native 'owned volumes' { docker volume ls -q --filter "label=$OwnerLabel" })
+    $ownN = @(Native 'owned networks' { docker network ls -q --filter "label=$OwnerLabel" })
+    $candC = @($candC | Where-Object { $_ } | Sort-Object -Unique); $candV = @($candV | Where-Object { $_ } | Sort-Object -Unique); $candN = @($candN | Where-Object { $_ } | Sort-Object -Unique)
+    $foreign = @()
+    foreach ($cid in @($candC | Where-Object { $_ -notin $ownC })) { $foreign += "container $cid ($((Native 'inspect' { docker inspect -f '{{.Name}}' $cid }).Trim()))" }
+    $foreign += @($candV | Where-Object { $_ -notin $ownV } | ForEach-Object { "volume $_" })
+    $foreign += @($candN | Where-Object { $_ -notin $ownN } | ForEach-Object { "network $_" })
+    if ($foreign.Count) {
+        $afterRefusal = Protected-Inventory
+        Write-Host "Protected inventory after the refused cleanup:`n$afterRefusal"
+        Write-Host $(if ($before -ceq $afterRefusal) { 'Protected inventory unchanged.' } else { 'PROTECTED INVENTORY CHANGED' })
+    }
+    if ($foreign.Count) { throw "Cleanup refused, nothing was removed: resources under reserved rehearsal names or projects lack the rehearsal ownership label: $($foreign -join '; ')" }
+    if (($candC.Count + $candV.Count + $candN.Count) -eq 0) { Write-Host 'Nothing to clean: no rehearsal resources exist.' }
+    foreach ($id in $candC) { Native "rm container $id" { docker rm -f $id } | Out-Null; Write-Host "removed container $id" }
+    foreach ($id in $candN) { Native "rm network $id" { docker network rm $id } | Out-Null; Write-Host "removed network $id" }
+    foreach ($v in $candV) { Native "rm volume $v" { docker volume rm $v } | Out-Null; Write-Host "removed volume $v" }
+    $after = Protected-Inventory
+    Write-Host "Protected inventory after cleanup:`n$after"
+    if ($before -cne $after) { Write-Host 'PROTECTED INVENTORY CHANGED'; exit 1 }
+    Write-Host 'Protected inventory unchanged.'
     return
 }
 
@@ -70,6 +103,12 @@ $collisions = @()
 $collisions += @(Native 'list containers' { docker ps -a --format '{{.Names}}' --filter 'name=bla-task041' } | Where-Object { $_ })
 $collisions += @(Native 'list volumes' { docker volume ls -q --filter 'name=bla-task041' } | Where-Object { $_ })
 $collisions += @(Native 'list networks' { docker network ls --format '{{.Name}}' --filter 'name=bla-task041' } | Where-Object { $_ })
+foreach ($p in $Projects) {   # resources carrying a reserved Compose project label under any other name
+    $lab = "label=com.docker.compose.project=$p"
+    $collisions += @(Native "list containers of $p" { docker ps -a --format '{{.Names}}' --filter $lab } | Where-Object { $_ })
+    $collisions += @(Native "list volumes of $p" { docker volume ls -q --filter $lab } | Where-Object { $_ })
+    $collisions += @(Native "list networks of $p" { docker network ls --format '{{.Name}}' --filter $lab } | Where-Object { $_ })
+}
 if ($collisions.Count) { throw "Existing resources collide with the rehearsal names: $($collisions -join ', '). Use -Cleanup only if they belong to an earlier rehearsal." }
 
 New-Item -ItemType Directory -Path $OutDir | Out-Null
@@ -83,14 +122,23 @@ function Check([string]$name, [bool]$ok, [string]$detail, [bool]$fatal = $false)
     Note "CHECK $name => $(if ($ok) { 'PASS' } else { 'FAIL' }) $detail"
     if ($fatal -and -not $ok) { throw "Fatal check failed: $name" }
 }
-function Protected-Inventory() {
-    $rows = @(Native 'protected containers' { docker ps -a --no-trunc --format '{{.ID}} {{.Names}} {{.State}}' --filter 'name=bla-task023' --filter 'name=bla-task026' --filter 'name=business-loan-assistant' })
-    $rows += @(Native 'protected publishers' { docker ps -a --no-trunc --format '{{.ID}} {{.Names}} {{.State}}' --filter 'publish=8092' --filter 'publish=8093' })
-    $vols = @(Native 'protected volumes' { docker volume ls -q --filter 'name=bla-task023' --filter 'name=bla-task026' --filter 'name=business-loan-assistant' })
-    $vols = @($vols | ForEach-Object { "$_ " + (Native 'volume inspect' { docker volume inspect -f '{{.CreatedAt}}' $_ }).Trim() })
-    return (@($rows + $vols | Where-Object { $_ } | Sort-Object -Unique) -join "`n")
-}
 $inventoryBefore = Protected-Inventory
+# Ownership labels on every Compose-created resource (container, volume, network) through an override file kept with the evidence.
+$Override = Join-Path $OutDir 'compose-owner-labels.yaml'
+Set-Content -LiteralPath $Override -Encoding utf8 -Value @'
+services:
+  db:
+    labels:
+      bla.rehearsal: task041
+volumes:
+  postgres-data:
+    labels:
+      bla.rehearsal: task041
+networks:
+  default:
+    labels:
+      bla.rehearsal: task041
+'@
 Set-Content -LiteralPath (Join-Path $OutDir 'protected-inventory-before.txt') -Value $inventoryBefore -Encoding utf8
 
 function Migrations([string]$sha) {
@@ -98,15 +146,18 @@ function Migrations([string]$sha) {
         Sort-Object { [int](($_ -replace '^V(\d+)__.*', '$1')) })
 }
 function Psql([string]$project, [string]$sql) {
-    $o = @(docker compose -f $ComposeFile -p $project exec -T db psql -v ON_ERROR_STOP=1 -U $DbUser -d $DbName -At -F '|' -c $sql 2>&1)
+    $o = @(docker compose -f $ComposeFile -f $Override -p $project exec -T db psql -v ON_ERROR_STOP=1 -U $DbUser -d $DbName -At -F '|' -c $sql 2>&1)
     if ($LASTEXITCODE -ne 0) { throw "psql failed in $project`: $($o | Out-String)" }
     return $o
 }
 function Psql1([string]$project, [string]$sql) { @(Psql $project $sql)[0] }
 function Db-Up([string]$project) {
-    Native "compose up db $project" { docker compose -f $ComposeFile -p $project up -d db --wait } | Out-Null
-    $id = (Native "ps db $project" { docker compose -f $ComposeFile -p $project ps -q db }).Trim()
+    Native "compose up db $project" { docker compose -f $ComposeFile -f $Override -p $project up -d db --wait } | Out-Null
+    $id = (Native "ps db $project" { docker compose -f $ComposeFile -f $Override -p $project ps -q db }).Trim()
     $created.Add([pscustomobject]@{ id = $id; name = "$project-db" })
+    $vol0 = "${project}_postgres-data"
+    $owned = @(Native 'owned resources' { docker volume ls -q --filter "label=$OwnerLabel" --filter "name=^$vol0$" }) + @(Native 'owned container' { docker ps -a -q --filter "label=$OwnerLabel" --filter "id=$id" }) + @(Native 'owned network' { docker network ls -q --filter "label=$OwnerLabel" --filter "name=^${project}_default$" })
+    Check "database container, volume and network of $project carry the rehearsal ownership label" (@($owned | Where-Object { $_ }).Count -eq 3) "owned=$(@($owned | Where-Object { $_ }).Count)/3" $true
     $vol = "${project}_postgres-data"
     $at = [DateTime]::Parse((Native "volume $vol" { docker volume inspect -f '{{.CreatedAt}}' $vol }).Trim()).ToUniversalTime()
     Check "volume $vol was created by this run" ($at -ge $runStart.AddSeconds(-5)) "createdAt=$($at.ToString('o')) runStart=$($runStart.ToString('o'))" $true
@@ -348,12 +399,25 @@ try {
     Compare-Fp $fpSource (Fingerprint $pRbk) 'rollback: database unchanged after the old application ran'
     Stop-Container $idRbk $cRbk
 }
+catch {
+    Note "RUN ABORTED: $($_.Exception.Message)"
+    throw
+}
 finally {
-    # Stop only the containers THIS run created, by ID; never remove anything here.
+    # Best effort, limited to the IDs this run registered; never remove anything here. Every outcome is observed and reported as it is.
     foreach ($c in @($created)) {
         $state = (docker inspect -f '{{.State.Status}}' $c.id 2>&1)
-        if ($state -eq 'running') { docker stop $c.id 2>&1 | Out-Null; Note "stopped leftover $($c.name) ($($c.id))" }
+        if ($LASTEXITCODE -ne 0) { Note "cannot inspect $($c.name) ($($c.id)): $state"; continue }
+        if ($state -ne 'running') { continue }
+        $stopOut = docker stop $c.id 2>&1
+        $stopExit = $LASTEXITCODE
+        $after = (docker inspect -f '{{.State.Status}}' $c.id 2>&1)
+        if ($stopExit -eq 0 -and $after -eq 'exited') { Note "stopped leftover $($c.name) ($($c.id)); state now $after" }
+        else { Note "FAILED to stop $($c.name) ($($c.id)): exit $stopExit, state $after, $($stopOut | Out-String)" }
     }
+    $obs = @(docker ps -a --format '{{.Names}} {{.State}}' --filter 'name=bla-task041' 2>&1)
+    Set-Content -LiteralPath (Join-Path $OutDir 'final-state.txt') -Value $obs -Encoding utf8
+    Note "Observed rehearsal container states: $($obs -join '; ')"
 }
 
 # ---- final state: which containers remain, and the protected environments are unchanged ------------------------------------------
@@ -375,5 +439,5 @@ $summary = [ordered]@{
     checks = $checks; failed = @($checks | Where-Object { $_.result -ne 'PASS' }).Count
 }
 ($summary | ConvertTo-Json -Depth 8) | Set-Content -LiteralPath (Join-Path $OutDir 'rehearsal-result.json') -Encoding utf8
-Note "Rehearsal finished: $($checks.Count) checks, $($summary.failed) failed. All rehearsal containers are stopped (not removed); volumes are kept. Scoped cleanup: -Cleanup (docs/database-recovery.md, section 5)."
+Note "Rehearsal finished: $($checks.Count) checks, $($summary.failed) failed. Running rehearsal containers at the end (observed): $(if ($running.Count) { $running -join ', ' } else { 'none' }). Containers are not removed and volumes are kept; the only removal path is -Cleanup (docs/database-recovery.md, section 5)."
 if ($summary.failed) { exit 1 }

@@ -208,14 +208,12 @@ Migrations are forward-only and are not undone in place.
 
 Do not run the previous version against a database that has already been upgraded: in the rehearsal the V11 application did start on the V12
 database (Flyway did not refuse it), but it does not know the new schema and its writes against that schema were not exercised, so it is not a
-supported state. Return by restoring the **pre-upgrade backup** into a new project that passes the "nothing exists" checks of section 2, then
-starting the previous revision explicitly:
+supported state. Return by restoring the **pre-upgrade backup** into a new project. In this order:
 
-```powershell
-docker compose -p <rollback-project> up -d db --wait
-```
-
-Repeat the restore commands of section 2 for `<rollback-project>`, then:
+1. Run the three "nothing exists" listings of section 2 for `<rollback-project>` first; every one must print nothing. Only then
+   run `docker compose -p <rollback-project> up -d db --wait` and the creation-time, empty-database and restore commands of section 2 for
+   `<rollback-project>` (all section 2 checks before starting any application, including the history and row-hash comparison).
+2. Start the previous revision explicitly:
 
 ```powershell
 git switch --detach <old-revision>
@@ -226,45 +224,42 @@ $env:APP_PORT = '<free-port>'
 docker compose -p <rollback-project> up -d --build app
 ```
 
-Expected: the history equals the source history (no migration applied) and `Compare-Baseline D:\backups\baseline-source <rollback capture>` prints nothing.
+3. When the application answers on `<free-port>`, capture and compare:
+
+```powershell
+Capture-Baseline <free-port> D:\backups\rollback
+Compare-Baseline D:\backups\baseline-source D:\backups\rollback
+```
+
+Expected: the history equals the source history (no migration applied) and `Compare-Baseline` prints nothing.
 Data entered after the backup is not in that copy; capture anything needed from the upgraded database before discarding it. Remove
 `$env:APP_PORT` from the session afterwards (`Remove-Item Env:APP_PORT`).
 
 ## 5. Cleanup of the TASK-041 rehearsal only
 
-The rehearsal leaves its application and database containers **stopped, not removed**, and keeps three volumes. After an interrupted or
-failed run the same resources can remain. These commands contain literal names and no placeholders; do not adapt them. They stop at the
-first doubt: a container with a rehearsal name but without the rehearsal label is not removed.
-
-Preferred: `.\tools\rehearse-database-recovery.ps1 -Cleanup` (checks ownership by label, then runs the commands below).
-
-Manual equivalent. First list the application containers of the rehearsal and confirm each carries the label `bla.rehearsal=task041`:
+The rehearsal leaves its containers **stopped, not removed**, and keeps three volumes and three networks. After an interrupted or failed run
+the same resources can remain. There is exactly one removal path, and it is the script; this document contains no manual removal command:
 
 ```powershell
-docker ps -a --filter "label=bla.rehearsal=task041" --format "{{.ID}} {{.Names}} {{.Status}}"
+.\tools\rehearse-database-recovery.ps1 -Cleanup
 ```
 
-Expected names only among `bla-task041-src-app`, `bla-task041-rst-oldapp`, `bla-task041-rst-app`, `bla-task041-rst-oldapp-on-upgraded`,
-`bla-task041-rbk-app`. Remove each by its exact name and label:
+What it does, in this order:
 
-```powershell
-docker rm -f (docker ps -a -q --filter "name=^/bla-task041-src-app$" --filter "label=bla.rehearsal=task041")
-docker rm -f (docker ps -a -q --filter "name=^/bla-task041-rst-oldapp$" --filter "label=bla.rehearsal=task041")
-docker rm -f (docker ps -a -q --filter "name=^/bla-task041-rst-app$" --filter "label=bla.rehearsal=task041")
-docker rm -f (docker ps -a -q --filter "name=^/bla-task041-rst-oldapp-on-upgraded$" --filter "label=bla.rehearsal=task041")
-docker rm -f (docker ps -a -q --filter "name=^/bla-task041-rbk-app$" --filter "label=bla.rehearsal=task041")
-```
+1. Records an inventory of the protected environments (`bla-task023*`, `bla-task026*`, the default project, containers publishing 8092/8093,
+   with volume creation times).
+2. Collects every container, volume and network that has a reserved name (`bla-task041*`) **or** carries the Compose project label of one of
+   the three rehearsal projects (`bla-task041-src`, `-rst`, `-rbk`).
+3. Requires that **each one** carries the rehearsal ownership label `bla.rehearsal=task041` (the rehearsal puts it on its application containers
+   and, through an override file, on every Compose-created database container, volume and network). If a single resource lacks it, or any
+   inspection fails, the script stops with a message that names the resources and **removes nothing**. Investigate such resources by hand; they are not the
+   rehearsal's.
+4. Removes the verified containers, then networks, then volumes, by ID or name. It never calls `docker compose down`.
+5. Records the protected inventory again and exits with 1 if it changed.
 
-Then the three Compose projects, with the explicit Compose file, one command each (this deletes their databases permanently):
-
-```powershell
-docker compose -f compose.yaml -p bla-task041-src down --volumes
-docker compose -f compose.yaml -p bla-task041-rst down --volumes
-docker compose -f compose.yaml -p bla-task041-rbk down --volumes
-```
-
-Check that nothing is left: `docker ps -a -q --filter "name=bla-task041"`, `docker volume ls -q --filter "name=bla-task041"` and
-`docker network ls -q --filter "name=bla-task041"` print nothing. Nothing in this section touches `bla-task023`, the pilot or any other project.
+Afterwards `docker ps -a -q --filter "name=bla-task041"`, `docker volume ls -q --filter "name=bla-task041"` and
+`docker network ls -q --filter "name=bla-task041"` print nothing. The script never takes a project name from its caller, so it cannot be pointed at
+`bla-task023`, the pilot or any other project.
 
 ## Rehearsal
 
@@ -275,13 +270,15 @@ Check that nothing is left: `docker ps -a -q --filter "name=bla-task041"`, `dock
 The isolation is fixed in the script, not configurable: Compose projects `bla-task041-src`, `bla-task041-rst`, `bla-task041-rbk`, loopback
 ports 8101–8103, containers `bla-task041-*`. The only inputs are two Git revisions (resolved to 40-hex commits) and the evidence directory; none
 reaches a shell command string. Before creating anything it fails closed if any container, volume or network named `bla-task041*` exists, if a port
-is busy or if Docker cannot be inspected, and it records an inventory of the protected environments before and after (they must be identical).
+is busy or if Docker cannot be inspected (also if any resource carries a reserved Compose project label under another name), and it records an inventory of the protected environments before and after (they must be identical).
 It builds both revisions from Git objects (`git archive` to a tar file piped to `docker build` stdin; no checkout, no worktree), runs DEMO only (no
 provider key is passed), seeds one fictional control application (bakery DEMO route, analysis, manager TAKE and CLOSE) and then: takes the baseline
 API capture; stops the source application and verifies it stopped and that no session remains; backs up; restores into a volume it verifies was created by this
 run; compares restored SQL fingerprints and, with the old application, the API files byte for byte **before** upgrading (these checks abort the run on
 failure); upgrades with the new application and checks the preserved old Flyway history and the exact applied versions; compares API files and SQL again;
 informationally starts the old application on the upgraded database; restores the backup into a third volume and runs the old application there. It
-stops only containers it created, by ID, and finally reports which rehearsal containers are running (none expected) and exited. It exits with 1 if any
+stops only containers it created, by ID, verifies each stop by the observed container state, reports a failed stop as failed and finally writes the
+observed state of all rehearsal containers (none running expected). Every Compose-created database container, volume and network gets the ownership label
+`bla.rehearsal=task041` through an override file written to the evidence directory (`compose.yaml` itself is unchanged), and each is checked to carry it. It exits with 1 if any
 check fails. The applications run with `docker run` on the Compose network (two revisions from Git objects without a checkout); the database commands are
 those above.
