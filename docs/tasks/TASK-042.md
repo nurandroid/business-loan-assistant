@@ -69,20 +69,35 @@ cards 8.89:1 and in error boxes 7.54:1; success box 7.76:1; info box 13.17:1; ve
 hint text 13.74:1. Non-text (1.4.11, threshold 3:1): input border 4.36:1, focus ring 4.57:1 on the page and 4.96:1 on cards, accent border 6.96:1. Disabled buttons keep their
 existing 50% opacity (exempt from 1.4.3).
 
-**Legibility at 1360, 390 and 320 px.** At 1360 and 390 px I compared the before and after screenshots. A headless Chrome screenshot cannot go below about 500 px of layout width, so
-its «320 px» images are cropped views of the same layout before and after; the real 320 px check was done by emulating a 320 px viewport in the built-in browser on the entrepreneur
-start form, the needs-more-information result, the manager list and a manager review: no horizontal overflow (document width 320), the verdict color computes to the specified
-`rgb(122, 67, 0)`, and text, links, status labels and the DEMO hint are readable (screenshot of the result screen viewed). Not covered: every screen at 320 px, and a separate
-check of the NOT_RECOMMENDED verdict on screen (no DEMO case produces it without the historical correction path; its color is covered by the contrast table and the CSS rule).
+**Legibility at 1360, 390 and 320 px (corrected after the review of `a3d8611`).**
+*Invalid evidence withdrawn.* The `-390px.png` and `-320px.png` files in `before\` and `after\` came from headless Chrome `--window-size`, which cannot go below about 500 px of layout
+width. They are cropped views of a wider render (the 320 image equals the left part of the 390 image) and are **invalid for any width check**; an `INVALID-390-320-README.txt` in both
+directories says so. My earlier statement that I compared before and after screenshots at 390 px had no valid basis and is withdrawn. Only the `-1360px.png` pairs from that set are valid.
+
+*Real narrow checks.* (1) Chrome DevTools device-metrics emulation (`cdp-shots.mjs`, width 390 and 320, `mobile:false`, height 900) on all eight key screens of both roles, full-page
+screenshots in `D:\IdeaProject\evaluation-output\task042\after-390\` and `after-320\` with `metrics-390px.json` / `metrics-320px.json`: **innerWidth = scrollWidth = 390 (and 320) on all eight
+screens, no horizontal page overflow, no element beyond the viewport outside the `.table-wrap` scroll containers**, smallest text 13 px (the existing `.id` and `small` styles) on the
+entrepreneur screens and 14 px on the start and manager screens. (2) The same four screens re-checked by viewport emulation in the built-in browser at 390 px (question, needs-information result,
+manager list, manager review): document width 390, no overflow; and at 320 px earlier on four screens. The verdict color computes to the specified `rgb(122, 67, 0)` at both widths.
+I viewed the 390 px full-page images of the question, the needs-information result, the manager list and the manager review: headings, status labels, links, form fields, buttons and the
+DEMO hint («Для этого учебного примера подготовлен ответ…», dark text on the light green hint) are readable, nothing is clipped, and the primary actions fit the width.
+
+*Observations at 390 and 320 px (layout, not changed by this task; not fixed, no redesign).* (a) The monthly schedule table and the manager list table are wider than the screen and scroll
+horizontally inside their own `.table-wrap` (the page itself does not overflow); columns after the third are reached by scrolling the table. (b) In the manager list the business name
+link wraps by single letters in its narrow first column («Учебна/я/пекарн/я»), which reads poorly. Both come from existing layout rules (`.table-wrap{overflow-x:auto}`, `a{overflow-wrap:anywhere}`,
+the table cell widths); `css_structure_check.py` shows all 201 non-color declarations are identical to the previous `styles.css`, so this task did not cause them. I stopped there and
+did not touch the layout; whether they need a separate fix is for the architect and owner.
+Not covered: screens other than the eight, a separate on-screen check of the NOT_RECOMMENDED verdict (no DEMO case produces it without the historical correction path; its color is
+covered by the contrast table and the CSS rule), and before-versus-after pairs at 390/320 px (the pre-change build was not re-run narrow; the structural identity above stands in for it).
 
 **Screenshots (outside Git).** `D:\IdeaProject\evaluation-output\task042\before\` and `\after\`: matching files `01-entrepreneur-start`, `02-entrepreneur-question`,
-`03-entrepreneur-summary`, `04-result-recommend`, `05-result-needs-info`, `06-manager-list`, `07-manager-review`, `08-manager-review-closed`, each `-1360px.png` (also `-390px.png`,
-`-320px.png`, see above). Taken from the same seeded database of the isolated DEMO stack (project `bla-task042`, port 8110; before = the unchanged HEAD build, after = the
+`03-entrepreneur-summary`, `04-result-recommend`, `05-result-needs-info`, `06-manager-list`, `07-manager-review`, `08-manager-review-closed`, each `-1360px.png` (valid). The `-390px.png`
+and `-320px.png` files there are cropped and invalid (see above); real narrow captures are in `after-390\` and `after-320\`. Taken from the same seeded database of the isolated DEMO stack (project `bla-task042`, port 8110; before = the unchanged HEAD build, after = the
 changed build); `seed.ps1`, `shots.ps1`, `css_structure_check.py`, `contrast.py`, `contrast-results.txt` are beside them. The stack is stopped, its volume `bla-task042_postgres-data` kept.
 DEMO on 8092, `bla-task023` and the pilot on 8093 were not touched.
 
 **Checks (repository root, no paid traffic).** `git diff --check` clean. `.\tools\verify-all.ps1` PASSED on `8585a1a` plus the uncommitted task changes: verify 352 tests (351 before + the new
-test), ui-e2e 41 tests, 0 failures, errors or skips; logs `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261130-152509-d4d6a7b3`. `docs/technical-debt.md` marks both items resolved
+test), ui-e2e 41 tests, 0 failures, errors or skips; logs `C:\Users\Gulfira\AppData\Local\Temp\bla-verify-all\20261130-152509-d4d6a7b3`. The width follow-up changed only this report (no code, CSS or test), so `verify-all` was not repeated, as directed. `docs/technical-debt.md` marks both items resolved
 (documentation only, edited after that run).
 
 ## Review and architect decision
