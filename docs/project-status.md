@@ -1,12 +1,22 @@
 # Project Status
 
-## Active task — TASK-042
+## Active task — TASK-043
 
-- [TASK-042](tasks/TASK-042.md) is owner-approved and ready on
-  `task/042-attempt-reads-and-palette`. Batch fact-attempt listing reads
-  and centralize the UI palette before the final demonstration.
+- [TASK-043](tasks/TASK-043.md) is owner-approved and ready on
+  `task/043-employer-demo`. Prepare the README, reproducible DEMO data,
+  screenshots and a video script covering all three verdicts.
 
-## Latest completed task — TASK-041
+## Latest completed task — TASK-042
+
+- [TASK-042](tasks/TASK-042.md) closed through
+  [PR #22](https://github.com/nurandroid/business-loan-assistant/pull/22).
+  The owner confirmed `verify` and `ui-e2e` passed on merge SHA
+  `eb896fc3ffe25e3f154faffdea9874b84fef79f4` in
+  [main CI](https://github.com/nurandroid/business-loan-assistant/actions/runs/46433627871).
+  Fact-attempt N+1 reads and the interface palette debt are closed.
+  Narrow business-name wrapping is a separate non-blocking observation.
+
+## Previous completed task — TASK-041
 
 - [TASK-041](tasks/TASK-041.md) closed through
   [PR #21](https://github.com/nurandroid/business-loan-assistant/pull/21).
@@ -92,9 +102,9 @@ Complete these stages in order:
    with the S11Y semantic mismatches and other limitations recorded in the task.
 7. **TASK-041 — complete.** Documented backup, restore, and schema upgrade,
    and verified them on an isolated database with fictional data.
-8. **TASK-042 — active.** Resolve N+1 reads in fact-attempt listing and
-   unify the interface palette before the final demonstration.
-9. **Final demonstration.** Run the entrepreneur and manager workflow from a
+8. **TASK-042 — complete.** Batched fact-attempt reads and unified the
+   interface palette before the final demonstration.
+9. **TASK-043 — active.** Run the entrepreneur and manager workflow from a
    clean start. Update README, prepare screenshots and a short video, distinguish
    DEMO from REAL in the presentation, and check the result against the table.
 
