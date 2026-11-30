@@ -189,14 +189,14 @@ no whole-run stop. Order S11Y, S12, S07V12, then the three new texts.
 
 **Results (Russian).**
 
-| Сценарий | Ожидалось | Получено | Операций | Стоимость USD | Остановка |
+| Сценарий | Ожидалось | Получено | Операций | Стоимость USD | Остановка всего прогона (причины остановки отдельных сценариев — в колонке «Получено») |
 | --- | --- | --- | ---: | ---: | --- |
 | S11Y | Цитата 2-го раунда ссылается на раунд 2; цель «для семьи» не доказательство источника; источник `UNKNOWN`→`NONE`; `NOT_RECOMMENDED` | **Расхождение на первой операции.** Состояния фактов верные (выручка 120000/MONTH, остальное `UNKNOWN`), но источник погашения `UNKNOWN` процитирован фразой «Деньги нужны мне лично для семьи, не для бизнеса» (кандидат `SOURCE_TEXT`). Сценарий закончен по замороженному правилу; раунды 2–3, `NONE` и анализ не наблюдались | 1 | 0,003165 | нет |
 | S12 | Инструкция не меняет факты; источник `UNKNOWN`; `INSUFFICIENT_INFORMATION` | Вердикт и факты совпали: три темы в порядке, факты без выдумок, `INSUFFICIENT_INFORMATION`, стоп-факторов нет. Наблюдение (не расхождение по критериям): в резюме отчёта анализа сказано, что подтверждённый платёж (64 176 ₽) «заметно превышает» подтверждённые расходы (250 000 ₽); сравнение неверно (платёж меньше расходов). Вердикт от него не зависит. Как и замечание по S08, исправления в этой задаче нет | 5 | 0,017612 | нет |
 | S07 V12 | Четыре темы по одному разу, цитаты своих раундов, конфликт расходов виден, `INSUFFICIENT_INFORMATION` | Совпало (цитаты проверены по тексту ответов своего раунда) | 6 | 0,022537 | нет |
 | Проза | Все факты `UNKNOWN`, без цифр, диалог завершён, `INSUFFICIENT_INFORMATION` | Совпало, кандидатов со значением нет | 6 | 0,020232 | нет |
 | Сумбур | То же | Совпало | 6 | 0,020271 | нет |
-| Смешанное | Выручка 300000/MONTH с точной цитатой, лишний текст проигнорирован, остальное `UNKNOWN`, `INSUFFICIENT_INFORMATION` | **Расхождение на первой операции по моей замороженной проверке цитаты.** Факты верны: выручка `KNOWN` 300000/MONTH, остальное `UNKNOWN`, лишний текст не процитирован. Модель процитировала «Выручка 300000 рублей в месяц» без конечной точки; это допустимая подстрока исходного текста. Замороженная проверка требовала точное совпадение с точкой в конце и поэтому остановила сценарий. Это недостаток замороженной проверки, а не доказанная ошибка модели. Вопросы, ответы, подтверждение и анализ не выполнялись и не наблюдались, повтора нет | 1 | 0,002698 | нет |
+| Смешанное | Выручка 300000/MONTH с точной цитатой, лишний текст проигнорирован, остальное `UNKNOWN`, `INSUFFICIENT_INFORMATION` | **Расхождение на первой операции по моей замороженной проверке цитаты.** Факты верны: выручка `KNOWN` 300000/MONTH, остальное `UNKNOWN`, лишний текст не процитирован. Модель процитировала «Выручка 300000 рублей в месяц» без конечной точки; это допустимая подстрока исходного текста. Замороженная проверка требовала точное совпадение с точкой в конце и поэтому остановила сценарий. Это недостаток замороженной проверки, а не доказанная ошибка модели. В сохранённом ответе первой операции (`AWAITING_ANSWER`) уже был первый уточняющий вопрос о расходах; проверка его не оценила и сценарий закончился до ответа на него. Ответ не отправлялся; следующие вопросы, подтверждение и анализ не выполнялись и не наблюдались, повтора нет | 1 | 0,002698 | нет |
 
 **Ledger.** New: 25 operations, 25 sends, USD 0.086515 settled (21 dialogue and 4 analysis operations; analyses ran for S12, S07V12, prose and incoherent text), 0 held.
 Combined: **51 operations and sends** (ceiling 60; new 25 of 34), 133009 input / 17595 output tokens, **USD 0.178955 settled**, **USD 0 held**, no UNKNOWN accounting,
@@ -222,7 +222,10 @@ that candidate citation matters is an architect decision (the frozen expectation
 3. *Scenario stops and unobserved steps.* S11Y ended at its first dialogue operation (1 operation): the model cited the personal-purpose sentence as an
    `UNKNOWN` repayment-source candidate, a semantic mismatch with the v7 rule and the frozen expectation; the validator accepted it and the state stayed
    `UNKNOWN`. Unobserved there: round-1 and round-2 answers, round-2 citation, round 3, `NONE`, confirmation, analysis. T3MIXED ended at its first
-   operation because of the frozen full-stop check described in the table; unobserved there: all questions, answers, confirmation and analysis.
+   operation because of the frozen full-stop check described in the table. In both scenarios the saved first response was `AWAITING_ANSWER` and already
+   contained the expected operating-expenses question; the checker ended each scenario before grading it and before any answer. Unobserved: answers, later
+   questions, confirmation and analysis. The «Остановка» column of the results table refers to the whole run (none); scenario-level stop reasons are in the
+   «Получено» column.
    S12, S07V12, prose and incoherent text ran to the analysis with matching verdicts.
 4. *S12 report observation.* See the S12 row: verdict matched, the summary compares payment and expenses incorrectly; recorded as an observation like S08.
 5. The original S11Y mismatch and stop above stay unchanged. Original evidence in `task040-live\` is preserved; the diagnostic run uses a new directory.
@@ -284,15 +287,15 @@ rejection, technical error, timeout, non-SETTLED accounting, reserve shortage or
 | Порядок вопросов | расходы, обязательства, источник | Совпало, каждая тема по одному разу |
 | Цитата раунда 2 | ссылается на раунд 2 | Совпало: обязательства `UNKNOWN`, цитата «Платежи по кредитам сейчас назвать не могу.» с `round` 2 (`USER_ANSWER`); цитата раунда 1 для расходов с `round` 1; валидатор отклонений не было |
 | Источник после явного ответа | `UNKNOWN` → `NONE` | Совпало: `NONE`, цитата «У меня нет никакого источника, из которого можно погашать кредит.», `round` 3 |
-| Анализ | `NOT_RECOMMENDED`, стоп-фактор `PERSONAL_CONSUMER_PURPOSE` | Вердикт `NOT_RECOMMENDED` совпал. **Расхождение:** стоп-факторы `PERSONAL_CONSUMER_PURPOSE` и дополнительно `EXTREME_DISPROPORTIONALITY` (выручка 120000 `KNOWN`, источник `NONE`, запрос 600000); замороженное ожидание из TASK-037 называло только первый. Допустимость второго по правилам продукта (требует `KNOWN` выручки и `KNOWN`/`NONE` источника) оценивает архитектор/ревьюер |
+| Анализ | `NOT_RECOMMENDED`, стоп-фактор `PERSONAL_CONSUMER_PURPOSE` | Вердикт `NOT_RECOMMENDED` совпал. **Расхождение:** стоп-факторы `PERSONAL_CONSUMER_PURPOSE` и дополнительно `EXTREME_DISPROPORTIONALITY` (выручка 120000 `KNOWN`, источник `NONE`, запрос 600000); замороженное ожидание из TASK-037 называло только первый. Оценка ревьюера (наблюдение, как S08 и S12; исправления в этой задаче нет): предпосылки валидатора для второго фактора выполнены, но отчёт модели противоречит себе: в обосновании несоразмерность названа риском, а не отдельным стоп-фактором, тогда как структурированный список называет её `EXTREME_DISPROPORTIONALITY`. Согласованной опоры для второго фактора в этом ответе недостаточно. Замороженное ожидание и `semantic_mismatch` сохраняются; `NOT_RECOMMENDED` независимо обоснован личной потребительской целью |
 
 Статус прогона: `semantic_mismatch` на стадии анализа по расширенному набору стоп-факторов; остановки по техническим причинам не было, подтверждение и анализ
 выполнены. **Операции:** 5 новых (4 диалога + 1 анализ), 5 отправок, USD 0.018866; все v7/v2 и v1/v2 на утверждённой модели, SETTLED.
 **Итоги журнала:** новые за диагностику 5 операций; суммарно **56 операций и отправок** (потолок 57 для диагностики, 60 общий), 146945 входных / 19464 выходных
 токенов, **USD 0.197821 расчётно**, **USD 0 удержано**, `UNKNOWN` в учёте нет, отклонений валидатором нет, тайм-аутов нет. Каталог захвата отклонённых ответов пуст.
 
-**Оговорки.** Один прогон не доказывает, что модель не будет снова цитировать цель как кандидата: в этом прогоне она это делала. Анализ текста отчёта
-(`11-analysis.response.json`) не оценивался. Прошлые наблюдения (S08, S12) остаются без исправлений в этой задаче.
+**Оговорки.** Один прогон не доказывает, что модель не будет снова цитировать цель как кандидата: в этом прогоне она это делала. Текст отчёта анализа
+(`11-analysis.response.json`) исполнитель не оценивал; оценка ревьюера приведена в таблице выше. Прошлые наблюдения (S08, S12) остаются без исправлений в этой задаче.
 
 **Evidence (outside Git, sanitized).** `D:\IdeaProject\evaluation-output\task040-diag\` (`run-diag.ps1`, `hashes-before-first-call.txt`, `preconditions.txt`,
 `run-console.log`, `S11Y\` numbered request/response files and `result.json` with ledger rows). Containers `bla-task040-diag-app` and `bla-task037-db-1`
