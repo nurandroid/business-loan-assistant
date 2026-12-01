@@ -1,6 +1,7 @@
 # TASK-043 — Employer demonstration materials
 
-**Owner-approved and ready on 2026-11-30.** Size S. Branch
+**Closed on 2026-12-01.** Owner approved implementation on 2026-11-30.
+Size S. Branch
 `task/043-employer-demo`, based on `origin/main` at
 `eb896fc3ffe25e3f154faffdea9874b84fef79f4`. Carry the TASK-042 closeout
 and technical-debt records in this branch.
@@ -167,4 +168,9 @@ The final follow-up checked the documentation and configuration evidence.
 It did not rerun the full suite or the browser rehearsal. Recording the video
 remains the owner's step.
 
-The executor publishes after owner approval of the exact acceptance HEAD.
+Published through [PR #23](https://github.com/nurandroid/business-loan-assistant/pull/23)
+from approved HEAD `f32baf82e0916edeee303fc4ebb7cbca15c9b6db`. Both PR
+checks passed and the PR was merged by ordinary merge commit
+`54077cbb4164f22e307c847ef8df901a073096fa`. The owner reported green
+`verify` and `ui-e2e` on that SHA in
+[main CI](https://github.com/nurandroid/business-loan-assistant/actions/runs/46479119603).

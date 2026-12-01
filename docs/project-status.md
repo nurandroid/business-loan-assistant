@@ -1,12 +1,35 @@
 # Project Status
 
-## Active task — TASK-043
+## Project outcome
 
-- [TASK-043](tasks/TASK-043.md) is owner-approved and ready on
-  `task/043-employer-demo`. Prepare the README, reproducible DEMO data,
-  screenshots and a video script covering all three verdicts.
+All planned implementation and verification tasks are complete. The
+employer DEMO materials are published: the README, a rehearsed route
+covering all three verdicts, screenshots, and a video script. Recording the
+video is the remaining owner step. See [the script](demo/video-script.md).
 
-## Latest completed task — TASK-042
+### Open items
+
+- **Owner:** record the employer demonstration video.
+- **Non-blocking UI debt:** the business name can wrap letter by letter in
+  the manager list at 390 and 320 px. The demonstration uses the 1360 px
+  list. See [technical debt](technical-debt.md).
+- **REAL response quality:** S08 included an inapplicable caveat about
+  different periods. In diagnostic S11Y, the purpose quote recurred under
+  `UNKNOWN` and the extra disproportionality stop factor conflicted with
+  the rationale. S12 inverted a comparison of monthly payment and expenses
+  in the summary. These observations remain recorded alongside the
+  observed verdicts in [TASK-037](tasks/TASK-037.md) and
+  [TASK-039](tasks/TASK-039.md).
+
+## Latest completed task — TASK-043
+
+- [TASK-043](tasks/TASK-043.md) closed through
+  [PR #23](https://github.com/nurandroid/business-loan-assistant/pull/23).
+  The owner reported green `verify` and `ui-e2e` on merge SHA
+  `54077cbb4164f22e307c847ef8df901a073096fa` in
+  [main CI](https://github.com/nurandroid/business-loan-assistant/actions/runs/46479119603).
+
+## Previous completed task — TASK-042
 
 - [TASK-042](tasks/TASK-042.md) closed through
   [PR #22](https://github.com/nurandroid/business-loan-assistant/pull/22).
@@ -104,9 +127,8 @@ Complete these stages in order:
    and verified them on an isolated database with fictional data.
 8. **TASK-042 — complete.** Batched fact-attempt reads and unified the
    interface palette before the final demonstration.
-9. **TASK-043 — active.** Run the entrepreneur and manager workflow from a
-   clean start. Update README, prepare screenshots and a short video, distinguish
-   DEMO from REAL in the presentation, and check the result against the table.
+9. **TASK-043 — complete.** Rehearsed the clean-start DEMO and published the
+   README, screenshots and recording script. The owner records the video.
 
 ## Current status
 

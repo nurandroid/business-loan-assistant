@@ -250,6 +250,21 @@ This document records the agreed decisions and why they were chosen. Product beh
   объясняем проверку цитат, бюджет, результаты живой оценки и роли агентов
   под контролем владельца. Используем только подтверждённые факты, чтобы
   границы проверки и наблюдавшиеся расхождения были понятны.
+- **2026-12-01 — TASK-043 закрыта, запланированные задачи проекта завершены.**
+  Материалы опубликованы через
+  [PR #23](https://github.com/nurandroid/business-loan-assistant/pull/23),
+  merge `54077cbb4164f22e307c847ef8df901a073096fa`. По отчёту публикации
+  оба чека на PR и в [CI на main](https://github.com/nurandroid/business-loan-assistant/actions/runs/46479119603)
+  зелёные. Репетиция и ревью подтвердили маршрут по трём вердиктам.
+  Владелец записывает видео. Неблокирующий перенос в списке менеджера и
+  наблюдения по REAL-ответам S08, S11Y и S12 зафиксированы в статусе.
+- **2026-12-01 — Владелец одобрил отдельный docs-only PR для закрытия проекта.**
+  Ветка `docs/project-closeout` от `origin/main`, без новой TASK. Объём
+  ограничен записями архитектора в `docs/tasks/TASK-043.md`,
+  `docs/project-status.md` и `docs/decisions.md`, поэтому независимое ревью
+  не требуется. Исполнитель сверяет список файлов по diff, выполняет
+  `git diff --check` и передаёт точный SHA для отдельного одобрения
+  публикации. В PR указывает основание отсутствия ревью.
 - **The architect defines requirements, contracts, and task order.** This keeps each implementation task bounded and aligned with the agreed system design.
 - **An executor implements one bounded task on its own branch and performs the required checks.** The executor reports the resulting commit and evidence; work is not implicitly merged or published.
 - **The primary reviewer is Codex in a separate session, GPT-6.2 Sol, High, for every task.** The reviewer checks the exact commit and diff, reproduces checks where possible, and writes only the Git-ignored `.reviews/TASK-NNN-review.md`. The architect reads the report in the shared checkout.
