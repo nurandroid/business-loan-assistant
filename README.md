@@ -41,6 +41,8 @@ not a bank decision and no real lending happens.
 
 ### Clean-start DEMO (about 5 minutes)
 
+Demo video (DEMO mode, no voice, ~4 min): <https://youtu.be/3-WO9o00yIQ>
+
 ```powershell
 $env:LOAN_AI_MODE = 'DEMO'                  # force DEMO even if OPENAI_API_KEY is set
 $env:APP_PORT = '8094'
@@ -66,6 +68,8 @@ Open <http://localhost:8094> once `/actuator/health` reports `UP`. Details are i
 Manager list at 1360 px: [05](docs/demo/screenshots/05-manager-list-1360.png).
 
 ### Кратко по-русски
+
+Видео демонстрации (режим DEMO, без озвучки, около 4 минут): <https://youtu.be/3-WO9o00yIQ>
 
 Это учебный помощник по заявкам малого бизнеса. ИИ предлагает факты, в том числе денежные, с
 цитатами, а Java проверяет каждую предоставленную цитату (у неизвестного факта её может

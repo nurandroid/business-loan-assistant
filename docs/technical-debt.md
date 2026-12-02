@@ -119,3 +119,15 @@ The behavior predates [TASK-042](tasks/TASK-042.md) and was confirmed during
 its review. The full link and the review route remain available. Before the
 final demonstration, the owner chose to show this screen only at 1360 px
 in TASK-043. The narrow-screen wrapping remains open.
+
+## Attempt identifier in fact sources
+
+**Open, non-blocking.** During the owner's demo rehearsal, the
+«Источники и исходные слова» disclosure showed `Попытка <uuid>`. Users do
+not need this technical identifier to review the source.
+
+## Verdict colors in the manager list
+
+**Open, non-blocking.** During the owner's demo rehearsal, verdicts in the
+manager list displayed without color highlighting. The result card uses
+color to distinguish verdicts.
