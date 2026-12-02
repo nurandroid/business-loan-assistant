@@ -80,6 +80,8 @@ Manager list at 1360 px: [05](docs/demo/screenshots/05-manager-list-1360.png).
 предварительный и не является решением банка. Запуск: команды выше, затем
 [сценарий показа](docs/demo/video-script.md).
 
+Лицензия: MIT, см. [LICENSE](LICENSE).
+
 ## Requirements
 
 - Docker Desktop with Docker Compose v2.
@@ -152,3 +154,5 @@ version are described in [database recovery](docs/database-recovery.md).
   [semantic evaluation](docs/ai/semantic-evaluation.md).
 - [Engineering standard](docs/AI-Assisted-Engineering-Standard.md); task history in
   [`docs/tasks/`](docs/tasks/).
+
+License: MIT, see [LICENSE](LICENSE).
